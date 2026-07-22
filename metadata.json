@@ -1,0 +1,5 @@
+{
+  "name": "GAP - Gestão de Almoxarifado e Patrimônio",
+  "description": "Uma aplicação web para a gestão de um almoxarifado, controlando a entrada e saída de produtos, gerindo pedidos por setor e com diferentes níveis de acesso para utilizadores.",
+  "requestFramePermissions": []
+}

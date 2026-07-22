@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CAB - GAP - Gestão de Almoxarifado e Patrimônio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            },
+            colors: {
+              apple: {
+                bg: '#F5F5F7',
+                surface: '#FFFFFF',
+                text: '#1D1D1F',
+                secondary: '#86868B',
+                tertiary: '#AEAEB2',
+                separator: '#E5E5EA',
+                blue: '#007AFF',
+                green: '#34C759',
+                red: '#FF3B30',
+                orange: '#FF9500',
+                yellow: '#FFCC00',
+                hover: 'rgba(0,0,0,0.04)',
+              },
+              primary: {
+                50: '#EBF5FF',
+                100: '#D6EBFF',
+                200: '#ADD6FF',
+                300: '#85C2FF',
+                400: '#5CADFF',
+                500: '#007AFF',
+                600: '#0066D6',
+                700: '#0052AD',
+                800: '#003D85',
+                900: '#00295C',
+                950: '#001A3D',
+              },
+            }
+          }
+        }
+      }
+    </script>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-apple-bg">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

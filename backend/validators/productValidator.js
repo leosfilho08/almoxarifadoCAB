@@ -1,0 +1,16 @@
+const Joi = require('joi');
+
+const productSchema = Joi.object({
+    name: Joi.string().required(),
+    description: Joi.string().required(),
+    category: Joi.string().hex().length(24).required().messages({
+        'string.hex': 'O ID da categoria deve ser um hexadecimal válido.',
+        'string.length': 'O ID da categoria deve ter 24 caracteres.',
+        'any.required': 'A categoria é obrigatória.',
+    }),
+    quantity: Joi.number().min(0).required(),
+    unit: Joi.string().required(),
+    price: Joi.number().min(0).optional(),
+});
+
+module.exports = { productSchema };

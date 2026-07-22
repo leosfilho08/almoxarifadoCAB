@@ -1,0 +1,128 @@
+import type { User, OrderStatus, OrderItem } from '../types';
+
+const BASE_URL = `http://${window.location.hostname}:4000`;
+
+// Função auxiliar para centralizar as chamadas fetch, tratamento de token e erros.
+const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
+    const token = sessionStorage.getItem('sga-token');
+    
+    const headers = new Headers(options.headers);
+
+    if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+        headers.set('Content-Type', 'application/json');
+    }
+
+    if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const response = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+
+    if (response.status === 204) {
+        return null;
+    }
+
+    const responseData = await response.json().catch(() => {
+        return { message: `Erro HTTP ${response.status}: A resposta do servidor não é um JSON válido.` };
+    });
+
+    if (!response.ok) {
+        throw new Error(responseData.message || 'Ocorreu um erro na resposta da API.');
+    }
+
+    return responseData;
+};
+
+// --- Autenticação ---
+export const login = (username: string, password: string): Promise<{ token: string; user: User }> => 
+    apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+    });
+
+export const getMe = (): Promise<User> => apiFetch('/auth/me');
+
+// --- CRUD Genérico ---
+export const getCollection = <T>(collectionName: string): Promise<T[]> => apiFetch(`/${collectionName}`);
+
+export const addDocument = <T>(collectionName: string, data: Partial<T>): Promise<T> => 
+    apiFetch(`/${collectionName}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+
+export const updateDocument = <T extends { id: string }>(collectionName: string, doc: Partial<T>): Promise<T> => 
+    apiFetch(`/${collectionName}/${doc.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(doc),
+    });
+
+export const deleteDocument = (collectionName: string, id: string): Promise<null> => 
+    apiFetch(`/${collectionName}/${id}`, {
+        method: 'DELETE',
+    });
+
+// --- Ações Específicas ---
+export const updateUserPassword = (userId: string, newPassword: string): Promise<void> => 
+    apiFetch(`/users/${userId}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ password: newPassword }),
+    });
+
+export const updateOrderStatus = (orderId: string, status: OrderStatus): Promise<void> => 
+    apiFetch(`/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+    });
+
+// FIX: Added a new API function to update the items of an existing order.
+export const updateOrderItems = (orderId: string, items: OrderItem[]): Promise<void> => 
+    apiFetch(`/orders/${orderId}/items`, {
+        method: 'PUT',
+        body: JSON.stringify({ items }),
+    });
+
+export const addProductEntry = (entry: any): Promise<any> => 
+    apiFetch('/product-entries', {
+        method: 'POST',
+        body: JSON.stringify(entry),
+    });
+
+export const deleteCategory = (categoryId: string): Promise<null> => 
+    apiFetch(`/categories/${categoryId}`, {
+        method: 'DELETE',
+    });
+
+// --- Administração de Dados ---
+export const performExport = (): Promise<any> => apiFetch('/admin/export');
+
+export const performImport = (data: any): Promise<void> => 
+    apiFetch('/admin/import', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+
+export const importPatrimoniesCSV = (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch('/patrimony/import', {
+        method: 'POST',
+        body: formData,
+    });
+};
+
+export const parseProductEntryXML = (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch('/product-entries/parse-xml', {
+        method: 'POST',
+        body: formData,
+    });
+};
+
+export const finalizeProductEntryImport = (data: any): Promise<any> => {
+    return apiFetch('/product-entries/finalize-import', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    });
+};
