@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { Role, Patrimony, PatrimonySector, PatrimonyStatus, PatrimonyLocation, PatrimonyResponsible, PatrimonyMovement } from '../types';
@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { Pagination } from '../components/ui/Pagination';
 import toast from 'react-hot-toast';
 
 const MovementModal: React.FC<{
@@ -493,6 +494,18 @@ const Patrimonies: React.FC = () => {
         });
     }, [patrimonies, searchTerm, selectedSector]);
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const PATRIMONIES_PER_PAGE = 12;
+    const totalPages = Math.ceil(filteredPatrimonies.length / PATRIMONIES_PER_PAGE);
+    const paginatedPatrimonies = filteredPatrimonies.slice((currentPage - 1) * PATRIMONIES_PER_PAGE, currentPage * PATRIMONIES_PER_PAGE);
+    if (currentPage > totalPages && totalPages > 0) {
+        setCurrentPage(1);
+    }
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedSector]);
+
     const handleSave = async (data: any) => {
         if (editingPatrimony) {
             await updatePatrimony(data);
@@ -614,7 +627,7 @@ const Patrimonies: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredPatrimonies.length > 0 ? (
-                    filteredPatrimonies.map(p => (
+                    paginatedPatrimonies.map(p => (
                         <Card key={p.id} className="border-0 shadow-sm hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden group">
                             <div className="p-5 space-y-4">
                                 <div className="flex justify-between items-start">
@@ -724,6 +737,14 @@ const Patrimonies: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                itemsPerPage={PATRIMONIES_PER_PAGE}
+                totalItems={filteredPatrimonies.length}
+            />
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingPatrimony ? 'Editar Patrimônio' : 'Novo Patrimônio'}>
                 <PatrimonyForm 

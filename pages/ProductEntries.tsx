@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { Pagination } from '../components/ui/Pagination';
 import { UNITS_OF_MEASURE } from '../constants';
 
 const TrashIcon: React.FC<{className?: string}> = ({ className }) => (
@@ -1270,7 +1271,19 @@ const ProductEntries: React.FC = () => {
             return matchesSearch && matchesStartDate && matchesEndDate && matchesSupplier;
         });
     }, [sortedEntries, searchTerm, startDate, endDate, filterSupplierId, suppliers]);
-    
+
+    const [currentPage, setCurrentPage] = useState(1);
+    const ENTRIES_PER_PAGE = 10;
+    const totalPages = Math.ceil(filteredEntries.length / ENTRIES_PER_PAGE);
+    const paginatedEntries = filteredEntries.slice((currentPage - 1) * ENTRIES_PER_PAGE, currentPage * ENTRIES_PER_PAGE);
+    if (currentPage > totalPages && totalPages > 0) {
+        setCurrentPage(1);
+    }
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, startDate, endDate, filterSupplierId]);
+
     const clearFilters = () => {
         setSearchTerm('');
         setStartDate('');
@@ -1428,7 +1441,7 @@ const ProductEntries: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-apple-separator/30">
-                                {filteredEntries.map((entry, idx) => {
+                                {paginatedEntries.map((entry, idx) => {
                                     const isExpanded = expandedEntryId === entry.id;
                                     const associatedOrders = isExpanded ? getAssociatedOrders(entry) : [];
                                     const displayTotal = entry.totalValue !== undefined
@@ -1583,7 +1596,7 @@ const ProductEntries: React.FC = () => {
             
             {/* Mobile Card View */}
             <div className="md:hidden space-y-3">
-                {filteredEntries.length > 0 ? filteredEntries.map(entry => {
+                {filteredEntries.length > 0 ? paginatedEntries.map(entry => {
                     const isExpanded = expandedEntryId === entry.id;
                     const associatedOrders = isExpanded ? getAssociatedOrders(entry) : [];
                     const displayTotal = entry.totalValue !== undefined
@@ -1683,6 +1696,14 @@ const ProductEntries: React.FC = () => {
                     </Card>
                 )}
             </div>
+
+            <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                itemsPerPage={ENTRIES_PER_PAGE}
+                totalItems={filteredEntries.length}
+            />
 
             <DeleteEntryConfirmationModal
                 entry={deletingEntry}

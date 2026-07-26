@@ -14,35 +14,44 @@ const patrimonyMovementController = {
         try {
             const { id } = req.params;
             const { status } = req.body;
-            
-            const movement = await PatrimonyMovement.findById(id);
-            if (!movement) return res.status(404).json({ message: 'Movimentação não encontrada' });
-            
-            // Se estiver autorizando e ainda não foi autorizado
-            if (status === 'Autorizado' && movement.status !== 'Autorizado') {
-                const patrimony = await Patrimony.findById(movement.patrimonyId);
-                if (!patrimony) return res.status(404).json({ message: 'Patrimônio não encontrado' });
-                
-                // Atualiza o setor do patrimônio para o setor de destino da movimentação
-                // Garantimos que pegamos apenas o ID se destinationSector estiver populado por algum motivo
-                const newSectorId = movement.destinationSector.id || movement.destinationSector._id || movement.destinationSector;
-                
-                patrimony.sector = newSectorId;
-                await patrimony.save();
-                
-                req.body.authorizedAt = new Date();
-                req.body.authorizedBy = req.user.id || req.user._id;
-            }
-            
-            // Remove ID do body para evitar conflitos no MongoDB
-            delete req.body.id;
-            delete req.body._id;
 
-            // Chama a lógica original de update
-            const updated = await PatrimonyMovement.findByIdAndUpdate(id, req.body, { new: true })
-                .populate(['patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'authorizedBy']);
-            
-            res.json(updated);
+            if (status !== 'Autorizado') {
+                const updated = await PatrimonyMovement.findByIdAndUpdate(id, { status }, { new: true })
+                    .populate(['patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'authorizedBy']);
+                if (!updated) return res.status(404).json({ message: 'Movimentação não encontrada' });
+                return res.json(updated);
+            }
+
+            // Reivindica a autorização de forma atômica: se duas requisições chegarem
+            // ao mesmo tempo para a mesma movimentação, só uma consegue o "match" no
+            // filtro (status ainda não Autorizado) e prossegue para mover o patrimônio.
+            const claimedMovement = await PatrimonyMovement.findOneAndUpdate(
+                { _id: id, status: { $ne: 'Autorizado' } },
+                {
+                    $set: {
+                        status: 'Autorizado',
+                        authorizedAt: new Date(),
+                        authorizedBy: req.user.id || req.user._id,
+                    },
+                },
+                { new: true }
+            ).populate(['patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'authorizedBy']);
+
+            if (!claimedMovement) {
+                const existing = await PatrimonyMovement.findById(id);
+                if (!existing) return res.status(404).json({ message: 'Movimentação não encontrada' });
+                return res.status(409).json({ message: 'Esta movimentação já foi autorizada por outra requisição.' });
+            }
+
+            const patrimony = await Patrimony.findById(claimedMovement.patrimonyId);
+            if (!patrimony) return res.status(404).json({ message: 'Patrimônio não encontrado' });
+
+            // Garantimos que pegamos apenas o ID mesmo com destinationSector populado
+            const newSectorId = claimedMovement.destinationSector.id || claimedMovement.destinationSector._id || claimedMovement.destinationSector;
+            patrimony.sector = newSectorId;
+            await patrimony.save();
+
+            res.json(claimedMovement);
         } catch (error) {
             next(error);
         }

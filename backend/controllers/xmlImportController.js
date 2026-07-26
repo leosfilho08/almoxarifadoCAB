@@ -181,7 +181,15 @@ const xmlImportController = {
             }));
 
             if (bulkOps.length > 0) {
-                await Product.bulkWrite(bulkOps);
+                try {
+                    await Product.bulkWrite(bulkOps);
+                } catch (bulkError) {
+                    // MongoDB standalone não suporta transação multi-documento entre
+                    // ProductEntry e Product: se o incremento de estoque falhar,
+                    // desfaz a entrada já criada para não deixar o sistema inconsistente.
+                    await ProductEntry.findByIdAndDelete(entry._id);
+                    throw bulkError;
+                }
             }
 
             const populatedEntry = await ProductEntry.findById(entry._id).populate('supplierId registeredByUserId items.productId');

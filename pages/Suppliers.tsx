@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { Pagination } from '../components/ui/Pagination';
 
 const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supplier, 'id'> | Supplier) => Promise<void>; onCancel: () => void; }> = ({ supplier, onSave, onCancel }) => {
     const [name, setName] = useState(supplier?.name || '');
@@ -118,6 +119,14 @@ const Suppliers: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingSupplier, setEditingSupplier] = useState<Supplier | undefined>(undefined);
     const [deletingSupplier, setDeletingSupplier] = useState<Supplier | null>(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const SUPPLIERS_PER_PAGE = 10;
+
+    const totalPages = Math.ceil(suppliers.length / SUPPLIERS_PER_PAGE);
+    const paginatedSuppliers = suppliers.slice((currentPage - 1) * SUPPLIERS_PER_PAGE, currentPage * SUPPLIERS_PER_PAGE);
+    if (currentPage > totalPages && totalPages > 0) {
+        setCurrentPage(1);
+    }
 
     const handleSave = async (supplierData: Omit<Supplier, 'id'> | Supplier) => {
         if ('id' in supplierData) {
@@ -170,7 +179,7 @@ const Suppliers: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-apple-separator/30">
-                                {suppliers.map(supplier => (
+                                {paginatedSuppliers.map(supplier => (
                                     <tr key={supplier.id} className="hover:bg-apple-hover transition-colors group">
                                         <td className="px-5 py-4">
                                             <div className="text-[14px] font-medium text-gray-900 truncate" title={supplier.name}>{supplier.name}</div>
@@ -199,7 +208,7 @@ const Suppliers: React.FC = () => {
 
             {/* Mobile/Tablet View */}
             <div className="lg:hidden space-y-4">
-                {suppliers.map(supplier => (
+                {paginatedSuppliers.map(supplier => (
                     <Card key={supplier.id} className="p-5">
                         <div className="flex justify-between items-start mb-4">
                             <div>
@@ -223,6 +232,14 @@ const Suppliers: React.FC = () => {
                     </Card>
                 ))}
             </div>
+
+            <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                itemsPerPage={SUPPLIERS_PER_PAGE}
+                totalItems={suppliers.length}
+            />
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSupplier ? 'Atualizar Fornecedor' : 'Cadastrar Novo Fornecedor'}>
                 <SupplierForm supplier={editingSupplier} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />
