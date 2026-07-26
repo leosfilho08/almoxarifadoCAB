@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import Home from './Home';
 import Products from './Products';
@@ -19,58 +20,42 @@ import PatrimonyMovements from './PatrimonyMovements';
 import type { OrderItem } from '../types';
 
 const Dashboard: React.FC = () => {
-    const [activeView, setActiveView] = useState('home');
+    // O carrinho do "Novo Pedido" fica aqui (acima das rotas) para sobreviver
+    // caso o usuário navegue para outra página e volte antes de finalizar.
     const [newOrderCart, setNewOrderCart] = useState<OrderItem[]>([]);
     const [newOrderSector, setNewOrderSector] = useState('');
 
-
-    const renderView = () => {
-        switch (activeView) {
-            case 'products':
-                return <Products />;
-            case 'labels':
-                return <Labels />;
-            case 'entries':
-                return <ProductEntries />;
-            case 'patrimony':
-                return <Patrimonies />;
-            case 'patrimony-sectors':
-                return <PatrimonySectors />;
-            case 'patrimony-locations':
-                return <PatrimonyLocations />;
-            case 'patrimony-responsibles':
-                return <PatrimonyResponsibles />;
-            case 'patrimony-movements':
-                return <PatrimonyMovements />;
-            case 'sectors':
-                return <Sectors />;
-            case 'suppliers':
-                return <Suppliers />;
-            case 'users':
-                return <Users />;
-            case 'settings':
-                return <Settings />;
-            case 'new-order':
-                return <NewOrder 
-                    setActiveView={setActiveView} 
-                    cart={newOrderCart}
-                    setCart={setNewOrderCart}
-                    selectedSector={newOrderSector}
-                    setSelectedSector={setNewOrderSector}
-                />;
-            case 'reports':
-                return <Reports />;
-            case 'orders':
-                return <Orders />;
-            case 'home':
-            default:
-                return <Home setActiveView={setActiveView} />;
-        }
-    };
-
     return (
-        <Layout activeView={activeView} setActiveView={setActiveView}>
-            {renderView()}
+        <Layout>
+            <Routes>
+                <Route index element={<Home />} />
+                <Route path="products" element={<Products />} />
+                <Route path="labels" element={<Labels />} />
+                <Route path="entries" element={<ProductEntries />} />
+                <Route path="patrimony" element={<Patrimonies />} />
+                <Route path="patrimony-sectors" element={<PatrimonySectors />} />
+                <Route path="patrimony-locations" element={<PatrimonyLocations />} />
+                <Route path="patrimony-responsibles" element={<PatrimonyResponsibles />} />
+                <Route path="patrimony-movements" element={<PatrimonyMovements />} />
+                <Route path="sectors" element={<Sectors />} />
+                <Route path="suppliers" element={<Suppliers />} />
+                <Route path="users" element={<Users />} />
+                <Route path="settings" element={<Settings />} />
+                <Route
+                    path="new-order"
+                    element={
+                        <NewOrder
+                            cart={newOrderCart}
+                            setCart={setNewOrderCart}
+                            selectedSector={newOrderSector}
+                            setSelectedSector={setNewOrderSector}
+                        />
+                    }
+                />
+                <Route path="reports" element={<Reports />} />
+                <Route path="orders" element={<Orders />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
         </Layout>
     );
 };

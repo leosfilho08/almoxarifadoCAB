@@ -280,53 +280,53 @@ export const useData = (): UseDataReturnType => {
     // Mapeamento das funções do hook para chamadas da API
     const addUser = (user: Omit<User, 'id'>) => handleApiMutation(() => api.addDocument('users', user)).then(() => {});
     const updateUser = (user: User) => handleApiMutation(() => api.updateDocument('users', user)).then(() => {});
-    const deleteUser = (userId: string) => handleApiMutation(() => api.deleteDocument('users', userId));
+    const deleteUser = (userId: string) => handleApiMutation(() => api.deleteDocument('users', userId)).then(() => {});
     const updateUserPassword = (userId: string, newPassword: string) => handleApiMutation(() => api.updateUserPassword(userId, newPassword));
     
     const addProduct = (product: Omit<Product, 'id' | 'quantity' | 'category'> & { category: string }) => handleApiMutation(() => api.addDocument<Product>('products', product as any));
     const updateProduct = (product: Omit<Product, 'category'> & { category: string }) => handleApiMutation(() => api.updateDocument('products', product)).then(() => {});
-    const deleteProduct = (productId: string) => handleApiMutation(() => api.deleteDocument('products', productId));
+    const deleteProduct = (productId: string) => handleApiMutation(() => api.deleteDocument('products', productId)).then(() => {});
 
     const addSector = (sector: Omit<Sector, 'id'>) => handleApiMutation(() => api.addDocument('sectors', sector)).then(() => {});
     const updateSector = (sector: Sector) => handleApiMutation(() => api.updateDocument('sectors', sector)).then(() => {});
-    const deleteSector = (sectorId: string) => handleApiMutation(() => api.deleteDocument('sectors', sectorId));
+    const deleteSector = (sectorId: string) => handleApiMutation(() => api.deleteDocument('sectors', sectorId)).then(() => {});
 
     const addOrder = (order: any) => handleApiMutation(() => api.addDocument('orders', order)).then(() => {});
     const updateOrderStatus = (orderId: string, status: OrderStatus) => handleApiMutation(() => api.updateOrderStatus(orderId, status));
     const updateOrderItems = (orderId: string, items: { productId: string, quantity: number }[]) => handleApiMutation(() => api.updateOrderItems(orderId, items)).then(() => {});
-    const deleteOrder = (orderId: string) => handleApiMutation(() => api.deleteDocument('orders', orderId));
+    const deleteOrder = (orderId: string) => handleApiMutation(() => api.deleteDocument('orders', orderId)).then(() => {});
 
     const addSupplier = (supplier: Omit<Supplier, 'id'>) => handleApiMutation(() => api.addDocument('suppliers', supplier)).then(() => {});
     const updateSupplier = (supplier: Supplier) => handleApiMutation(() => api.updateDocument('suppliers', supplier)).then(() => {});
-    const deleteSupplier = (supplierId: string) => handleApiMutation(() => api.deleteDocument('suppliers', supplierId));
+    const deleteSupplier = (supplierId: string) => handleApiMutation(() => api.deleteDocument('suppliers', supplierId)).then(() => {});
     
     const addCategory = (category: Omit<Category, 'id'>) => handleApiMutation(() => api.addDocument('categories', category)).then(() => {});
     const updateCategory = (category: Category) => handleApiMutation(() => api.updateDocument('categories', category)).then(() => {});
-    const deleteCategory = (categoryId: string) => handleApiMutation(() => api.deleteCategory(categoryId));
+    const deleteCategory = (categoryId: string) => handleApiMutation(() => api.deleteCategory(categoryId)).then(() => {});
 
     const addProductEntry = (entry: any) => handleApiMutation(() => api.addProductEntry(entry));
     const updateProductEntry = (entry: ProductEntry) => handleApiMutation(() => api.updateDocument('product-entries', entry)).then(() => {});
-    const deleteProductEntry = (entryId: string) => handleApiMutation(() => api.deleteDocument('product-entries', entryId));
+    const deleteProductEntry = (entryId: string) => handleApiMutation(() => api.deleteDocument('product-entries', entryId)).then(() => {});
 
     const addPatrimony = (patrimony: any) => handleApiMutation(() => api.addDocument('patrimony', patrimony)).then(() => {});
     const updatePatrimony = (patrimony: any) => handleApiMutation(() => api.updateDocument('patrimony', patrimony)).then(() => {});
-    const deletePatrimony = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony', id));
+    const deletePatrimony = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony', id)).then(() => {});
 
     const addPatrimonySector = (sector: Omit<PatrimonySector, 'id' | 'isActive'>) => handleApiMutation(() => api.addDocument('patrimony-sectors', sector)).then(() => {});
     const updatePatrimonySector = (sector: PatrimonySector) => handleApiMutation(() => api.updateDocument('patrimony-sectors', sector)).then(() => {});
-    const deletePatrimonySector = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-sectors', id));
+    const deletePatrimonySector = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-sectors', id)).then(() => {});
 
     const addPatrimonyLocation = (location: Omit<PatrimonyLocation, 'id' | 'isActive'>) => handleApiMutation(() => api.addDocument('patrimony-locations', location)).then(() => {});
     const updatePatrimonyLocation = (location: PatrimonyLocation) => handleApiMutation(() => api.updateDocument('patrimony-locations', location)).then(() => {});
-    const deletePatrimonyLocation = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-locations', id));
+    const deletePatrimonyLocation = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-locations', id)).then(() => {});
 
     const addPatrimonyResponsible = (responsible: Omit<PatrimonyResponsible, 'id' | 'isActive'>) => handleApiMutation(() => api.addDocument('patrimony-responsibles', responsible)).then(() => {});
     const updatePatrimonyResponsible = (responsible: PatrimonyResponsible) => handleApiMutation(() => api.updateDocument('patrimony-responsibles', responsible)).then(() => {});
-    const deletePatrimonyResponsible = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-responsibles', id));
+    const deletePatrimonyResponsible = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-responsibles', id)).then(() => {});
 
     const addPatrimonyMovement = (movement: any) => handleApiMutation(() => api.addDocument('patrimony-movements', movement)).then(() => {});
     const updatePatrimonyMovement = (id: string, status: string) => handleApiMutation(() => api.updateDocument('patrimony-movements', { id, status } as any)).then(() => {});
-    const deletePatrimonyMovement = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-movements', id));
+    const deletePatrimonyMovement = (id: string) => handleApiMutation(() => api.deleteDocument('patrimony-movements', id)).then(() => {});
 
     const exportData = async () => {
         try {

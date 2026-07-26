@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import type { OrderItem, Product } from '../types';
@@ -8,7 +9,6 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 
 interface NewOrderProps {
-    setActiveView: (view: string) => void;
     cart: OrderItem[];
     setCart: React.Dispatch<React.SetStateAction<OrderItem[]>>;
     selectedSector: string;
@@ -21,7 +21,8 @@ const SearchIcon = () => (
     </svg>
 );
 
-const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selectedSector, setSelectedSector }) => {
+const NewOrder: React.FC<NewOrderProps> = ({ cart, setCart, selectedSector, setSelectedSector }) => {
+    const navigate = useNavigate();
     const { user } = useAuth();
     const { products, sectors, addOrder } = useData();
     const [searchTerm, setSearchTerm] = useState('');
@@ -83,7 +84,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
             setCart([]);
             setSelectedSector('');
             setComments('');
-            setActiveView('orders');
+            navigate('/orders');
         } catch (error) {
             console.error("Failed to submit order:", error);
             alert('Ocorreu um erro ao enviar o pedido.');

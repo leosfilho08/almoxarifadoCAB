@@ -778,7 +778,10 @@ const Patrimonies: React.FC = () => {
                     isOpen={isDischargeModalOpen}
                     onClose={() => setIsDischargeModalOpen(false)}
                     onConfirm={async (data) => {
-                        const updatedPatrimony = { ...targetPatrimony, status: PatrimonyStatus.Discharged, notes: data.reason };
+                        const sectorId = typeof targetPatrimony.sector === 'object' && targetPatrimony.sector !== null
+                            ? ((targetPatrimony.sector as any).id || (targetPatrimony.sector as any)._id)
+                            : targetPatrimony.sector;
+                        const updatedPatrimony = { ...targetPatrimony, sector: sectorId, status: PatrimonyStatus.Discharged, notes: data.reason };
                         await updatePatrimony(updatedPatrimony);
                         setIsDischargeModalOpen(false);
                         toast.success('Baixa registrada com sucesso!');

@@ -7,14 +7,15 @@ type ModalProps = {
     title: string;
     children: React.ReactNode;
     footer?: React.ReactNode;
+    maxWidth?: string;
 };
 
-export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer }) => {
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer, maxWidth = 'max-w-2xl' }) => {
     if (!isOpen) return null;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md" onClick={(e) => e.target === e.currentTarget && onClose()}>
-            <div className="bg-white rounded-[20px] shadow-2xl w-full max-w-2xl mx-4 sm:mx-0 flex flex-col max-h-[90vh] animate-scale-in" onClick={(e) => e.stopPropagation()}>
+            <div className={`bg-white rounded-[20px] shadow-2xl w-full ${maxWidth} mx-4 sm:mx-0 flex flex-col max-h-[90vh] animate-scale-in`} onClick={(e) => e.stopPropagation()}>
                 <div className="flex justify-between items-center px-6 pt-6 pb-4 flex-shrink-0">
                     <h3 className="text-[19px] font-semibold text-apple-text">{title}</h3>
                     <button onClick={onClose} className="p-1.5 rounded-full hover:bg-apple-hover text-apple-tertiary hover:text-apple-secondary transition-all duration-200">

@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui/Button';
 import { Role } from '../types';
 import logoCAB from '../logo-cab.png';
 
-interface HeaderProps {
-    activeView: string;
-    setActiveView: (view: string) => void;
-}
+// Converte um identificador de view (usado nos itens de navegação abaixo)
+// no caminho de rota real correspondente definido em pages/Dashboard.tsx.
+const toPath = (view: string) => (view === 'home' ? '/' : `/${view}`);
 
 // ── SVG Icons ──
 const HomeIcon = () => (
@@ -95,8 +95,10 @@ const LogoutIcon = () => (
 
 type NavItem = { name: string; view: string; icon: React.ReactNode; roles?: Role[] };
 
-const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
+const Header: React.FC = () => {
     const { user, logout } = useAuth();
+    const location = useLocation();
+    const navigate = useNavigate();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const isAdmin = user?.role === Role.Admin;
@@ -134,11 +136,11 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     ];
 
     const handleNavClick = (view: string) => {
-        setActiveView(view);
+        navigate(toPath(view));
         setIsMobileMenuOpen(false);
     };
 
-    const isActive = (view: string) => activeView === view;
+    const isActive = (view: string) => location.pathname === toPath(view);
 
     const NavButton: React.FC<{ item: NavItem }> = ({ item }) => (
         <button

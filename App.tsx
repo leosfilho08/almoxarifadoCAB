@@ -1,4 +1,6 @@
 import React from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useIsDataLoading } from './context/DataContext';
 import Login from './pages/Login';
@@ -31,34 +33,36 @@ const AppContent: React.FC = () => {
     return <Dashboard />;
 };
 
-import { Toaster } from 'react-hot-toast';
+// Área autenticada da aplicação (todas as rotas exceto a etiqueta pública).
+const AuthenticatedApp: React.FC = () => (
+    <AuthProvider>
+        <DataProvider>
+            <AppContent />
+            <Toaster
+                position="top-right"
+                toastOptions={{
+                    style: {
+                        borderRadius: '12px',
+                        background: '#1D1D1F',
+                        color: '#fff',
+                        fontSize: '14px',
+                        fontWeight: '500',
+                        padding: '12px 16px',
+                    },
+                }}
+            />
+        </DataProvider>
+    </AuthProvider>
+);
 
-const App: React.FC = () => {
-    // Rota pública: se a URL for /public/label/..., renderiza a view pública sem autenticação.
-    if (window.location.pathname.startsWith('/public/label/')) {
-        return <PublicLabelView />;
-    }
-
-    return (
-        <AuthProvider>
-            <DataProvider>
-                <AppContent />
-                <Toaster 
-                    position="top-right"
-                    toastOptions={{
-                        style: {
-                            borderRadius: '12px',
-                            background: '#1D1D1F',
-                            color: '#fff',
-                            fontSize: '14px',
-                            fontWeight: '500',
-                            padding: '12px 16px',
-                        },
-                    }}
-                />
-            </DataProvider>
-        </AuthProvider>
-    );
-};
+const App: React.FC = () => (
+    <BrowserRouter>
+        <Routes>
+            {/* Rota pública: acessível sem autenticação. */}
+            <Route path="/public/label/:productId" element={<PublicLabelView />} />
+            <Route path="/*" element={<AuthenticatedApp />} />
+        </Routes>
+    </BrowserRouter>
+);
 
 export default App;

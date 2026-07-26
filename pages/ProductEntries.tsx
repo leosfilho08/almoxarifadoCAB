@@ -1529,18 +1529,18 @@ const ProductEntries: React.FC = () => {
                                                                 <div className="p-3">
                                                                     <PaginatedEntryItemsTable items={entry.items} readOnly={true} itemsPerPage={8} />
                                                                 </div>
-                                                                {(entry.discount > 0 || entry.freight > 0) && (
+                                                                {((entry.discount ?? 0) > 0 || (entry.freight ?? 0) > 0) && (
                                                                     <div className="bg-apple-bg/30 px-4 py-3 border-t border-apple-separator/30 flex justify-end items-center gap-6">
-                                                                        {entry.freight > 0 && (
+                                                                        {(entry.freight ?? 0) > 0 && (
                                                                             <div className="flex flex-col items-end">
                                                                                 <span className="text-[10px] uppercase font-bold text-blue-600 tracking-tight">Frete (+)</span>
-                                                                                <span className="text-[13px] font-semibold text-gray-900">{entry.freight.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                                                                <span className="text-[13px] font-semibold text-gray-900">{(entry.freight ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                                                             </div>
                                                                         )}
-                                                                        {entry.discount > 0 && (
+                                                                        {(entry.discount ?? 0) > 0 && (
                                                                             <div className="flex flex-col items-end">
                                                                                 <span className="text-[10px] uppercase font-bold text-amber-600 tracking-tight">Desconto (-)</span>
-                                                                                <span className="text-[13px] font-semibold text-gray-900">{entry.discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                                                                <span className="text-[13px] font-semibold text-gray-900">{(entry.discount ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                                                             </div>
                                                                         )}
                                                                         <div className="flex flex-col items-end border-l pl-6 border-apple-separator/50">

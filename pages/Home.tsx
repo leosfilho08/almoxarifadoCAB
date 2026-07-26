@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role, OrderStatus } from '../types';
@@ -11,11 +12,8 @@ import { PieChart } from '../components/ui/PieChart';
 import { BarChart } from '../components/ui/BarChart';
 import type { ProductPriceStats } from '../hooks/useData';
 
-interface HomeProps {
-    setActiveView: (view: string) => void;
-}
-
-const Home: React.FC<HomeProps> = ({ setActiveView }) => {
+const Home: React.FC = () => {
+    const navigate = useNavigate();
     const { user } = useAuth();
     const { products, orders, sectors, productPriceStats } = useData();
 
@@ -162,9 +160,9 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
 
                 {/* Stats */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <StatCard title="Total de Produtos" value={products.length} description="Tipos em estoque" onClick={() => setActiveView('products')} />
-                    <StatCard title="Pedidos Pendentes" value={pendingOrders.length} description="Aguardando autorização" onClick={() => setActiveView('orders')} />
-                    <Card className="p-6 cursor-pointer hover:shadow-md transition-shadow duration-300" onClick={() => setActiveView('products')}>
+                    <StatCard title="Total de Produtos" value={products.length} description="Tipos em estoque" onClick={() => navigate('/products')} />
+                    <StatCard title="Pedidos Pendentes" value={pendingOrders.length} description="Aguardando autorização" onClick={() => navigate('/orders')} />
+                    <Card className="p-6 cursor-pointer hover:shadow-md transition-shadow duration-300" onClick={() => navigate('/products')}>
                         <div className="flex justify-between items-start">
                             <p className="text-[13px] font-medium text-gray-600">Baixo Estoque</p>
                             <button onClick={(e) => { e.stopPropagation(); setNewThreshold(String(lowStockThreshold)); setIsThresholdModalOpen(true); }} className="p-1 rounded-lg hover:bg-apple-hover text-gray-500 hover:text-apple-blue transition-all">
@@ -174,7 +172,7 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
                         <p className="mt-2 text-[32px] font-semibold text-gray-900 tracking-tight leading-none">{lowStockProducts.length}</p>
                         <p className="text-[13px] text-gray-500 mt-2">Quantidade &lt; {lowStockThreshold}</p>
                     </Card>
-                    <StatCard title="Setores Cadastrados" value={sectors.length} onClick={() => setActiveView('sectors')} />
+                    <StatCard title="Setores Cadastrados" value={sectors.length} onClick={() => navigate('/sectors')} />
                 </div>
 
                 {/* Charts */}
@@ -195,13 +193,13 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
                         // FIX: Access the `id` property of the populated `sectorId` object for lookup safely.
                         items={pendingOrders.slice(0, 5).map(o => ({id: o.id, text: `Pedido #${o.id.slice(-6)} — ${sectors.find(s=>s.id === o.sectorId?.id)?.name || 'Setor Removido'}`}))}
                         emptyText="Nenhum pedido pendente."
-                        onViewAllClick={() => setActiveView('orders')}
+                        onViewAllClick={() => navigate('/orders')}
                     />
                     <ListCard 
                         title="Produtos com Baixo Estoque"
                         items={lowStockProducts.slice(0, 5).map(p => ({id: p.id, text: `${p.name} — ${p.quantity} ${p.unit || 'unid.'}`}))}
                         emptyText="Nenhum produto com baixo estoque."
-                        onViewAllClick={() => setActiveView('products')}
+                        onViewAllClick={() => navigate('/products')}
                     />
                 </div>
 
@@ -237,11 +235,11 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
                     <p className="text-[15px] text-gray-600 mt-1">Painel de Solicitações — Colégio Americano Batista</p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                    <StatCard title="Meus Pedidos Pendentes" value={myPendingOrders.length} onClick={() => setActiveView('orders')} />
-                    <StatCard title="Meus Pedidos Autorizados" value={myAuthorizedOrders.length} onClick={() => setActiveView('orders')} />
+                    <StatCard title="Meus Pedidos Pendentes" value={myPendingOrders.length} onClick={() => navigate('/orders')} />
+                    <StatCard title="Meus Pedidos Autorizados" value={myAuthorizedOrders.length} onClick={() => navigate('/orders')} />
                     <Card className="p-6 flex flex-col justify-center items-center">
                         <p className="text-[15px] font-medium text-gray-900 mb-4">Ações Rápidas</p>
-                        <Button onClick={() => setActiveView('new-order')}>
+                        <Button onClick={() => navigate('/new-order')}>
                             <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>
                             Novo Pedido
                         </Button>
@@ -251,7 +249,7 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
                     title="Meus Últimos Pedidos"
                     items={myOrders.slice(0, 5).map(o => ({id: o.id, text: `Pedido #${o.id.slice(-6)} — Status: ${o.status}`}))}
                     emptyText="Você ainda não fez nenhum pedido."
-                    onViewAllClick={() => setActiveView('orders')}
+                    onViewAllClick={() => navigate('/orders')}
                 />
             </div>
         );
