@@ -1,7 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-
-const BASE_URL = 'http://192.168.1.43:4000';
+import { BASE_URL } from '../lib/api';
 
 interface LabelData {
     product: {

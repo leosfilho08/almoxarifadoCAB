@@ -1,6 +1,8 @@
 import type { User, OrderStatus, OrderItem } from '../types';
 
-const BASE_URL = `http://${window.location.hostname}:4000`;
+// Permite apontar para um backend fixo em produção (ex: atrás de um domínio/proxy
+// reverso); em desenvolvimento, mantém o fallback dinâmico baseado no host atual.
+export const BASE_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:4000`;
 
 // Função auxiliar para centralizar as chamadas fetch, tratamento de token e erros.
 const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
