@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { Pagination } from '../components/ui/Pagination';
 
 const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) => Promise<void>; onCancel: () => void; }> = ({ user, onSave, onCancel }) => {
     const [name, setName] = useState(user?.name || '');
@@ -170,6 +171,14 @@ const Users: React.FC = () => {
     const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | undefined>(undefined);
     const [deletingUser, setDeletingUser] = useState<User | null>(null);
+    const [currentPage, setCurrentPage] = useState(1);
+    const USERS_PER_PAGE = 10;
+
+    const totalPages = Math.ceil(users.length / USERS_PER_PAGE);
+    const paginatedUsers = users.slice((currentPage - 1) * USERS_PER_PAGE, currentPage * USERS_PER_PAGE);
+    if (currentPage > totalPages && totalPages > 0) {
+        setCurrentPage(1);
+    }
 
     const handleSaveUser = async (userData: Omit<User, 'id'> | User) => {
         if ('id' in userData) {
@@ -224,7 +233,7 @@ const Users: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-apple-separator/30">
-                                {users.map(user => (
+                                {paginatedUsers.map(user => (
                                     <tr key={user.id} className="hover:bg-apple-hover transition-colors group">
                                         <td className="px-5 py-4 whitespace-nowrap text-[14px] font-medium text-gray-900">{user.name}</td>
                                         <td className="px-5 py-4 whitespace-nowrap text-[13px] text-gray-600">{user.username}</td>
@@ -250,7 +259,7 @@ const Users: React.FC = () => {
 
             {/* Mobile Card View */}
             <div className="md:hidden space-y-4">
-                {users.map(user => (
+                {paginatedUsers.map(user => (
                     <Card key={user.id} className="p-5">
                         <h3 className="font-semibold text-[15px] text-gray-900">{user.name}</h3>
                         <p className="text-[13px] text-gray-600">@{user.username}</p>
@@ -265,6 +274,14 @@ const Users: React.FC = () => {
                     </Card>
                 ))}
             </div>
+
+            <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={setCurrentPage}
+                itemsPerPage={USERS_PER_PAGE}
+                totalItems={users.length}
+            />
 
             <Modal isOpen={isUserModalOpen} onClose={closeUserModal} title={selectedUser ? 'Editar Usuário' : 'Adicionar Usuário'}>
                 <UserForm user={selectedUser} onSave={handleSaveUser} onCancel={closeUserModal} />
