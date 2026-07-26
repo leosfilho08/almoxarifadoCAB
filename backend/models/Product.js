@@ -13,6 +13,11 @@ const productSchema = new mongoose.Schema({
 // Adiciona um índice de texto para otimizar buscas por nome
 productSchema.index({ name: 'text', description: 'text' });
 
+// Nome único apenas entre produtos ativos: evita duplicados no catálogo em
+// uso sem impedir recriar um nome que só existe em um produto desativado
+// (soft delete) por já estar vinculado a pedidos/entradas antigas.
+productSchema.index({ name: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
+
 // Transforma o _id para id e remove campos desnecessários no output JSON
 productSchema.set('toJSON', {
     transform: (document, returnedObject) => {
