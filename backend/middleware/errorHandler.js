@@ -23,6 +23,14 @@ const errorHandler = (err, req, res, next) => {
         message = `O ID fornecido para '${err.path}' é inválido.`;
     }
 
+    // Erro do Multer (ex: arquivo maior que o limite permitido)
+    if (err.name === 'MulterError') {
+        statusCode = 400;
+        message = err.code === 'LIMIT_FILE_SIZE'
+            ? 'Arquivo excede o tamanho máximo permitido.'
+            : `Erro no upload do arquivo: ${err.message}`;
+    }
+
     res.status(statusCode).json({
         message,
         stack: process.env.NODE_ENV === 'production' ? null : err.stack,

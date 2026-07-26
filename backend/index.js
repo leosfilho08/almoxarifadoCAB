@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const connectDB = require('./config/db');
 const { seedDatabase } = require('./config/seeder');
 
@@ -31,9 +32,26 @@ connectDB().then(() => {
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+// Origens permitidas para CORS. Em desenvolvimento, libera qualquer origem
+// para facilitar o acesso via IP local; em produção, exige CORS_ORIGIN.
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+const corsOptions = {
+    origin: (origin, callback) => {
+        if (process.env.NODE_ENV !== 'production' || !origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        callback(new Error('Origem não permitida pela política de CORS.'));
+    },
+};
+
 // Middlewares
-app.use(cors());
-app.use(express.json({ limit: '50mb' }));
+app.use(helmet());
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '2mb' }));
 
 // Rota de "saúde" da API
 app.get('/', (req, res) => {

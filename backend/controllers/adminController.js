@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const Product = require('../models/Product');
@@ -9,8 +10,10 @@ const ProductEntry = require('../models/ProductEntry');
 
 const exportData = async (req, res, next) => {
     try {
+        // Nunca inclui o hash de senha: este JSON é baixado como arquivo de
+        // backup e pode circular fora do banco de dados com proteção mais fraca.
         const data = {
-            users: await User.find().select('+password'),
+            users: await User.find(),
             products: await Product.find(),
             categories: await Category.find(),
             sectors: await Sector.find(),
@@ -49,17 +52,22 @@ const importData = async (req, res, next) => {
             ProductEntry.deleteMany(),
         ]);
 
-        // Insere os novos dados
-        const defaultPasswordHash = await bcrypt.hash('123', 10);
-        
-        // Garante que todos os usuários tenham uma senha para evitar erro de validação (ex: caso venham de um backup sem senha)
-        const usersWithPasswords = restoreId(users).map(u => ({
-            ...u,
-            password: u.password || defaultPasswordHash
+        // O export não inclui hash de senha (por segurança), então todo usuário
+        // restaurado precisa de uma senha nova. Gera uma senha aleatória por
+        // usuário (nunca um valor fixo/adivinhável) e devolve a lista para o
+        // administrador repassar com segurança a cada pessoa.
+        const generatedPasswords = [];
+        const usersWithPasswords = await Promise.all(restoreId(users).map(async (u) => {
+            if (u.password) {
+                return u;
+            }
+            const tempPassword = crypto.randomBytes(9).toString('base64url');
+            generatedPasswords.push({ username: u.username, temporaryPassword: tempPassword });
+            return { ...u, password: await bcrypt.hash(tempPassword, 10) };
         }));
-        
+
         // Usar insertMany evita que o hook pre-save re-encripte as senhas do backup
-        await User.insertMany(usersWithPasswords); 
+        await User.insertMany(usersWithPasswords);
         
         // As outras coleções podem usar insertMany para melhor performance, mantendo os IDs originais
         await Promise.all([
@@ -71,7 +79,13 @@ const importData = async (req, res, next) => {
             ProductEntry.insertMany(restoreId(productEntries))
         ]);
 
-        res.json({ message: 'Dados importados com sucesso. O estado do servidor foi atualizado.' });
+        res.json({
+            message: 'Dados importados com sucesso. O estado do servidor foi atualizado.',
+            ...(generatedPasswords.length > 0 && {
+                generatedPasswords,
+                warning: 'Os usuários acima não tinham senha no backup e receberam senhas temporárias. Repasse-as com segurança e peça a troca no próximo login.',
+            }),
+        });
     } catch (error) {
         next(error);
     }

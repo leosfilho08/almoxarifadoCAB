@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const User = require('../models/User');
 const Product = require('../models/Product');
 const Category = require('../models/Category');
@@ -39,8 +40,21 @@ const seedDatabase = async () => {
             category: categoryMap[product.category]
         }));
         
+        // Fora de desenvolvimento, nunca usa as senhas padrão previsíveis do
+        // initialData.js (admin/admin, operador/123): gera uma senha aleatória
+        // por usuário e loga uma única vez para o administrador repassar.
+        const isProduction = process.env.NODE_ENV === 'production';
+        const usersToSeed = INITIAL_USERS.map((initialUser) => {
+            if (!isProduction) {
+                return initialUser;
+            }
+            const temporaryPassword = crypto.randomBytes(9).toString('base64url');
+            console.log(`Usuário inicial "${initialUser.username}" criado com senha temporária: ${temporaryPassword}`);
+            return { ...initialUser, password: temporaryPassword };
+        });
+
         // FIX: Use User.create() instead of User.insertMany() to trigger the 'pre-save' password hashing middleware.
-        await User.create(INITIAL_USERS);
+        await User.create(usersToSeed);
         await Product.insertMany(productsWithCategoryIds);
         await Sector.insertMany(INITIAL_SECTORS);
         await Supplier.insertMany(INITIAL_SUPPLIERS);

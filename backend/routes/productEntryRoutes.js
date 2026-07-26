@@ -4,8 +4,12 @@ const xmlImportController = require('../controllers/xmlImportController');
 const { authenticateAdmin } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { productEntrySchema } = require('../validators/productEntryValidator');
+const { finalizeImportSchema } = require('../validators/xmlImportValidator');
 const multer = require('multer');
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+});
 
 const router = express.Router();
 
@@ -16,7 +20,7 @@ router.route('/')
     .post(validate(productEntrySchema), productEntryController.create);
 
 router.post('/parse-xml', upload.single('file'), xmlImportController.parseXML);
-router.post('/finalize-import', xmlImportController.finalizeImport);
+router.post('/finalize-import', validate(finalizeImportSchema), xmlImportController.finalizeImport);
 
 router.route('/:id')
     .get(productEntryController.getById)
