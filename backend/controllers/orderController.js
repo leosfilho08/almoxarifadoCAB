@@ -48,31 +48,68 @@ orderController.create = async (req, res, next) => {
 
 orderController.updateStatus = async (req, res, next) => {
     try {
-        const { id: orderId } = req.params; 
+        const { id: orderId } = req.params;
         const { status } = req.body;
 
-        const order = await Order.findById(orderId);
-        if (!order) {
-            return res.status(404).json({ message: 'Pedido não encontrado.' });
-        }
-
-        if (status === 'Autorizado' && order.status === 'Pendente') {
-            order.authorizedAt = new Date();
-            for (const item of order.items) {
-                const product = await Product.findById(item.productId);
-                if (!product || product.quantity < item.quantity) {
-                    return res.status(400).json({ message: `Estoque insuficiente para o produto: ${product?.name || 'ID desconhecido'}` });
-                }
-                
-                await Product.updateOne(
-                    { _id: item.productId },
-                    { $inc: { quantity: -item.quantity } }
-                );
+        // Mudanças de status que não autorizam (ex: "Negado") não mexem em
+        // estoque, então não precisam de proteção contra concorrência.
+        if (status !== 'Autorizado') {
+            const order = await Order.findByIdAndUpdate(orderId, { status }, { new: true, runValidators: true })
+                .populate('sectorId createdBy items.productId');
+            if (!order) {
+                return res.status(404).json({ message: 'Pedido não encontrado.' });
             }
+            return res.json(order);
         }
 
-        order.status = status;
-        await order.save(); 
+        // Reivindica a transição Pendente -> Autorizado de forma atômica: se duas
+        // requisições chegarem ao mesmo tempo para o mesmo pedido, só uma consegue
+        // o "match" no filtro (status ainda Pendente) e prossegue para debitar o estoque.
+        const claimedOrder = await Order.findOneAndUpdate(
+            { _id: orderId, status: 'Pendente' },
+            { $set: { status: 'Autorizado', authorizedAt: new Date() } },
+            { new: false } // retorna o documento como estava antes (itens originais)
+        );
+
+        if (!claimedOrder) {
+            const existing = await Order.findById(orderId);
+            if (!existing) {
+                return res.status(404).json({ message: 'Pedido não encontrado.' });
+            }
+            return res.status(409).json({ message: 'Este pedido já foi processado (autorizado, negado ou está sendo processado por outra requisição).' });
+        }
+
+        // Debita o estoque item a item com update atômico condicional
+        // (só decrementa se ainda houver quantidade suficiente naquele instante).
+        const decremented = [];
+        let insufficientProductId = null;
+
+        for (const item of claimedOrder.items) {
+            const updatedProduct = await Product.findOneAndUpdate(
+                { _id: item.productId, quantity: { $gte: item.quantity } },
+                { $inc: { quantity: -item.quantity } }
+            );
+            if (!updatedProduct) {
+                insufficientProductId = item.productId;
+                break;
+            }
+            decremented.push(item);
+        }
+
+        if (insufficientProductId) {
+            // MongoDB standalone não suporta transação multi-documento: compensa
+            // manualmente o que já foi debitado e devolve o pedido para Pendente.
+            await Promise.all(decremented.map((item) =>
+                Product.updateOne({ _id: item.productId }, { $inc: { quantity: item.quantity } })
+            ));
+            await Order.updateOne(
+                { _id: orderId },
+                { $set: { status: 'Pendente' }, $unset: { authorizedAt: '' } }
+            );
+
+            const product = await Product.findById(insufficientProductId);
+            return res.status(400).json({ message: `Estoque insuficiente para o produto: ${product?.name || 'ID desconhecido'}` });
+        }
 
         const populatedOrder = await Order.findById(orderId).populate('sectorId createdBy items.productId');
         res.json(populatedOrder);

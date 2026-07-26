@@ -37,7 +37,15 @@ orderReturnController.create = async (req, res, next) => {
         }));
 
         if (bulkOperations.length > 0) {
-            await Product.bulkWrite(bulkOperations);
+            try {
+                await Product.bulkWrite(bulkOperations);
+            } catch (bulkError) {
+                // MongoDB standalone não suporta transação multi-documento entre
+                // OrderReturn e Product: se o reforço de estoque falhar, desfaz a
+                // devolução já criada para não deixar o sistema inconsistente.
+                await OrderReturn.findByIdAndDelete(newReturn._id);
+                throw bulkError;
+            }
         }
 
         const populatedReturn = await OrderReturn.findById(newReturn._id)
