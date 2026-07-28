@@ -29,7 +29,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
     const [comments, setComments] = useState('');
 
     const filteredProducts = products.filter(p =>
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) && p.quantity > 0
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) && p.quantity > 0 && (p as any).isActive !== false
     );
 
     const addToCart = (product: Product) => {

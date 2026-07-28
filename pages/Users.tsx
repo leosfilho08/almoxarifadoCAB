@@ -12,6 +12,7 @@ import { Pagination } from '../components/ui/Pagination';
 const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) => Promise<void>; onCancel: () => void; }> = ({ user, onSave, onCancel }) => {
     const [name, setName] = useState(user?.name || '');
     const [username, setUsername] = useState(user?.username || '');
+    const [email, setEmail] = useState(user?.email || '');
     const [password, setPassword] = useState('');
     const [role, setRole] = useState(user?.role || Role.Operator);
     const [isSaving, setIsSaving] = useState(false);
@@ -24,7 +25,7 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
         }
         setIsSaving(true);
         try {
-            const baseData = { name, username, role };
+            const baseData = { name, username, role, email };
             const userData = user ? { ...user, ...baseData } : { ...baseData, password };
             await onSave(userData);
         } finally {
@@ -36,6 +37,15 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
         <form onSubmit={handleSubmit} className="space-y-4">
             <Input label="Nome Completo" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving}/>
             <Input label="Nome de Utilizador" value={username} onChange={e => setUsername(e.target.value)} required disabled={isSaving}/>
+            <Input
+                label="E-mail"
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="usuario@empresa.com.br"
+                disabled={isSaving}
+            />
+            <p className="text-[11px] text-gray-500 -mt-3">Usado para notificações do sistema (ex: novos pedidos, se for Admin).</p>
             {!user && (
                 <Input label="Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving}/>
             )}
@@ -236,7 +246,10 @@ const Users: React.FC = () => {
                                 {paginatedUsers.map(user => (
                                     <tr key={user.id} className="hover:bg-apple-hover transition-colors group">
                                         <td className="px-5 py-4 whitespace-nowrap text-[14px] font-medium text-gray-900">{user.name}</td>
-                                        <td className="px-5 py-4 whitespace-nowrap text-[13px] text-gray-600">{user.username}</td>
+                                        <td className="px-5 py-4 whitespace-nowrap text-[13px] text-gray-600">
+                                            {user.username}
+                                            {user.email && <div className="text-[11px] text-gray-400">{user.email}</div>}
+                                        </td>
                                         <td className="px-5 py-4 whitespace-nowrap">
                                             <span className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md ${user.role === Role.Admin ? 'bg-apple-blue/10 text-apple-blue' : 'bg-gray-50 text-gray-600'}`}>
                                                 {user.role}

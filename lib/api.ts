@@ -1,4 +1,4 @@
-import type { User, OrderStatus, OrderItem, ImportResult } from '../types';
+import type { User, OrderStatus, OrderItem, ImportResult, Sector, NotificationSettings } from '../types';
 
 // Permite apontar para um backend fixo em produção (ex: atrás de um domínio/proxy
 // reverso); em desenvolvimento, mantém o fallback dinâmico baseado no host atual.
@@ -46,6 +46,11 @@ export const getMe = (): Promise<User> => apiFetch('/auth/me');
 
 // --- CRUD Genérico ---
 export const getCollection = <T>(collectionName: string): Promise<T[]> => apiFetch(`/${collectionName}`);
+
+// Relatório de consumo por setor precisa enxergar setores desativados que
+// ainda têm pedidos antigos vinculados — diferente do contexto global, que
+// só traz setores ativos para os dropdowns de cadastro.
+export const getAllSectorsIncludingInactive = (): Promise<Sector[]> => apiFetch('/sectors?includeInactive=true');
 
 export const addDocument = <T>(collectionName: string, data: Partial<T>): Promise<T> => 
     apiFetch(`/${collectionName}`, {
@@ -101,6 +106,14 @@ export const performExport = (): Promise<any> => apiFetch('/admin/export');
 export const performImport = (data: any): Promise<ImportResult> =>
     apiFetch('/admin/import', {
         method: 'POST',
+        body: JSON.stringify(data),
+    });
+
+export const getNotificationSettings = (): Promise<NotificationSettings> => apiFetch('/admin/notification-settings');
+
+export const updateNotificationSettings = (data: Pick<NotificationSettings, 'orderCreatedSubject' | 'orderCreatedBody'>): Promise<NotificationSettings> =>
+    apiFetch('/admin/notification-settings', {
+        method: 'PUT',
         body: JSON.stringify(data),
     });
 
