@@ -1,12 +1,25 @@
 const express = require('express');
-const sectorController = require('../controllers/genericController')(require('../models/Sector'));
+const Sector = require('../models/Sector');
+const sectorController = require('../controllers/genericController')(Sector);
 const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { sectorSchema } = require('../validators/sectorValidator');
 
 const router = express.Router();
 
-router.get('/', authenticateToken, sectorController.getAll);
+// Setores desativados (ex: vinculados a pedidos antigos) precisam continuar
+// aparecendo em relatórios históricos — só o catálogo padrão (dropdowns de
+// criação de pedido, etc.) deve esconder os inativos.
+router.get('/', authenticateToken, async (req, res, next) => {
+    try {
+        const { includeInactive } = req.query;
+        const query = includeInactive === 'true' ? {} : { isActive: { $ne: false } };
+        const results = await Sector.find(query);
+        res.json(results);
+    } catch (error) {
+        next(error);
+    }
+});
 router.get('/:id', authenticateToken, sectorController.getById);
 
 const Order = require('../models/Order');

@@ -29,14 +29,13 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
         }
         setIsSaving(true);
         try {
-            const productData = { 
-                name, 
-                description, 
-                category: selectedCategory.id,
-                quantity, 
-                unit, 
-                price 
-            };
+            // Quantidade só é enviada na criação (estoque inicial). Em edições,
+            // o campo é só leitura: o estoque real muda exclusivamente por
+            // entradas de NF-e, pedidos autorizados ou devoluções, para que o
+            // Kardex e os relatórios de inventário continuem rastreáveis.
+            const productData = product
+                ? { name, description, category: selectedCategory.id, unit, price }
+                : { name, description, category: selectedCategory.id, quantity, unit, price };
             await onSave(product ? { ...product, ...productData } : productData);
         } finally {
             setIsSaving(false);
@@ -58,7 +57,21 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
             <div className="space-y-4 pt-2">
                 <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Estoque & Valores</p>
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                    <Input label="Quantidade" type="number" value={quantity} onChange={e => setQuantity(parseFloat(e.target.value) || 0)} required min="0" step="any" disabled={isSaving} />
+                    <div>
+                        <Input
+                            label={product ? 'Quantidade em Estoque' : 'Quantidade Inicial'}
+                            type="number"
+                            value={quantity}
+                            onChange={e => setQuantity(parseFloat(e.target.value) || 0)}
+                            required
+                            min="0"
+                            step="any"
+                            disabled={isSaving || !!product}
+                        />
+                        {product && (
+                            <p className="text-[11px] text-gray-500 mt-1">Ajustado automaticamente por Entradas, Pedidos e Devoluções.</p>
+                        )}
+                    </div>
                     <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>
                         {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>

@@ -9,6 +9,13 @@ export interface User {
     username: string;
     password?: string;
     role: Role;
+    email?: string;
+}
+
+export interface NotificationSettings {
+    id: string;
+    orderCreatedSubject: string;
+    orderCreatedBody: string;
 }
 
 export interface Product {
@@ -19,6 +26,7 @@ export interface Product {
     quantity: number;
     unit: string;
     price?: number;
+    isActive?: boolean;
 }
 
 export interface Sector {

@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const createGenericController = require('./genericController');
+const { notifyOrderCreated } = require('../services/orderNotifications');
 
 // Cria o controller genérico, populando os campos de referência para retornar dados mais completos
 const orderController = createGenericController(Order, 'sectorId createdBy items.productId');
@@ -41,6 +42,10 @@ orderController.create = async (req, res, next) => {
         const newOrder = await Order.create(orderData);
         const populatedOrder = await Order.findById(newOrder._id).populate('sectorId createdBy items.productId');
         res.status(201).json(populatedOrder);
+
+        // Notificação por e-mail roda depois da resposta, sem await: nunca deve
+        // atrasar ou quebrar a criação do pedido (a função já trata seus próprios erros).
+        notifyOrderCreated(populatedOrder);
     } catch (error) {
         next(error);
     }

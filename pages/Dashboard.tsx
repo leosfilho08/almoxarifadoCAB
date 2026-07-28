@@ -9,6 +9,7 @@ import Reports from './Reports';
 import Suppliers from './Suppliers';
 import Users from './Users';
 import Settings from './Settings';
+import NotificationSettings from './NotificationSettings';
 import ProductEntries from './ProductEntries';
 import Labels from './Labels';
 import Patrimonies from './Patrimonies';
@@ -50,6 +51,8 @@ const Dashboard: React.FC = () => {
                 return <Users />;
             case 'settings':
                 return <Settings />;
+            case 'notification-settings':
+                return <NotificationSettings />;
             case 'new-order':
                 return <NewOrder 
                     setActiveView={setActiveView} 
