@@ -80,20 +80,6 @@ export enum ProductMovementType {
     Return = 'devolucao',
 }
 
-export interface OrderReturnItem {
-    productId: Product;
-    quantity: number;
-}
-
-export interface OrderReturn {
-    id: string;
-    orderId: string | Order;
-    items: OrderReturnItem[];
-    reason: string;
-    returnedBy: string | User;
-    createdAt: Date;
-}
-
 // ProductMovement não é mais usado no frontend, mas mantido para referência.
 export interface ProductMovement {
     id: string;
