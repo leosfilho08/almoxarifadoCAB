@@ -7,6 +7,7 @@ const Sector = require('../models/Sector');
 const Supplier = require('../models/Supplier');
 const Order = require('../models/Order');
 const ProductEntry = require('../models/ProductEntry');
+const { logAudit } = require('../services/auditLogger');
 
 const exportData = async (req, res, next) => {
     try {
@@ -22,6 +23,9 @@ const exportData = async (req, res, next) => {
             productEntries: await ProductEntry.find(),
         };
         res.json(data);
+        // Exportar é sensível (extrai todos os dados do sistema) — vale
+        // registrar sempre quem baixou um backup completo e quando.
+        logAudit({ req, action: 'admin.export' });
     } catch (error) {
         next(error);
     }
@@ -132,6 +136,17 @@ const importData = async (req, res, next) => {
                 generatedPasswords,
                 warning: 'Os usuários acima não tinham senha no backup e receberam senhas temporárias. Repasse-as com segurança e peça a troca no próximo login.',
             }),
+        });
+        // Restaurar um backup apaga e recria todo o banco — é a ação mais
+        // destrutiva do sistema, então o log de auditoria aqui é essencial.
+        logAudit({
+            req,
+            action: 'admin.import',
+            details: {
+                totalFailed,
+                usersWithGeneratedPassword: generatedPasswords.length,
+                counts: results.map(r => ({ collection: r.collection, inserted: r.inserted, failed: r.failed })),
+            },
         });
     } catch (error) {
         next(error);

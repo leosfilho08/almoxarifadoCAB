@@ -1,4 +1,4 @@
-import type { User, OrderStatus, OrderItem, ImportResult, Sector, NotificationSettings } from '../types';
+import type { User, OrderStatus, OrderItem, ImportResult, Sector, NotificationSettings, AuditLogResponse } from '../types';
 
 // Permite apontar para um backend fixo em produção (ex: atrás de um domínio/proxy
 // reverso); em desenvolvimento, mantém o fallback dinâmico baseado no host atual.
@@ -116,6 +116,25 @@ export const updateNotificationSettings = (data: Pick<NotificationSettings, 'ord
         method: 'PUT',
         body: JSON.stringify(data),
     });
+
+export interface AuditLogFilters {
+    username?: string;
+    action?: string;
+    entity?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+}
+
+export const getAuditLogs = (filters: AuditLogFilters = {}): Promise<AuditLogResponse> => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') params.set(key, String(value));
+    });
+    const query = params.toString();
+    return apiFetch(`/admin/audit-logs${query ? `?${query}` : ''}`);
+};
 
 export const importPatrimoniesCSV = (file: File): Promise<any> => {
     const formData = new FormData();

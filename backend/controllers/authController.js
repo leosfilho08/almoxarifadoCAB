@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { logAudit } = require('../services/auditLogger');
 
 // @desc    Autentica um usuário e retorna um token
 // @route   POST /auth/login
@@ -7,7 +8,7 @@ const jwt = require('jsonwebtoken');
 const login = async (req, res, next) => {
     try {
         const { username, password } = req.body;
-        
+
         const user = await User.findOne({ username }).select('+password');
 
         if (user && (await user.comparePassword(password))) {
@@ -24,8 +25,12 @@ const login = async (req, res, next) => {
             delete userResponse.password;
 
             res.json({ token, user: userResponse });
+            logAudit({ req, action: 'auth.login_success', entity: 'User', entityId: user._id, userId: user._id, username: user.username });
         } else {
             res.status(401).json({ message: 'Nome de utilizador ou senha inválidos.' });
+            // Nunca loga a senha tentada — só o username informado (mesmo que
+            // não exista), para dar visibilidade de tentativas de força bruta.
+            logAudit({ req, action: 'auth.login_failure', entity: 'User', username });
         }
     } catch (error) {
         next(error);
