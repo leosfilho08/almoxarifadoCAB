@@ -21,7 +21,13 @@ const notifyOrderCreated = async (populatedOrder) => {
         ]);
 
         const adminEmails = admins.map(a => a.email).filter(Boolean);
-        if (adminEmails.length === 0) return;
+        if (adminEmails.length === 0) {
+            // Falha silenciosa perigosa: sem isso no log, ninguém percebe que
+            // simplesmente não há para quem mandar (nenhum Admin com e-mail
+            // cadastrado em Usuários).
+            console.warn('Notificação de novo pedido ignorada: nenhum usuário Admin com e-mail cadastrado.');
+            return;
+        }
 
         const subjectTemplate = settings?.orderCreatedSubject || 'Novo pedido registrado — {{sectorName}}';
         const bodyTemplate = settings?.orderCreatedBody || 'Um novo pedido foi registrado por {{createdByName}} para o setor {{sectorName}}.';
@@ -41,12 +47,21 @@ const notifyOrderCreated = async (populatedOrder) => {
         const bodyText = renderTemplate(bodyTemplate, values);
         const html = bodyText.split('\n').map(line => `<p>${line}</p>`).join('');
 
-        await sendMail({
-            to: process.env.EMAIL_FROM || adminEmails[0],
-            bcc: adminEmails,
+        // Os destinatários são todos administradores do mesmo sistema — não
+        // há necessidade de esconder o e-mail de um admin dos outros (ao
+        // contrário de um e-mail em massa para clientes), então vão direto no
+        // "to". Antes isso usava EMAIL_FROM (endereço de sandbox do provedor,
+        // sem caixa de entrada real) como "to" e escondia os admins de
+        // verdade em bcc — alguns provedores (ex: Resend em modo sandbox)
+        // rejeitam a mensagem inteira por causa desse destinatário inválido.
+        const sent = await sendMail({
+            to: adminEmails,
             subject,
             html,
         });
+        if (!sent) {
+            console.warn(`Notificação de novo pedido não foi entregue para: ${adminEmails.join(', ')}`);
+        }
     } catch (error) {
         console.error('Falha ao preparar notificação de novo pedido:', error.message);
     }
