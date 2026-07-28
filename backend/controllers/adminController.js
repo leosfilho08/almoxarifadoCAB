@@ -27,6 +27,39 @@ const exportData = async (req, res, next) => {
     }
 };
 
+// Insere um lote de documentos sem abortar tudo ao primeiro erro: um backup
+// antigo pode ter registros que violam uma constraint criada depois (ex:
+// nomes de produto duplicados após a introdução do índice único parcial).
+// Com `ordered: false`, o Mongo tenta inserir todos e só reporta os que
+// falharam, em vez de travar a coleção inteira num único documento ruim.
+const insertResilient = async (Model, label, docs) => {
+    if (!docs.length) {
+        return { collection: label, inserted: 0, failed: 0, errors: [] };
+    }
+
+    try {
+        const result = await Model.insertMany(docs, { ordered: false });
+        return { collection: label, inserted: result.length, failed: 0, errors: [] };
+    } catch (error) {
+        // MongoBulkWriteError: documentos inseridos com sucesso ficam em
+        // `insertedDocs`/`result.insertedCount`; os que falharam, em `writeErrors`.
+        const writeErrors = error.writeErrors || [];
+        const inserted = typeof error.result?.insertedCount === 'number'
+            ? error.result.insertedCount
+            : Math.max(0, docs.length - writeErrors.length);
+
+        const errors = writeErrors.length > 0
+            ? writeErrors.map((we) => {
+                const doc = docs[we.index];
+                const identifier = doc?.name || doc?.username || doc?.tagNumber || doc?.id || `índice ${we.index}`;
+                return `${identifier}: ${we.errmsg || we.err?.errmsg || 'erro ao inserir'}`;
+            })
+            : [error.message];
+
+        return { collection: label, inserted, failed: docs.length - inserted, errors };
+    }
+};
+
 const importData = async (req, res, next) => {
     try {
         const { users, products, categories, sectors, suppliers, orders, productEntries } = req.body;
@@ -66,21 +99,35 @@ const importData = async (req, res, next) => {
             return { ...u, password: await bcrypt.hash(tempPassword, 10) };
         }));
 
-        // Usar insertMany evita que o hook pre-save re-encripte as senhas do backup
-        await User.insertMany(usersWithPasswords);
-        
-        // As outras coleções podem usar insertMany para melhor performance, mantendo os IDs originais
-        await Promise.all([
-            Category.insertMany(restoreId(categories)),
-            Sector.insertMany(restoreId(sectors)),
-            Supplier.insertMany(restoreId(suppliers)),
-            Product.insertMany(restoreId(products)),
-            Order.insertMany(restoreId(orders)),
-            ProductEntry.insertMany(restoreId(productEntries))
+        // Cada coleção é restaurada de forma independente e tolerante a falhas:
+        // um problema num registro (ex: nome de produto duplicado) não deve
+        // impedir o restante do backup de ser importado.
+        const [
+            usersResult,
+            categoriesResult,
+            sectorsResult,
+            suppliersResult,
+            productsResult,
+            ordersResult,
+            productEntriesResult,
+        ] = await Promise.all([
+            insertResilient(User, 'users', usersWithPasswords),
+            insertResilient(Category, 'categories', restoreId(categories)),
+            insertResilient(Sector, 'sectors', restoreId(sectors)),
+            insertResilient(Supplier, 'suppliers', restoreId(suppliers)),
+            insertResilient(Product, 'products', restoreId(products)),
+            insertResilient(Order, 'orders', restoreId(orders)),
+            insertResilient(ProductEntry, 'productEntries', restoreId(productEntries)),
         ]);
 
+        const results = [usersResult, categoriesResult, sectorsResult, suppliersResult, productsResult, ordersResult, productEntriesResult];
+        const totalFailed = results.reduce((sum, r) => sum + r.failed, 0);
+
         res.json({
-            message: 'Dados importados com sucesso. O estado do servidor foi atualizado.',
+            message: totalFailed > 0
+                ? 'Importação concluída com pendências: alguns registros não puderam ser restaurados (veja os detalhes).'
+                : 'Dados importados com sucesso. O estado do servidor foi atualizado.',
+            results,
             ...(generatedPasswords.length > 0 && {
                 generatedPasswords,
                 warning: 'Os usuários acima não tinham senha no backup e receberam senhas temporárias. Repasse-as com segurança e peça a troca no próximo login.',

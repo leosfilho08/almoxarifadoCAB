@@ -86,6 +86,12 @@ patrimonyController.importCSV = async (req, res) => {
                     continue;
                 }
 
+                const VALID_STATUSES = ['Ativo', 'Inativo', 'Manutenção', 'Baixado'];
+                if (normalizedRow['status'] && !VALID_STATUSES.includes(normalizedRow['status'].trim())) {
+                    results.errors.push(`Linha ${linhaNum}: Status inválido ("${normalizedRow['status']}"). Use um de: ${VALID_STATUSES.join(', ')}.`);
+                    continue;
+                }
+
                 // Resolver ou criar Setor, Local, e Responsável
                 let sectorDoc = await PatrimonySector.findOne({ name: { $regex: new RegExp(`^${nomeSetor.trim()}$`, 'i') } });
                 if (!sectorDoc) {
@@ -110,20 +116,49 @@ patrimonyController.importCSV = async (req, res) => {
                     responsibleId = respDoc._id;
                 }
 
-                const acquisitionDate = new Date(strDataAquisicao);
-                const value = parseFloat(strValor.replace(',', '.')) || 0;
-                const quantidade = parseInt(strQuantidade) || 1;
+                // Aceita tanto AAAA-MM-DD quanto DD/MM/AAAA (formato comum em
+                // planilhas brasileiras) e rejeita qualquer outra coisa em vez
+                // de silenciosamente gravar a data de hoje.
+                const brDateMatch = String(strDataAquisicao).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                const acquisitionDate = brDateMatch
+                    ? new Date(`${brDateMatch[3]}-${brDateMatch[2]}-${brDateMatch[1]}`)
+                    : new Date(strDataAquisicao);
+
+                if (isNaN(acquisitionDate.getTime())) {
+                    results.errors.push(`Linha ${linhaNum}: Data de aquisição inválida ("${strDataAquisicao}"). Use AAAA-MM-DD ou DD/MM/AAAA.`);
+                    continue;
+                }
+
+                let value = 0;
+                if (strValor !== undefined && String(strValor).trim() !== '') {
+                    const parsedValue = parseFloat(String(strValor).replace(',', '.'));
+                    if (isNaN(parsedValue) || parsedValue < 0) {
+                        results.errors.push(`Linha ${linhaNum}: Valor unitário inválido ("${strValor}").`);
+                        continue;
+                    }
+                    value = parsedValue;
+                }
+
+                let quantidade = 1;
+                if (strQuantidade !== undefined && String(strQuantidade).trim() !== '') {
+                    const parsedQuantidade = parseInt(strQuantidade, 10);
+                    if (isNaN(parsedQuantidade) || parsedQuantidade < 1) {
+                        results.errors.push(`Linha ${linhaNum}: Quantidade inválida ("${strQuantidade}").`);
+                        continue;
+                    }
+                    quantidade = parsedQuantidade;
+                }
 
                 const patrimonyData = {
                     name: String(nome).trim(),
                     description: String(descricao).trim(),
                     tagNumber: tombamento,
-                    quantity: Math.max(1, quantidade),
+                    quantity: quantidade,
                     sector: sectorDoc._id,
                     location: locationId,
                     responsible: responsibleId,
                     status: ['Ativo', 'Inativo', 'Manutenção', 'Baixado'].includes(status) ? status : 'Ativo',
-                    acquisitionDate: isNaN(acquisitionDate.getTime()) ? new Date() : acquisitionDate,
+                    acquisitionDate,
                     value
                 };
 

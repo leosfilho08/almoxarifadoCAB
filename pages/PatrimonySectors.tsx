@@ -6,6 +6,8 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { PatrimonyStatus } from '../types';
+import { compressImageToDataURL } from '../lib/image';
+import toast from 'react-hot-toast';
 
 const PatrimonySectors: React.FC = () => {
     const { patrimonySectors, patrimonyResponsibles, patrimonies, addPatrimonySector, updatePatrimonySector, deletePatrimonySector } = useData();
@@ -46,14 +48,16 @@ const PatrimonySectors: React.FC = () => {
         setIsModalOpen(true);
     };
 
-    const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setEnvironmentPhoto(reader.result as string);
-            };
-            reader.readAsDataURL(file);
+        if (!file) return;
+        try {
+            // Comprime no navegador antes de guardar: fotos de celular
+            // facilmente passam de 2-3MB e estourariam o limite da API.
+            const compressed = await compressImageToDataURL(file);
+            setEnvironmentPhoto(compressed);
+        } catch (error: any) {
+            toast.error(error.message || 'Erro ao processar a imagem selecionada.');
         }
     };
 
@@ -319,12 +323,16 @@ const PatrimonySectors: React.FC = () => {
                             </div>
                             
                             <div className="flex items-start gap-4">
-                                <div className="p-3 bg-indigo-50 text-indigo-500 rounded-2xl">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                </div>
+                                {sector.environmentPhoto ? (
+                                    <img src={sector.environmentPhoto} alt={sector.name} className="w-12 h-12 rounded-2xl object-cover border border-slate-100 shrink-0" />
+                                ) : (
+                                    <div className="p-3 bg-indigo-50 text-indigo-500 rounded-2xl" title="Sem foto do ambiente">
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        </svg>
+                                    </div>
+                                )}
                                 <div className="flex-1">
                                     <h3 className="font-bold text-gray-900 text-lg leading-tight mb-1">{sector.name}</h3>
                                     <p className="text-gray-500 text-[13px] line-clamp-2">{sector.description || 'Sem descrição.'}</p>

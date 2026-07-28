@@ -1,7 +1,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
-import type { Product, Sector, Order, Supplier, User, Category, ProductEntry, Patrimony, PatrimonySector, PatrimonyMovement, PatrimonyLocation, PatrimonyResponsible } from '../types';
+import type { Product, Sector, Order, Supplier, User, Category, ProductEntry, Patrimony, PatrimonySector, PatrimonyMovement, PatrimonyLocation, PatrimonyResponsible, ImportResult } from '../types';
 import { OrderStatus, Role, MovementStatus } from '../types';
 import * as api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -62,7 +62,7 @@ export interface UseDataReturnType {
     updatePatrimonyMovement: (id: string, status: string) => Promise<void>;
     deletePatrimonyMovement: (id: string) => Promise<void>;
     exportData: () => Promise<void>;
-    importData: (jsonString: string) => Promise<void>;
+    importData: (jsonString: string) => Promise<ImportResult>;
     importPatrimoniesCSV: (file: File) => Promise<any>;
 }
 

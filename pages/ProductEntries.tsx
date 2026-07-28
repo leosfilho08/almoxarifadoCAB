@@ -1044,9 +1044,9 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                             <div key={idx} className={`p-4 ${item.status === 'unmatched' ? 'bg-amber-50/30' : 'bg-white'}`}>
                                 <div className="flex flex-col lg:flex-row gap-4 items-start">
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-[12px] font-mono text-gray-500">#{item.xmlData.xmlCode}</span>
-                                            <h5 className="font-bold text-gray-900 truncate">{item.xmlData.name}</h5>
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span className="text-[12px] font-mono text-gray-500 shrink-0">#{item.xmlData.xmlCode}</span>
+                                            <h5 className="font-bold text-gray-900 truncate min-w-0 flex-1" title={item.xmlData.name}>{item.xmlData.name}</h5>
                                         </div>
                                         <div className="flex items-center gap-4 mt-1 text-[12px] text-gray-600">
                                             <span>Qtd: <strong>{item.xmlData.quantity}</strong></span>

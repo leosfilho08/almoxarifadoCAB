@@ -376,16 +376,24 @@ const Patrimonies: React.FC = () => {
     const [targetPatrimony, setTargetPatrimony] = useState<Patrimony | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isImporting, setIsImporting] = useState(false);
+    const [importReport, setImportReport] = useState<{ success: number; deleted: number; errors: string[] } | null>(null);
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        
+
         setIsImporting(true);
+        setImportReport(null);
         toast.loading('Importando CSV...', { id: 'import-toast' });
         try {
             const res = await importPatrimoniesCSV(file);
-            toast.success(res.message || 'Processamento concluído com sucesso!', { id: 'import-toast' });
+            const details = res.details || { success: 0, deleted: 0, errors: [] };
+            if (details.errors?.length > 0) {
+                toast.error(`Importação concluída com ${details.errors.length} linha(s) com erro. Veja os detalhes abaixo.`, { id: 'import-toast' });
+            } else {
+                toast.success(res.message || 'Processamento concluído com sucesso!', { id: 'import-toast' });
+            }
+            setImportReport(details);
         } catch (error: any) {
             toast.error(error.message || 'Erro ao processar CSV.', { id: 'import-toast' });
         } finally {
@@ -566,6 +574,25 @@ const Patrimonies: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            {importReport && (
+                <Card className="p-5 border-0 shadow-lg rounded-3xl">
+                    <div className="flex justify-between items-start gap-4">
+                        <div>
+                            <p className="text-[13px] font-bold text-gray-900">
+                                Resultado da importação: {importReport.success} criado(s)/atualizado(s), {importReport.deleted} excluído(s)
+                                {importReport.errors.length > 0 ? `, ${importReport.errors.length} com erro` : ''}.
+                            </p>
+                        </div>
+                        <button onClick={() => setImportReport(null)} className="text-slate-400 hover:text-slate-600 text-[13px] font-bold">Fechar</button>
+                    </div>
+                    {importReport.errors.length > 0 && (
+                        <ul className="mt-3 space-y-1 max-h-48 overflow-y-auto text-[12px] text-apple-red bg-apple-red/5 rounded-xl p-3 list-disc list-inside">
+                            {importReport.errors.map((err, i) => <li key={i}>{err}</li>)}
+                        </ul>
+                    )}
+                </Card>
+            )}
 
             {/* Resumo Rápido */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
