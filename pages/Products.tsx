@@ -341,6 +341,7 @@ const Products: React.FC = () => {
     const { products, categories, productEntries, suppliers, productPriceStats, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('all');
+    const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'out-of-stock'>('all');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
@@ -355,8 +356,11 @@ const Products: React.FC = () => {
             const lowercasedSearch = searchTerm.toLowerCase();
             const matchesSearch = p.name.toLowerCase().includes(lowercasedSearch) ||
                                   p.id.toLowerCase().includes(lowercasedSearch);
-            
-            return isActive && matchesCategory && matchesSearch;
+            const matchesStock = stockFilter === 'all'
+                || (stockFilter === 'in-stock' && p.quantity > 0)
+                || (stockFilter === 'out-of-stock' && p.quantity <= 0);
+
+            return isActive && matchesCategory && matchesSearch && matchesStock;
         });
 
         return filtered.reduce((acc, product) => {
@@ -367,7 +371,7 @@ const Products: React.FC = () => {
             acc[category].push(product);
             return acc;
         }, {} as Record<string, Product[]>);
-    }, [products, searchTerm, selectedCategory]);
+    }, [products, searchTerm, selectedCategory, stockFilter]);
     
     const { totalStockValue, grandTotalValue } = useMemo(() => {
         let filteredTotal = 0;
@@ -443,12 +447,12 @@ const Products: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-4">
                         <div className="bg-white rounded-2xl px-5 py-3 shadow-sm">
                             <p className="text-[11px] text-gray-500 font-medium uppercase tracking-wider mb-0.5">
-                                {selectedCategory === 'all' && !searchTerm ? 'Valor Total' : 'Valor Exibido'}
+                                {selectedCategory === 'all' && !searchTerm && stockFilter === 'all' ? 'Valor Total' : 'Valor Exibido'}
                             </p>
                             <p className="text-[20px] font-semibold text-apple-blue tracking-tight">
                                 {totalStockValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                             </p>
-                            {(selectedCategory !== 'all' || searchTerm) && (
+                            {(selectedCategory !== 'all' || searchTerm || stockFilter !== 'all') && (
                                 <p className="text-[11px] text-gray-500 mt-0.5">
                                     Geral: {grandTotalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                 </p>
@@ -498,6 +502,36 @@ const Products: React.FC = () => {
                             {allCategoriesForFilter.map(cat => (
                                 <option key={cat} value={cat}>{cat === 'all' ? 'Todas as Categorias' : cat}</option>
                             ))}
+                        </Select>
+                    </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-apple-separator/30 flex items-center gap-3">
+                    <span className="text-[12px] font-semibold text-gray-500 uppercase tracking-wider shrink-0">Estoque:</span>
+                    <div className="hidden md:flex gap-1.5">
+                        {([
+                            { value: 'all', label: 'Todos' },
+                            { value: 'in-stock', label: 'Com Estoque' },
+                            { value: 'out-of-stock', label: 'Sem Estoque' },
+                        ] as const).map(opt => (
+                            <button
+                                key={opt.value}
+                                onClick={() => setStockFilter(opt.value)}
+                                className={`whitespace-nowrap px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-all duration-200 ${
+                                    stockFilter === opt.value
+                                    ? 'bg-apple-blue text-white'
+                                    : 'text-gray-600 hover:bg-apple-hover'
+                                }`}
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="md:hidden flex-1">
+                        <Select value={stockFilter} onChange={e => setStockFilter(e.target.value as typeof stockFilter)} className="!mb-0">
+                            <option value="all">Todos</option>
+                            <option value="in-stock">Com Estoque</option>
+                            <option value="out-of-stock">Sem Estoque</option>
                         </Select>
                     </div>
                 </div>

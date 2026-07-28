@@ -1,11 +1,13 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import QRCode from 'qrcode';
 import { useData } from '../context/DataContext';
 import type { Product, Patrimony } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import toast from 'react-hot-toast';
 
 // --- Helper Icons ---
 const SearchIcon = () => (
@@ -25,12 +27,19 @@ const PrintIcon = () => (
 );
 
 // --- Label Layout Configuration ---
+// Folha A4 com margem de 1cm de cada lado (mesma margem usada no HTML de
+// impressão) → área útil de 190mm x 277mm. O layout "Personalizado" usa essas
+// medidas para calcular quantas etiquetas cabem, dado um tamanho em mm.
+const PAGE_USABLE_WIDTH_MM = 190;
+const PAGE_USABLE_HEIGHT_MM = 277;
+
 const LABEL_LAYOUTS = {
   '3x7': { rows: 7, cols: 3, name: '3 colunas x 7 linhas (21 por pág.)' },
   '2x5': { rows: 5, cols: 2, name: '2 colunas x 5 linhas (10 por pág.)' },
   '4x10': { rows: 10, cols: 4, name: '4 colunas x 10 linhas (40 por pág.)' },
 };
-type LayoutKey = keyof typeof LABEL_LAYOUTS;
+type PresetLayoutKey = keyof typeof LABEL_LAYOUTS;
+type LayoutKey = PresetLayoutKey | 'custom';
 
 type LabelMode = 'product' | 'patrimony';
 
@@ -42,7 +51,6 @@ interface LabelOptions {
     showDescription: boolean;
     showPrice: boolean; // Utilizado para preço (produto) ou Valor (patrimônio)
     showSector: boolean;
-    qrCodeUrl?: string; // Optional custom URL for the QR code
 }
 
 interface PrintableItem {
@@ -77,7 +85,7 @@ const mapPatrimonyToPrintable = (p: Patrimony): PrintableItem => ({
 
 
 // --- Single Label Component for Preview ---
-const Label: React.FC<{ item: PrintableItem; options: LabelOptions; sectorName?: string; mode: LabelMode }> = ({ item, options, sectorName, mode }) => {
+const Label: React.FC<{ item: PrintableItem; options: LabelOptions; sectorName?: string; mode: LabelMode; qrDataUrl?: string }> = ({ item, options, sectorName, mode, qrDataUrl }) => {
     return (
         <div className="label-item flex flex-col justify-start items-center text-center break-words overflow-hidden border border-dashed border-gray-300">
             {options.showSector && sectorName && (
@@ -91,19 +99,22 @@ const Label: React.FC<{ item: PrintableItem; options: LabelOptions; sectorName?:
                     <p className="font-bold text-black" style={{ fontSize: '8pt', lineHeight: '1.1' }}>{item.name}</p>
                     {options.showDescription && <p className="text-black truncate" style={{ fontSize: '6pt', lineHeight: '1.1', fontStyle: 'italic' }}>{item.description}</p>}
                 </div>
-                
-                {/* Middle: QR Code */}
+
+                {/* Middle: QR Code — gerado localmente (biblioteca `qrcode`), sem
+                    depender de um serviço externo a cada impressão. */}
                 {options.showQRCode && (
-                    <img 
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=40x40&data=${encodeURIComponent(
-                            options.qrCodeUrl || item.id
-                        )}&qzone=1`} 
-                        alt={`QR Code para ${item.id}`}
-                        className="my-1 mx-auto"
-                        width="40"
-                        height="40"
-                        aria-hidden="true"
-                    />
+                    qrDataUrl ? (
+                        <img
+                            src={qrDataUrl}
+                            alt={`QR Code para ${item.id}`}
+                            className="my-1 mx-auto"
+                            width="40"
+                            height="40"
+                            aria-hidden="true"
+                        />
+                    ) : (
+                        <div className="my-1 mx-auto w-10 h-10 bg-gray-100 animate-pulse rounded" aria-hidden="true" />
+                    )
                 )}
 
                 {/* Bottom Section */}
@@ -131,9 +142,11 @@ const Labels: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [itemsToPrint, setItemsToPrint] = useState<Map<string, number>>(new Map());
     const [layoutKey, setLayoutKey] = useState<LayoutKey>('3x7');
+    const [customWidthMm, setCustomWidthMm] = useState<number>(63.5);
+    const [customHeightMm, setCustomHeightMm] = useState<number>(38.1);
     const [selectedSectorId, setSelectedSectorId] = useState<string>('');
     const [selectedOrderId, setSelectedOrderId] = useState<string>('');
-    
+
     const [labelOptions, setLabelOptions] = useState<LabelOptions>({
         showId: true,
         showCategory: true,
@@ -142,8 +155,17 @@ const Labels: React.FC = () => {
         showPrice: true,
         showSector: true,
     });
-    
-    const layout = LABEL_LAYOUTS[layoutKey];
+
+    // Tamanho customizado: calcula quantas etiquetas cabem na área útil da
+    // folha A4 (190mm x 277mm) a partir da largura/altura informadas em mm.
+    const layout = useMemo(() => {
+        if (layoutKey === 'custom') {
+            const cols = Math.max(1, Math.floor(PAGE_USABLE_WIDTH_MM / Math.max(customWidthMm, 1)));
+            const rows = Math.max(1, Math.floor(PAGE_USABLE_HEIGHT_MM / Math.max(customHeightMm, 1)));
+            return { rows, cols, name: `Personalizado (${customWidthMm}mm x ${customHeightMm}mm) — ${rows * cols} por pág.` };
+        }
+        return LABEL_LAYOUTS[layoutKey];
+    }, [layoutKey, customWidthMm, customHeightMm]);
     const selectedSectorName = useMemo(() => {
         const targetSectors = mode === 'product' ? sectors : patrimonySectors;
         return targetSectors.find(s => s.id === selectedSectorId)?.name || '';
@@ -180,6 +202,39 @@ const Labels: React.FC = () => {
             return selectedItemsForList.map(mapPatrimonyToPrintable);
         }
     }, [selectedItemsForList, mode]);
+
+    // URL que o QR Code de cada item aponta: a página pública /public/label/:id
+    // (products e patrimônios usam o mesmo endpoint, que identifica o tipo).
+    const buildLabelUrl = (item: PrintableItem) => (
+        (mode === 'product' && selectedOrderId)
+            ? `${window.location.origin}/public/label/${item.qrCodeParam}?orderId=${selectedOrderId}`
+            : `${window.location.origin}/public/label/${item.qrCodeParam}`
+    );
+
+    // QR Codes são gerados localmente (biblioteca `qrcode`), não por um
+    // serviço de terceiros: funciona offline, não vaza os IDs internos para
+    // fora, e não depende da disponibilidade de uma API externa na hora de
+    // imprimir centenas de etiquetas.
+    const [qrDataUrls, setQrDataUrls] = useState<Map<string, string>>(new Map());
+    const [isGeneratingQr, setIsGeneratingQr] = useState(false);
+
+    useEffect(() => {
+        if (!labelOptions.showQRCode || printableItems.length === 0) {
+            setQrDataUrls(new Map());
+            return;
+        }
+        let cancelled = false;
+        setIsGeneratingQr(true);
+        Promise.all(printableItems.map(async (item) => {
+            const dataUrl = await QRCode.toDataURL(buildLabelUrl(item), { width: 160, margin: 1 });
+            return [item.id, dataUrl] as const;
+        }))
+            .then(entries => { if (!cancelled) setQrDataUrls(new Map(entries)); })
+            .catch(() => { if (!cancelled) toast.error('Erro ao gerar os QR Codes das etiquetas.'); })
+            .finally(() => { if (!cancelled) setIsGeneratingQr(false); });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [printableItems, labelOptions.showQRCode, mode, selectedOrderId]);
 
     useEffect(() => {
         if (!selectedSectorId) {
@@ -247,6 +302,10 @@ const Labels: React.FC = () => {
             alert('Adicione itens e quantidades para gerar as etiquetas.');
             return;
         }
+        if (labelOptions.showQRCode && (isGeneratingQr || printableItems.some(item => !qrDataUrls.get(item.id)))) {
+            alert('Aguarde a geração dos QR Codes terminar antes de imprimir.');
+            return;
+        }
 
         const numPages = Math.ceil(allLabelsToRender.length / labelsPerPage);
         let printHtml = '';
@@ -254,17 +313,13 @@ const Labels: React.FC = () => {
         for (let i = 0; i < numPages; i++) {
             const pageLabels = allLabelsToRender.slice(i * labelsPerPage, (i + 1) * labelsPerPage);
             let pageGridHtml = `<div class="label-page" style="display: grid; grid-template-columns: repeat(${layout.cols}, 1fr); width: 19cm; height: 27.7cm; page-break-before: always;">`;
-            
+
             pageLabels.forEach(item => {
-                const qrUrl = (mode === 'product' && selectedOrderId)
-                    ? `${window.location.origin}/public/label/${item.qrCodeParam}?orderId=${selectedOrderId}`
-                    : `${window.location.origin}/public/label/${item.qrCodeParam}`;
-                    
                 const sectorHtml = (labelOptions.showSector && selectedSectorName)
                     ? `<div style="width: 100%; background-color: #000; color: #fff; font-weight: bold; font-size: 6pt; padding: 1px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${selectedSectorName}</div>`
                     : '';
-                const qrCodeHtml = labelOptions.showQRCode 
-                    ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=40x40&data=${encodeURIComponent(qrUrl)}&qzone=1" alt="QR" width="40" height="40" style="margin: 4px auto;" />` 
+                const qrCodeHtml = (labelOptions.showQRCode && qrDataUrls.get(item.id))
+                    ? `<img src="${qrDataUrls.get(item.id)}" alt="QR" width="40" height="40" style="margin: 4px auto;" />`
                     : '';
                 const idLabel = mode === 'product' ? 'ID' : 'Tomb';
                 const idHtml = labelOptions.showId ? `<span>${idLabel}: ${item.displayId}</span>` : '';
@@ -419,7 +474,31 @@ const Labels: React.FC = () => {
                                 {Object.entries(LABEL_LAYOUTS).map(([key, value]) => (
                                     <option key={key} value={key}>{value.name}</option>
                                 ))}
+                                <option value="custom">Personalizado (informar tamanho em mm)</option>
                             </Select>
+                            {layoutKey === 'custom' && (
+                                <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 rounded-xl">
+                                    <Input
+                                        label="Largura (mm)"
+                                        type="number"
+                                        min="5"
+                                        step="0.1"
+                                        value={customWidthMm}
+                                        onChange={e => setCustomWidthMm(parseFloat(e.target.value) || 1)}
+                                    />
+                                    <Input
+                                        label="Altura (mm)"
+                                        type="number"
+                                        min="5"
+                                        step="0.1"
+                                        value={customHeightMm}
+                                        onChange={e => setCustomHeightMm(parseFloat(e.target.value) || 1)}
+                                    />
+                                    <p className="col-span-2 text-[12px] text-gray-500 -mt-1">
+                                        {layout.cols} coluna(s) x {layout.rows} linha(s) — {layout.rows * layout.cols} etiqueta(s) por página A4 (com margem de 1cm).
+                                    </p>
+                                </div>
+                            )}
                             <div>
                                 <h3 className="block text-[13px] font-medium text-gray-900 mb-2">Conteúdo da Etiqueta</h3>
                                 <div className="grid grid-cols-2 gap-2 text-[13px] text-black">
@@ -446,9 +525,15 @@ const Labels: React.FC = () => {
                         </div>
                     </div>
                     
-                    <Button onClick={handlePrint} className="w-full flex items-center justify-center mt-4" disabled={allLabelsToRender.length === 0}>
+                    <Button
+                        onClick={handlePrint}
+                        className="w-full flex items-center justify-center mt-4"
+                        disabled={allLabelsToRender.length === 0 || (labelOptions.showQRCode && isGeneratingQr)}
+                    >
                         <PrintIcon />
-                        Gerar e Imprimir Etiquetas ({allLabelsToRender.length})
+                        {labelOptions.showQRCode && isGeneratingQr
+                            ? 'Gerando QR Codes...'
+                            : `Gerar e Imprimir Etiquetas (${allLabelsToRender.length})`}
                     </Button>
                 </Card>
 
@@ -466,21 +551,16 @@ const Labels: React.FC = () => {
                                 maxWidth: '40rem'
                             }}
                         >
-                            {allLabelsToRender.slice(0, layout.rows * layout.cols).map((item, index) => {
-                                const previewQrUrl = (mode === 'product' && selectedOrderId) 
-                                    ? `${window.location.origin}/public/label/${item.qrCodeParam}?orderId=${selectedOrderId}`
-                                    : `${window.location.origin}/public/label/${item.qrCodeParam}`;
-                                    
-                                return (
-                                    <Label 
-                                        key={`${item.id}-${index}`} 
-                                        item={item} 
-                                        options={{...labelOptions, qrCodeUrl: previewQrUrl}} 
-                                        sectorName={selectedSectorName} 
-                                        mode={mode}
-                                    />
-                                );
-                            })}
+                            {allLabelsToRender.slice(0, layout.rows * layout.cols).map((item, index) => (
+                                <Label
+                                    key={`${item.id}-${index}`}
+                                    item={item}
+                                    options={labelOptions}
+                                    sectorName={selectedSectorName}
+                                    mode={mode}
+                                    qrDataUrl={qrDataUrls.get(item.id)}
+                                />
+                            ))}
                         </div>
                      </Card>
                 </div>
