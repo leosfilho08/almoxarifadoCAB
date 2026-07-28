@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const Product = require('../models/Product');
 const createGenericController = require('./genericController');
 const { notifyOrderCreated } = require('../services/orderNotifications');
+const { logAudit } = require('../services/auditLogger');
 
 // Cria o controller genérico, populando os campos de referência para retornar dados mais completos
 const orderController = createGenericController(Order, 'sectorId createdBy items.productId');
@@ -46,6 +47,7 @@ orderController.create = async (req, res, next) => {
         // Notificação por e-mail roda depois da resposta, sem await: nunca deve
         // atrasar ou quebrar a criação do pedido (a função já trata seus próprios erros).
         notifyOrderCreated(populatedOrder);
+        logAudit({ req, action: 'order.create', entity: 'Order', entityId: newOrder._id, details: { sectorId: orderData.sectorId, itemCount: orderData.items?.length } });
     } catch (error) {
         next(error);
     }
@@ -64,7 +66,9 @@ orderController.updateStatus = async (req, res, next) => {
             if (!order) {
                 return res.status(404).json({ message: 'Pedido não encontrado.' });
             }
-            return res.json(order);
+            res.json(order);
+            logAudit({ req, action: 'order.status_change', entity: 'Order', entityId: orderId, details: { status } });
+            return;
         }
 
         // Reivindica a transição Pendente -> Autorizado de forma atômica: se duas
@@ -118,6 +122,7 @@ orderController.updateStatus = async (req, res, next) => {
 
         const populatedOrder = await Order.findById(orderId).populate('sectorId createdBy items.productId');
         res.json(populatedOrder);
+        logAudit({ req, action: 'order.authorize', entity: 'Order', entityId: orderId, details: { itemsDebited: decremented.length } });
 
     } catch (error) {
         console.error("Erro na atualização do status do pedido:", error);
@@ -144,6 +149,7 @@ orderController.updateItems = async (req, res, next) => {
 
         const populatedOrder = await Order.findById(order._id).populate('sectorId createdBy items.productId');
         res.json(populatedOrder);
+        logAudit({ req, action: 'order.items_update', entity: 'Order', entityId: orderId, details: { itemCount: items?.length } });
     } catch (error) {
         next(error);
     }

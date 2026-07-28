@@ -1,3 +1,5 @@
+const { logAudit } = require('../services/auditLogger');
+
 // Factory function para criar um controller CRUD genérico
 const createGenericController = (Model, populateOptions = '') => ({
 
@@ -30,6 +32,9 @@ const createGenericController = (Model, populateOptions = '') => ({
         try {
             const document = await Model.create(req.body);
             res.status(201).json(document);
+            // Não loga req.body (pode conter campos sensíveis, ex: senha) — só o
+            // que foi criado e por quem.
+            logAudit({ req, action: `${Model.modelName.toLowerCase()}.create`, entity: Model.modelName, entityId: document._id });
         } catch (error) {
             next(error);
         }
@@ -46,6 +51,7 @@ const createGenericController = (Model, populateOptions = '') => ({
                 return res.status(404).json({ message: 'Documento não encontrado.' });
             }
             res.json(document);
+            logAudit({ req, action: `${Model.modelName.toLowerCase()}.update`, entity: Model.modelName, entityId: document._id });
         } catch (error) {
             next(error);
         }
@@ -59,6 +65,7 @@ const createGenericController = (Model, populateOptions = '') => ({
                 return res.status(404).json({ message: 'Documento não encontrado.' });
             }
             res.status(204).send(); // No Content
+            logAudit({ req, action: `${Model.modelName.toLowerCase()}.delete`, entity: Model.modelName, entityId: document._id });
         } catch (error) {
             next(error);
         }

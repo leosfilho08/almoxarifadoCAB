@@ -137,6 +137,25 @@ export interface ImportResult {
     warning?: string;
 }
 
+export interface AuditLogEntry {
+    id: string;
+    userId?: string;
+    username?: string;
+    action: string;
+    entity?: string;
+    entityId?: string;
+    details?: Record<string, any>;
+    ip?: string;
+    createdAt: string;
+}
+
+export interface AuditLogResponse {
+    logs: AuditLogEntry[];
+    total: number;
+    page: number;
+    limit: number;
+}
+
 export enum PatrimonyStatus {
     Active = 'Ativo',
     Inactive = 'Inativo',

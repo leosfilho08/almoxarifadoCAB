@@ -41,6 +41,102 @@ const Settings: React.FC = () => {
         }
     };
 
+    const generateImportReportPdf = (result: ImportResult) => {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert('O navegador bloqueou a nova janela. Por favor, permita popups para este site.');
+            return;
+        }
+
+        const totalInserted = result.results.reduce((s, r) => s + r.inserted, 0);
+        const totalFailed = result.results.reduce((s, r) => s + r.failed, 0);
+        const now = new Date().toLocaleString('pt-BR');
+
+        const rowsHtml = result.results.map(r => `
+            <tr>
+                <td>${COLLECTION_LABELS[r.collection] || r.collection}</td>
+                <td class="text-right">${r.inserted}</td>
+                <td class="text-right">${r.failed}</td>
+            </tr>
+        `).join('');
+
+        const errorsHtml = result.results.flatMap(r =>
+            r.errors.map(err => `<li><strong>${COLLECTION_LABELS[r.collection] || r.collection}:</strong> ${err}</li>`)
+        ).join('');
+
+        const passwordsHtml = (result.generatedPasswords || []).map(p => `
+            <tr>
+                <td>${p.username}</td>
+                <td class="font-mono">${p.temporaryPassword}</td>
+            </tr>
+        `).join('');
+
+        const html = `
+            <!DOCTYPE html>
+            <html lang="pt-BR">
+            <head>
+                <meta charset="UTF-8">
+                <title>Relatório de Restauração de Backup</title>
+                <style>
+                    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+                    body { padding: 24px; color: #111; font-size: 12px; }
+                    h1 { font-size: 20px; margin: 0 0 4px 0; }
+                    .subtitle { color: #555; font-size: 12px; margin-bottom: 20px; }
+                    h2 { font-size: 14px; margin: 24px 0 8px 0; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+                    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 11px; }
+                    th { background: #f3f3f3; text-align: left; text-transform: uppercase; font-size: 10px; }
+                    .text-right { text-align: right; }
+                    .font-mono { font-family: 'Courier New', monospace; }
+                    .summary { display: flex; gap: 16px; margin-top: 8px; }
+                    .summary div { border: 1px solid #ccc; border-radius: 6px; padding: 10px 16px; }
+                    .summary .label { font-size: 10px; text-transform: uppercase; color: #666; }
+                    .summary .value { font-size: 18px; font-weight: bold; }
+                    .warning-box { background: #fff8e1; border: 1px solid #ffd54f; border-radius: 6px; padding: 10px 14px; margin-top: 8px; font-size: 11px; }
+                    ul { margin: 8px 0 0 0; padding-left: 18px; }
+                    .no-print-btn { background: #1a3560; color: #fff; border: none; padding: 10px 20px; font-size: 13px; cursor: pointer; font-weight: bold; border-radius: 6px; margin-bottom: 16px; }
+                    @media print { .no-print { display: none !important; } }
+                </style>
+            </head>
+            <body>
+                <button class="no-print-btn no-print" onclick="window.print()">Imprimir / Salvar como PDF</button>
+                <h1>Relatório de Restauração de Backup</h1>
+                <p class="subtitle">Gerado em ${now} — GAP Almoxarifado e Patrimônio</p>
+
+                <div class="summary">
+                    <div><div class="label">Registros Importados</div><div class="value">${totalInserted}</div></div>
+                    <div><div class="label">Registros com Erro</div><div class="value">${totalFailed}</div></div>
+                </div>
+
+                <h2>Resultado por Coleção</h2>
+                <table>
+                    <thead><tr><th>Coleção</th><th class="text-right">Importados</th><th class="text-right">Com Erro</th></tr></thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+
+                ${errorsHtml ? `
+                    <h2>Erros Encontrados</h2>
+                    <ul>${errorsHtml}</ul>
+                ` : ''}
+
+                ${passwordsHtml ? `
+                    <h2>Medida de Correção Aplicada: Senhas Temporárias</h2>
+                    <p>Por segurança, o backup exportado nunca contém o hash da senha dos usuários. Ao restaurar, todo
+                    usuário sem senha no arquivo recebeu automaticamente uma senha temporária aleatória, listada abaixo.
+                    Repasse-a com segurança a cada pessoa e peça a troca no próximo login.</p>
+                    <table>
+                        <thead><tr><th>Usuário</th><th>Senha Temporária</th></tr></thead>
+                        <tbody>${passwordsHtml}</tbody>
+                    </table>
+                ` : ''}
+            </body>
+            </html>
+        `;
+
+        printWindow.document.write(html);
+        printWindow.document.close();
+    };
+
     const handleImportClick = async () => {
         if (!fileContent) {
             setFeedback({ type: 'error', message: 'Por favor, selecione um arquivo para importar.' });
@@ -120,6 +216,12 @@ const Settings: React.FC = () => {
                     )}
                     {importResult && (
                         <div className="space-y-3">
+                            <div className="flex justify-end">
+                                <Button variant="secondary" onClick={() => generateImportReportPdf(importResult)}>
+                                    <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                                    Gerar Relatório PDF
+                                </Button>
+                            </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                 {importResult.results.map((r) => (
                                     <div key={r.collection} className={`p-2.5 rounded-[10px] text-[12px] border ${r.failed > 0 ? 'border-apple-red/30 bg-apple-red/5' : 'border-gray-200 bg-gray-50'}`}>
