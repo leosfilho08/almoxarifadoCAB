@@ -115,6 +115,20 @@ export interface ProductEntry {
     registeredByUserId?: User; // Será populado
 }
 
+export interface ImportCollectionResult {
+    collection: string;
+    inserted: number;
+    failed: number;
+    errors: string[];
+}
+
+export interface ImportResult {
+    message: string;
+    results: ImportCollectionResult[];
+    generatedPasswords?: { username: string; temporaryPassword: string }[];
+    warning?: string;
+}
+
 export enum PatrimonyStatus {
     Active = 'Ativo',
     Inactive = 'Inativo',

@@ -1,4 +1,4 @@
-import type { User, OrderStatus, OrderItem } from '../types';
+import type { User, OrderStatus, OrderItem, ImportResult } from '../types';
 
 // Permite apontar para um backend fixo em produção (ex: atrás de um domínio/proxy
 // reverso); em desenvolvimento, mantém o fallback dinâmico baseado no host atual.
@@ -98,7 +98,7 @@ export const deleteCategory = (categoryId: string): Promise<null> =>
 // --- Administração de Dados ---
 export const performExport = (): Promise<any> => apiFetch('/admin/export');
 
-export const performImport = (data: any): Promise<void> => 
+export const performImport = (data: any): Promise<ImportResult> =>
     apiFetch('/admin/import', {
         method: 'POST',
         body: JSON.stringify(data),

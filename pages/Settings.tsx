@@ -4,6 +4,17 @@ import { useData } from '../context/DataContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import type { ImportResult } from '../types';
+
+const COLLECTION_LABELS: Record<string, string> = {
+    users: 'Usuários',
+    categories: 'Categorias',
+    sectors: 'Setores',
+    suppliers: 'Fornecedores',
+    products: 'Produtos',
+    orders: 'Pedidos',
+    productEntries: 'Entradas de Produto',
+};
 
 const Settings: React.FC = () => {
     const { exportData, importData } = useData();
@@ -11,6 +22,7 @@ const Settings: React.FC = () => {
     const [fileName, setFileName] = useState<string>('');
     const [isImporting, setIsImporting] = useState(false);
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error', message: string } | null>(null);
+    const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -38,9 +50,15 @@ const Settings: React.FC = () => {
         if (window.confirm('Atenção: Esta ação substituirá todos os dados atuais. Deseja continuar?')) {
             setIsImporting(true);
             setFeedback(null);
+            setImportResult(null);
             try {
-                await importData(fileContent);
-                setFeedback({ type: 'success', message: 'Dados importados com sucesso! A aplicação será atualizada.' });
+                const result = await importData(fileContent);
+                const totalFailed = result.results?.reduce((sum, r) => sum + r.failed, 0) ?? 0;
+                setFeedback({
+                    type: totalFailed > 0 ? 'error' : 'success',
+                    message: result.message,
+                });
+                setImportResult(result);
                 setFileContent(null);
                 setFileName('');
                 const fileInput = document.getElementById('import-file') as HTMLInputElement;
@@ -98,6 +116,44 @@ const Settings: React.FC = () => {
                     {feedback && (
                         <div className={`p-3 rounded-[10px] text-[13px] font-medium ${feedback.type === 'success' ? 'bg-apple-green/10 text-apple-green' : 'bg-apple-red/10 text-apple-red'}`}>
                             {feedback.message}
+                        </div>
+                    )}
+                    {importResult && (
+                        <div className="space-y-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                {importResult.results.map((r) => (
+                                    <div key={r.collection} className={`p-2.5 rounded-[10px] text-[12px] border ${r.failed > 0 ? 'border-apple-red/30 bg-apple-red/5' : 'border-gray-200 bg-gray-50'}`}>
+                                        <p className="font-semibold text-gray-900">{COLLECTION_LABELS[r.collection] || r.collection}</p>
+                                        <p className="text-gray-600">{r.inserted} importado(s){r.failed > 0 ? ` · ${r.failed} com erro` : ''}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {importResult.results.some(r => r.errors.length > 0) && (
+                                <div className="p-3 rounded-[10px] bg-apple-red/5 border border-apple-red/20 text-[13px] text-gray-800 max-h-56 overflow-y-auto">
+                                    <p className="font-semibold text-apple-red mb-1.5">Registros não importados</p>
+                                    <ul className="space-y-1 list-disc list-inside">
+                                        {importResult.results.flatMap((r) =>
+                                            r.errors.map((err, i) => (
+                                                <li key={`${r.collection}-${i}`}>
+                                                    <span className="font-medium">{COLLECTION_LABELS[r.collection] || r.collection}:</span> {err}
+                                                </li>
+                                            ))
+                                        )}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {importResult.generatedPasswords && importResult.generatedPasswords.length > 0 && (
+                                <div className="p-3 rounded-[10px] bg-apple-yellow/10 border border-apple-yellow/30 text-[13px] text-gray-800">
+                                    <p className="font-semibold mb-1.5">{importResult.warning}</p>
+                                    <ul className="space-y-1">
+                                        {importResult.generatedPasswords.map((p) => (
+                                            <li key={p.username}><span className="font-mono">{p.username}</span> — <span className="font-mono">{p.temporaryPassword}</span></li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

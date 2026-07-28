@@ -120,10 +120,21 @@ const Suppliers: React.FC = () => {
     const [editingSupplier, setEditingSupplier] = useState<Supplier | undefined>(undefined);
     const [deletingSupplier, setDeletingSupplier] = useState<Supplier | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
+    const [searchTerm, setSearchTerm] = useState('');
     const SUPPLIERS_PER_PAGE = 10;
 
-    const totalPages = Math.ceil(suppliers.length / SUPPLIERS_PER_PAGE);
-    const paginatedSuppliers = suppliers.slice((currentPage - 1) * SUPPLIERS_PER_PAGE, currentPage * SUPPLIERS_PER_PAGE);
+    const filteredSuppliers = suppliers.filter(s => {
+        const term = searchTerm.toLowerCase();
+        return (
+            s.name.toLowerCase().includes(term) ||
+            (s.cnpj || '').toLowerCase().includes(term) ||
+            (s.contactPerson || '').toLowerCase().includes(term) ||
+            (s.email || '').toLowerCase().includes(term)
+        );
+    });
+
+    const totalPages = Math.ceil(filteredSuppliers.length / SUPPLIERS_PER_PAGE);
+    const paginatedSuppliers = filteredSuppliers.slice((currentPage - 1) * SUPPLIERS_PER_PAGE, currentPage * SUPPLIERS_PER_PAGE);
     if (currentPage > totalPages && totalPages > 0) {
         setCurrentPage(1);
     }
@@ -165,6 +176,18 @@ const Suppliers: React.FC = () => {
                 </Button>
             </div>
 
+            <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </div>
+                <Input
+                    placeholder="Buscar por nome, CNPJ, contato ou e-mail..."
+                    value={searchTerm}
+                    onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                    className="pl-10"
+                />
+            </div>
+
             {/* Desktop Table View */}
             <div className="hidden lg:block">
                 <Card>
@@ -200,6 +223,11 @@ const Suppliers: React.FC = () => {
                                         </td>
                                     </tr>
                                 ))}
+                                {filteredSuppliers.length === 0 && (
+                                    <tr>
+                                        <td colSpan={4} className="px-5 py-10 text-center text-[13px] text-gray-500">Nenhum fornecedor encontrado.</td>
+                                    </tr>
+                                )}
                             </tbody>
                         </table>
                     </div>
@@ -208,6 +236,9 @@ const Suppliers: React.FC = () => {
 
             {/* Mobile/Tablet View */}
             <div className="lg:hidden space-y-4">
+                {filteredSuppliers.length === 0 && (
+                    <p className="text-center text-[13px] text-gray-500 py-10">Nenhum fornecedor encontrado.</p>
+                )}
                 {paginatedSuppliers.map(supplier => (
                     <Card key={supplier.id} className="p-5">
                         <div className="flex justify-between items-start mb-4">
@@ -238,7 +269,7 @@ const Suppliers: React.FC = () => {
                 totalPages={totalPages}
                 onPageChange={setCurrentPage}
                 itemsPerPage={SUPPLIERS_PER_PAGE}
-                totalItems={suppliers.length}
+                totalItems={filteredSuppliers.length}
             />
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSupplier ? 'Atualizar Fornecedor' : 'Cadastrar Novo Fornecedor'}>

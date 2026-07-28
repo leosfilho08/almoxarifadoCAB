@@ -1,4 +1,20 @@
-require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+
+// Carrega `backend/.env` se existir (uso local/manual). Se não existir,
+// NÃO cai para `.env.example` — esse arquivo é só um modelo, versionado no
+// git, e nunca deve ser usado como configuração real (ex: JWT_SECRET de
+// exemplo assinando tokens de verdade). Sem `.env`, o processo segue com as
+// variáveis de ambiente já definidas pela plataforma (Docker, systemd, etc.);
+// se faltar algo essencial, o validateEnv() abaixo falha alto e explica o quê.
+const envFile = path.resolve(__dirname, '.env');
+if (fs.existsSync(envFile)) {
+    dotenv.config({ path: envFile });
+} else {
+    console.warn('Aviso: backend/.env não encontrado. Usando variáveis de ambiente já definidas no processo (se houver). Copie backend/.env.example para backend/.env para desenvolvimento local.');
+}
+
 const validateEnv = require('./config/validateEnv');
 validateEnv();
 
@@ -54,7 +70,10 @@ const corsOptions = {
 // Middlewares
 app.use(helmet());
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '2mb' }));
+// 5mb: dá margem para payloads com imagem embutida em base64 (ex: foto de
+// setor de patrimônio), que já chegam comprimidas pelo frontend mas ainda
+// carregam ~33% de overhead do próprio base64.
+app.use(express.json({ limit: '5mb' }));
 
 // Rota de "saúde" da API
 app.get('/', (req, res) => {
@@ -81,6 +100,21 @@ app.use('/patrimony-movements', patrimonyMovementRoutes);
 // Middleware de tratamento de erros global (deve ser o último middleware)
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
-});
+const startServer = (port) => {
+    const server = app.listen(port, () => {
+        console.log(`Servidor rodando em http://localhost:${port}`);
+    });
+
+    server.on('error', (error) => {
+        if (error.code === 'EADDRINUSE') {
+            const fallbackPort = port + 1;
+            console.warn(`Porta ${port} já está em uso. Tentando ${fallbackPort}...`);
+            startServer(fallbackPort);
+        } else {
+            console.error('Erro ao iniciar servidor:', error);
+            process.exit(1);
+        }
+    });
+};
+
+startServer(PORT);
