@@ -914,17 +914,20 @@ const DeleteEntryConfirmationModal: React.FC<{
     );
 };
 
-// --- Módulo de Importação Digital: Relatório de Inconsistência ---
-interface InconsistencyReportModalProps {
-    isOpen: boolean;
-    onClose: () => void;
+// --- Módulo de Importação Digital: Revisão em página cheia ---
+// Antes era um modal (max-w-5xl) com os itens empilhados em cards flex —
+// ficava apertado e o nome do produto cortava. Como página cheia, cada
+// coluna (código, nome, qtd, preço, ação, vínculo) tem espaço fixo e
+// previsível numa tabela, o que escala bem mesmo com muitos itens na NF-e.
+interface XmlImportReviewPageProps {
     importData: any;
     categories: Category[];
     allProducts: Product[];
     onFinalize: (finalData: any) => Promise<void>;
+    onCancel: () => void;
 }
 
-const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isOpen, onClose, importData, categories, allProducts, onFinalize }) => {
+const XmlImportReviewPage: React.FC<XmlImportReviewPageProps> = ({ importData, categories, allProducts, onFinalize, onCancel }) => {
     const [localItems, setLocalItems] = useState<any[]>([]);
     const [supplierData, setSupplierData] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -998,128 +1001,146 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
         }
     };
 
-    if (!importData) return null;
+    const unmatchedCount = localItems.filter(i => i.status === 'unmatched').length;
 
     return (
-        <Modal 
-            isOpen={isOpen} 
-            onClose={onClose} 
-            title={`Relatório de Importação - NF #${importData.invoice.number}`}
-            maxWidth="max-w-5xl"
-        >
-            <div className="space-y-6">
-                {/* Cabeçalho de Status */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className={`p-4 rounded-xl border ${supplierData?.status === 'matched' ? 'bg-apple-green/10 border-green-100' : 'bg-orange-50 border-orange-100'}`}>
-                        <h4 className="text-[12px] font-bold uppercase tracking-wider text-gray-600 mb-2">Fornecedor</h4>
-                        <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${supplierData?.status === 'matched' ? 'bg-apple-green/100' : 'bg-orange-500'}`}></div>
-                            <span className="font-bold text-gray-900">{supplierData?.info.name}</span>
-                        </div>
-                        <p className="text-[12px] text-gray-600 mt-1">
-                            {supplierData?.status === 'matched' ? '✓ Fornecedor já cadastrado' : '⚠ Novo fornecedor será criado'}
-                        </p>
-                    </div>
-                    <div className="p-4 rounded-xl border bg-apple-blue/10 border-blue-100">
-                        <h4 className="text-[12px] font-bold uppercase tracking-wider text-gray-600 mb-2">Resumo da Nota</h4>
-                        <div className="flex justify-between items-center">
-                            <span className="text-[13px] font-medium text-gray-900">Data de Emissão:</span>
-                            <span className="text-[13px] font-bold text-gray-900">{new Date(importData.invoice.issueDate).toLocaleDateString('pt-BR')}</span>
-                        </div>
-                        <div className="flex justify-between items-center mt-1">
-                            <span className="text-[13px] font-medium text-gray-900">Total de Itens:</span>
-                            <span className="text-[13px] font-bold text-gray-900">{importData.items.length}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Lista de Itens com Inconsistências */}
-                <div className="space-y-4">
-                    <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                        <PackageIcon />
-                        Conferência de Produtos
-                    </h3>
-                    <div className="border rounded-xl overflow-hidden divide-y">
-                        {localItems.map((item, idx) => (
-                            <div key={idx} className={`p-4 ${item.status === 'unmatched' ? 'bg-amber-50/30' : 'bg-white'}`}>
-                                <div className="flex flex-col lg:flex-row gap-4 items-start">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <span className="text-[12px] font-mono text-gray-500 shrink-0">#{item.xmlData.xmlCode}</span>
-                                            <h5 className="font-bold text-gray-900 truncate min-w-0 flex-1" title={item.xmlData.name}>{item.xmlData.name}</h5>
-                                        </div>
-                                        <div className="flex items-center gap-4 mt-1 text-[12px] text-gray-600">
-                                            <span>Qtd: <strong>{item.xmlData.quantity}</strong></span>
-                                            <span>Preço: <strong>{item.xmlData.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></span>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-                                        <div className="flex flex-col gap-1">
-                                            <label className="text-[10px] font-bold text-gray-500 uppercase">Ação</label>
-                                            <div className="flex bg-gray-50 p-1 rounded-xl">
-                                                <button 
-                                                    onClick={() => handleItemActionChange(idx, 'use_existing')}
-                                                    className={`px-3 py-1 text-[12px] font-bold rounded-md transition-all ${item.action === 'use_existing' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-600'}`}
-                                                >
-                                                    Vincular Existente
-                                                </button>
-                                                <button 
-                                                    onClick={() => handleItemActionChange(idx, 'create_new')}
-                                                    className={`px-3 py-1 text-[12px] font-bold rounded-md transition-all ${item.action === 'create_new' ? 'bg-white text-emerald-600 shadow-sm' : 'text-gray-600'}`}
-                                                >
-                                                    Novo Produto
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        {item.action === 'use_existing' ? (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
-                                                <label className="text-[10px] font-bold text-gray-500 uppercase">Selecionar Produto</label>
-                                                <Select 
-                                                    value={item.selectedProductId} 
-                                                    onChange={(e) => handleProductChange(idx, e.target.value)}
-                                                    className="!mb-0 text-[13px] h-9"
-                                                >
-                                                    <option value="">Selecione um produto...</option>
-                                                    {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                                </Select>
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
-                                                <label className="text-[10px] font-bold text-gray-500 uppercase">Atribuir Categoria</label>
-                                                <Select 
-                                                    value={item.newProductCategory} 
-                                                    onChange={(e) => handleCategoryChange(idx, e.target.value)}
-                                                    className="!mb-0 text-[13px] h-9"
-                                                >
-                                                    <option value="">Selecione uma categoria...</option>
-                                                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                                </Select>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Footer do Modal */}
-                <div className="flex justify-end gap-3 pt-6 border-t">
-                    <Button variant="secondary" onClick={onClose} disabled={isSaving}>
+        <div className="space-y-6 animate-fade-in">
+            {/* Barra superior fixa: sempre visível mesmo rolando uma NF-e longa */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sticky top-0 z-10 bg-apple-bg/95 backdrop-blur py-2 -mx-1 px-1">
+                <div>
+                    <Button variant="secondary" onClick={onCancel} disabled={isSaving} className="flex items-center px-3 py-2 mb-2">
+                        <ArrowLeftIcon />
                         Cancelar Importação
                     </Button>
-                    <Button 
-                        onClick={handleConfirm} 
-                        disabled={!isReady || isSaving}
-                        className="gradient-indigo !text-white px-8"
-                    >
-                        {isSaving ? 'Processando...' : 'Finalizar e Salvar Entrada'}
-                    </Button>
+                    <h1 className="text-[20px] font-semibold text-gray-900">Revisão da Importação — NF #{importData.invoice.number}</h1>
+                    <p className="text-[13px] text-gray-600 mt-0.5">
+                        {importData.items.length} item(ns) na nota{unmatchedCount > 0 ? ` · ${unmatchedCount} sem correspondência no catálogo` : ''}
+                    </p>
+                </div>
+                <Button
+                    onClick={handleConfirm}
+                    disabled={!isReady || isSaving}
+                    className="gradient-indigo !text-white px-8 self-start sm:self-auto"
+                >
+                    {isSaving ? 'Processando...' : 'Finalizar e Salvar Entrada'}
+                </Button>
+            </div>
+
+            {/* Cabeçalho de Status */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className={`p-4 rounded-xl border ${supplierData?.status === 'matched' ? 'bg-apple-green/10 border-green-100' : 'bg-orange-50 border-orange-100'}`}>
+                    <h4 className="text-[12px] font-bold uppercase tracking-wider text-gray-600 mb-2">Fornecedor</h4>
+                    <div className="flex items-center gap-3">
+                        <div className={`w-2 h-2 rounded-full ${supplierData?.status === 'matched' ? 'bg-apple-green/100' : 'bg-orange-500'}`}></div>
+                        <span className="font-bold text-gray-900">{supplierData?.info.name}</span>
+                    </div>
+                    <p className="text-[12px] text-gray-600 mt-1">
+                        {supplierData?.status === 'matched' ? '✓ Fornecedor já cadastrado' : '⚠ Novo fornecedor será criado'}
+                    </p>
+                </div>
+                <div className="p-4 rounded-xl border bg-apple-blue/10 border-blue-100">
+                    <h4 className="text-[12px] font-bold uppercase tracking-wider text-gray-600 mb-2">Resumo da Nota</h4>
+                    <div className="flex justify-between items-center">
+                        <span className="text-[13px] font-medium text-gray-900">Data de Emissão:</span>
+                        <span className="text-[13px] font-bold text-gray-900">{new Date(importData.invoice.issueDate).toLocaleDateString('pt-BR')}</span>
+                    </div>
+                    <div className="flex justify-between items-center mt-1">
+                        <span className="text-[13px] font-medium text-gray-900">Total de Itens:</span>
+                        <span className="text-[13px] font-bold text-gray-900">{importData.items.length}</span>
+                    </div>
                 </div>
             </div>
-        </Modal>
+
+            {/* Lista de Itens com Inconsistências — tabela em vez de cards
+                empilhados: cada coluna tem espaço fixo, então o nome do
+                produto nunca disputa espaço com os controles de ação. */}
+            <Card className="overflow-hidden">
+                <div className="px-5 py-4 border-b flex items-center gap-2">
+                    <PackageIcon />
+                    <h3 className="font-bold text-gray-900">Conferência de Produtos</h3>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-apple-separator/50">
+                        <thead className="bg-apple-bg/50">
+                            <tr>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Código</th>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider min-w-[240px]">Produto (NF-e)</th>
+                                <th className="px-4 py-3 text-right text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Qtd</th>
+                                <th className="px-4 py-3 text-right text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Preço Unit.</th>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Ação</th>
+                                <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider min-w-[240px]">Vínculo</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-apple-separator/30">
+                            {localItems.map((item, idx) => (
+                                <tr key={idx} className={item.status === 'unmatched' ? 'bg-amber-50/40' : 'bg-white'}>
+                                    <td className="px-4 py-3 text-[12px] font-mono text-gray-500 align-top whitespace-nowrap">#{item.xmlData.xmlCode}</td>
+                                    <td className="px-4 py-3 align-top">
+                                        <p className="font-semibold text-gray-900 text-[14px]">{item.xmlData.name}</p>
+                                        {item.status === 'unmatched' && (
+                                            <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-700 uppercase">Sem correspondência</span>
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-3 text-right text-[13px] text-gray-900 align-top whitespace-nowrap">{item.xmlData.quantity}</td>
+                                    <td className="px-4 py-3 text-right text-[13px] text-gray-900 align-top whitespace-nowrap">{item.xmlData.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                                    <td className="px-4 py-3 align-top">
+                                        <div className="flex bg-gray-50 p-1 rounded-xl w-fit">
+                                            <button
+                                                onClick={() => handleItemActionChange(idx, 'use_existing')}
+                                                className={`px-3 py-1 text-[12px] font-bold rounded-md transition-all whitespace-nowrap ${item.action === 'use_existing' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-600'}`}
+                                            >
+                                                Vincular Existente
+                                            </button>
+                                            <button
+                                                onClick={() => handleItemActionChange(idx, 'create_new')}
+                                                className={`px-3 py-1 text-[12px] font-bold rounded-md transition-all whitespace-nowrap ${item.action === 'create_new' ? 'bg-white text-emerald-600 shadow-sm' : 'text-gray-600'}`}
+                                            >
+                                                Novo Produto
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td className="px-4 py-3 align-top">
+                                        {item.action === 'use_existing' ? (
+                                            <Select
+                                                value={item.selectedProductId}
+                                                onChange={(e) => handleProductChange(idx, e.target.value)}
+                                                className="!mb-0 text-[13px] h-9 min-w-[220px]"
+                                            >
+                                                <option value="">Selecione um produto...</option>
+                                                {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                            </Select>
+                                        ) : (
+                                            <Select
+                                                value={item.newProductCategory}
+                                                onChange={(e) => handleCategoryChange(idx, e.target.value)}
+                                                className="!mb-0 text-[13px] h-9 min-w-[220px]"
+                                            >
+                                                <option value="">Selecione uma categoria...</option>
+                                                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                            </Select>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
+
+            {/* Barra de ação repetida no rodapé, para NF-e com muitos itens */}
+            <div className="flex justify-end gap-3 pt-2 pb-6">
+                <Button variant="secondary" onClick={onCancel} disabled={isSaving}>
+                    Cancelar Importação
+                </Button>
+                <Button
+                    onClick={handleConfirm}
+                    disabled={!isReady || isSaving}
+                    className="gradient-indigo !text-white px-8"
+                >
+                    {isSaving ? 'Processando...' : 'Finalizar e Salvar Entrada'}
+                </Button>
+            </div>
+        </div>
     );
 };
 
@@ -1290,6 +1311,20 @@ const ProductEntries: React.FC = () => {
         setEndDate('');
         setFilterSupplierId('');
     };
+
+    // Revisão da importação de XML também é tela cheia (mais espaço que um
+    // modal para conferir/corrigir muitos itens de uma NF-e).
+    if (showImportModal && importData) {
+        return (
+            <XmlImportReviewPage
+                importData={importData}
+                categories={categories}
+                allProducts={products}
+                onFinalize={handleFinalizeImport}
+                onCancel={() => { setShowImportModal(false); setImportData(null); }}
+            />
+        );
+    }
 
     // Renderização do Formulário em Modo Tela Cheia
     if (viewMode === 'form') {
@@ -1709,15 +1744,6 @@ const ProductEntries: React.FC = () => {
                 entry={deletingEntry}
                 onClose={() => setDeletingEntry(null)}
                 onConfirm={handleConfirmDelete}
-            />
-
-            <InconsistencyReportModal
-                isOpen={showImportModal}
-                onClose={() => setShowImportModal(false)}
-                importData={importData}
-                categories={categories}
-                allProducts={products}
-                onFinalize={handleFinalizeImport}
             />
         </div>
     );

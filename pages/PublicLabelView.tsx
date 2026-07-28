@@ -2,7 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { BASE_URL } from '../lib/api';
 
-interface LabelData {
+interface ProductLabelData {
+    type: 'product';
     product: {
         id: string;
         name: string;
@@ -21,6 +22,24 @@ interface LabelData {
     } | null;
 }
 
+interface PatrimonyLabelData {
+    type: 'patrimony';
+    patrimony: {
+        id: string;
+        name: string;
+        description: string;
+        tagNumber: string;
+        status: string;
+        sectorName: string;
+        locationName: string | null;
+        responsibleName: string | null;
+        acquisitionDate: string;
+        value: number;
+    };
+}
+
+type LabelData = ProductLabelData | PatrimonyLabelData;
+
 const PublicLabelView: React.FC = () => {
     const [data, setData] = useState<LabelData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -29,20 +48,20 @@ const PublicLabelView: React.FC = () => {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // Parse URL: /public/label/:productId?orderId=xxx
+                // Parse URL: /public/label/:id?orderId=xxx (id pode ser de um Produto ou de um Patrimônio)
                 const pathParts = window.location.pathname.split('/');
                 const labelIndex = pathParts.indexOf('label');
-                const productId = labelIndex >= 0 ? pathParts[labelIndex + 1] : null;
+                const itemId = labelIndex >= 0 ? pathParts[labelIndex + 1] : null;
                 const params = new URLSearchParams(window.location.search);
                 const orderId = params.get('orderId');
 
-                if (!productId) {
-                    setError('ID do produto não encontrado na URL.');
+                if (!itemId) {
+                    setError('ID do item não encontrado na URL.');
                     setIsLoading(false);
                     return;
                 }
 
-                const url = `${BASE_URL}/public/label/${productId}${orderId ? `?orderId=${orderId}` : ''}`;
+                const url = `${BASE_URL}/public/label/${itemId}${orderId ? `?orderId=${orderId}` : ''}`;
                 const response = await fetch(url);
 
                 if (!response.ok) {
@@ -95,8 +114,6 @@ const PublicLabelView: React.FC = () => {
 
     if (!data) return null;
 
-    const { product, order } = data;
-
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
             {/* Header Bar */}
@@ -121,89 +138,154 @@ const PublicLabelView: React.FC = () => {
             </div>
 
             <div className="max-w-2xl mx-auto p-4 space-y-4 pb-8">
-                {/* Product Card */}
-                <div className="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
-                    <div className="bg-gradient-to-r from-blue-600 to-blue-500 px-6 py-4">
-                        <p className="text-blue-100 text-[12px] font-semibold uppercase tracking-wider">Material</p>
-                        <h1 className="text-2xl font-semibold text-white tracking-tight mt-1">{product.name}</h1>
-                    </div>
-                    <div className="p-6 space-y-4">
-                        {product.description && (
-                            <div>
-                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Descrição</span>
-                                <p className="text-white mt-1">{product.description}</p>
-                            </div>
-                        )}
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Categoria</span>
-                                <p className="text-white font-bold mt-1">{product.categoryName}</p>
-                            </div>
-                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Unidade</span>
-                                <p className="text-white font-bold mt-1">{product.unit || 'N/A'}</p>
-                            </div>
-                        </div>
-                        {product.price != null && (
-                             <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/20">
-                                <span className="text-emerald-300 text-[12px] font-semibold uppercase tracking-wider">Preço Unitário</span>
-                                <p className="text-emerald-400 text-2xl font-semibold mt-1">
-                                    {product.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                </p>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Order Card */}
-                {order && (
-                    <div className="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
-                        <div className="bg-gradient-to-r from-amber-600 to-orange-500 px-6 py-4">
-                            <p className="text-amber-100 text-[12px] font-semibold uppercase tracking-wider">Pedido Vinculado</p>
-                            <h2 className="text-xl font-semibold text-white tracking-tight mt-1">
-                                Pedido #{order.id.slice(-5).toUpperCase()}
-                            </h2>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                    <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Setor</span>
-                                    <p className="text-white font-bold mt-1">{order.sectorName}</p>
+                {data.type === 'product' && (() => {
+                    const { product, order } = data;
+                    return (
+                        <>
+                            {/* Product Card */}
+                            <div className="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+                                <div className="bg-gradient-to-r from-blue-600 to-blue-500 px-6 py-4">
+                                    <p className="text-blue-100 text-[12px] font-semibold uppercase tracking-wider">Material</p>
+                                    <h1 className="text-2xl font-semibold text-white tracking-tight mt-1">{product.name}</h1>
                                 </div>
-                                <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                    <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Status</span>
-                                    <p className="text-white font-bold mt-1">
-                                        <span className={`inline-flex items-center text-[13px] px-2.5 py-0.5 rounded-full font-semibold ${
-                                            order.status === 'Autorizado' ? 'bg-apple-green/100/20 text-green-300' :
-                                            order.status === 'Pendente' ? 'bg-apple-orange/100/20 text-yellow-300' :
-                                            'bg-apple-red/100/20 text-red-300'
-                                        }`}>
-                                            {order.status}
-                                        </span>
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                    <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Data do Pedido</span>
-                                    <p className="text-white font-bold mt-1">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</p>
-                                </div>
-                                {order.quantityInOrder != null && (
-                                    <div className="bg-apple-blue/100/10 rounded-xl p-4 border border-blue-500/20">
-                                        <span className="text-blue-300 text-[12px] font-semibold uppercase tracking-wider">Qtd. no Pedido</span>
-                                        <p className="text-blue-300 text-2xl font-semibold mt-1">{order.quantityInOrder}</p>
+                                <div className="p-6 space-y-4">
+                                    {product.description && (
+                                        <div>
+                                            <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Descrição</span>
+                                            <p className="text-white mt-1">{product.description}</p>
+                                        </div>
+                                    )}
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                            <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Categoria</span>
+                                            <p className="text-white font-bold mt-1">{product.categoryName}</p>
+                                        </div>
+                                        <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                            <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Unidade</span>
+                                            <p className="text-white font-bold mt-1">{product.unit || 'N/A'}</p>
+                                        </div>
                                     </div>
-                                )}
+                                    {product.price != null && (
+                                        <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/20">
+                                            <span className="text-emerald-300 text-[12px] font-semibold uppercase tracking-wider">Preço Unitário</span>
+                                            <p className="text-emerald-400 text-2xl font-semibold mt-1">
+                                                {product.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
-                            {order.comments && (
-                                <div className="bg-white/5 rounded-xl p-4 border border-white/5">
-                                    <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Comentários</span>
-                                    <p className="text-slate-200 mt-1">{order.comments}</p>
+
+                            {/* Order Card */}
+                            {order && (
+                                <div className="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+                                    <div className="bg-gradient-to-r from-amber-600 to-orange-500 px-6 py-4">
+                                        <p className="text-amber-100 text-[12px] font-semibold uppercase tracking-wider">Pedido Vinculado</p>
+                                        <h2 className="text-xl font-semibold text-white tracking-tight mt-1">
+                                            Pedido #{order.id.slice(-5).toUpperCase()}
+                                        </h2>
+                                    </div>
+                                    <div className="p-6 space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Setor</span>
+                                                <p className="text-white font-bold mt-1">{order.sectorName}</p>
+                                            </div>
+                                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Status</span>
+                                                <p className="text-white font-bold mt-1">
+                                                    <span className={`inline-flex items-center text-[13px] px-2.5 py-0.5 rounded-full font-semibold ${
+                                                        order.status === 'Autorizado' ? 'bg-apple-green/100/20 text-green-300' :
+                                                        order.status === 'Pendente' ? 'bg-apple-orange/100/20 text-yellow-300' :
+                                                        'bg-apple-red/100/20 text-red-300'
+                                                    }`}>
+                                                        {order.status}
+                                                    </span>
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Data do Pedido</span>
+                                                <p className="text-white font-bold mt-1">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</p>
+                                            </div>
+                                            {order.quantityInOrder != null && (
+                                                <div className="bg-apple-blue/100/10 rounded-xl p-4 border border-blue-500/20">
+                                                    <span className="text-blue-300 text-[12px] font-semibold uppercase tracking-wider">Qtd. no Pedido</span>
+                                                    <p className="text-blue-300 text-2xl font-semibold mt-1">{order.quantityInOrder}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                        {order.comments && (
+                                            <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                                <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Comentários</span>
+                                                <p className="text-slate-200 mt-1">{order.comments}</p>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             )}
+                        </>
+                    );
+                })()}
+
+                {data.type === 'patrimony' && (() => {
+                    const { patrimony } = data;
+                    return (
+                        <div className="bg-white/10 backdrop-blur-lg rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+                            <div className="bg-gradient-to-r from-indigo-600 to-indigo-500 px-6 py-4">
+                                <p className="text-indigo-100 text-[12px] font-semibold uppercase tracking-wider">Patrimônio · Tombamento {patrimony.tagNumber}</p>
+                                <h1 className="text-2xl font-semibold text-white tracking-tight mt-1">{patrimony.name}</h1>
+                            </div>
+                            <div className="p-6 space-y-4">
+                                {patrimony.description && (
+                                    <div>
+                                        <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Descrição</span>
+                                        <p className="text-white mt-1">{patrimony.description}</p>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                        <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Status</span>
+                                        <p className="text-white font-bold mt-1">{patrimony.status}</p>
+                                    </div>
+                                    <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                        <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Setor</span>
+                                        <p className="text-white font-bold mt-1">{patrimony.sectorName}</p>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    {patrimony.locationName && (
+                                        <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                            <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Localização</span>
+                                            <p className="text-white font-bold mt-1">{patrimony.locationName}</p>
+                                        </div>
+                                    )}
+                                    {patrimony.responsibleName && (
+                                        <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                            <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Responsável</span>
+                                            <p className="text-white font-bold mt-1">{patrimony.responsibleName}</p>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="bg-white/5 rounded-xl p-4 border border-white/5">
+                                        <span className="text-slate-400 text-[12px] font-semibold uppercase tracking-wider">Data de Aquisição</span>
+                                        <p className="text-white font-bold mt-1">{new Date(patrimony.acquisitionDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</p>
+                                    </div>
+                                    {patrimony.value != null && (
+                                        <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/20">
+                                            <span className="text-emerald-300 text-[12px] font-semibold uppercase tracking-wider">Valor</span>
+                                            <p className="text-emerald-400 text-2xl font-semibold mt-1">
+                                                {patrimony.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                )}
+                    );
+                })()}
 
                 {/* Footer */}
                 <div className="text-center pt-4 print:hidden">
