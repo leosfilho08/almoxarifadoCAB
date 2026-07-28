@@ -117,6 +117,12 @@ export const updateNotificationSettings = (data: Pick<NotificationSettings, 'ord
         body: JSON.stringify(data),
     });
 
+export const sendTestEmail = (to?: string): Promise<{ message: string }> =>
+    apiFetch('/admin/notification-settings/test-email', {
+        method: 'POST',
+        body: JSON.stringify({ to: to || undefined }),
+    });
+
 export interface AuditLogFilters {
     username?: string;
     action?: string;

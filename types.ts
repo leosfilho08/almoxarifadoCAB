@@ -16,6 +16,7 @@ export interface NotificationSettings {
     id: string;
     orderCreatedSubject: string;
     orderCreatedBody: string;
+    emailConfigured: boolean;
 }
 
 export interface Product {

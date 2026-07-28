@@ -1,11 +1,11 @@
 const express = require('express');
 const { exportData, importData } = require('../controllers/adminController');
-const { getSettings, updateSettings } = require('../controllers/notificationSettingsController');
+const { getSettings, updateSettings, sendTestEmail } = require('../controllers/notificationSettingsController');
 const { getAuditLogs } = require('../controllers/auditLogController');
 const { authenticateAdmin } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { importDataSchema } = require('../validators/adminValidator');
-const { notificationSettingsSchema } = require('../validators/notificationSettingsValidator');
+const { notificationSettingsSchema, testEmailSchema } = require('../validators/notificationSettingsValidator');
 
 const router = express.Router();
 
@@ -16,6 +16,7 @@ router.post('/import', validate(importDataSchema), importData);
 
 router.get('/notification-settings', getSettings);
 router.put('/notification-settings', validate(notificationSettingsSchema), updateSettings);
+router.post('/notification-settings/test-email', validate(testEmailSchema), sendTestEmail);
 
 router.get('/audit-logs', getAuditLogs);
 

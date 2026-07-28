@@ -5,4 +5,8 @@ const notificationSettingsSchema = Joi.object({
     orderCreatedBody: Joi.string().min(1).required(),
 });
 
-module.exports = { notificationSettingsSchema };
+const testEmailSchema = Joi.object({
+    to: Joi.string().email({ tlds: false }).allow('', null).optional(),
+});
+
+module.exports = { notificationSettingsSchema, testEmailSchema };
