@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { Pagination } from '../components/ui/Pagination';
 import { UNITS_OF_MEASURE } from '../constants';
 
@@ -664,10 +665,15 @@ const ProductEntryForm: React.FC<{
                         <div className="space-y-5 bg-apple-bg/50/50 p-6 rounded-xl border border-apple-separator/30 shadow-sm">
                             <Input label="Número da Nota Fiscal" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
-                            <Select label="Fornecedor" value={supplierId} onChange={e => setSupplierId(e.target.value)} required disabled={isSaving}>
-                                <option value="" disabled>Selecione um fornecedor</option>
-                                {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Fornecedor"
+                                value={supplierId}
+                                onChange={setSupplierId}
+                                options={suppliers.map(s => ({ value: s.id, label: s.name }))}
+                                placeholder="Selecione ou digite para buscar..."
+                                disabled={isSaving}
+                                emptyText="Nenhum fornecedor encontrado."
+                            />
                             <Input label="Observações (Opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
                             
                             <div className="pt-4 border-t border-apple-separator/50 mt-4 text-[13px] space-y-3">
