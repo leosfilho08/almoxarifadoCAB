@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, forwardRef, useImperativeHandle } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface SearchableSelectOption {
     value: string;
@@ -27,7 +28,13 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [highlightedIndex, setHighlightedIndex] = useState(0);
+    // A lista de opções é renderizada num portal (document.body) com posição
+    // fixa calculada a partir do input — se ficasse "position: absolute"
+    // dentro do próprio componente, qualquer ancestral com overflow (ex: uma
+    // tabela com scroll horizontal) cortava ou deslocava o dropdown.
+    const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number } | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const dropdownRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
 
@@ -41,9 +48,32 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
         );
     }, [options, searchTerm]);
 
+    const updatePosition = () => {
+        if (inputRef.current) {
+            const rect = inputRef.current.getBoundingClientRect();
+            setDropdownRect({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+        }
+    };
+
+    useEffect(() => {
+        if (!isOpen) return;
+        updatePosition();
+        // `true` no addEventListener captura scroll de qualquer ancestral
+        // (não só da window), essencial dentro de tabelas/modais com scroll próprio.
+        window.addEventListener('scroll', updatePosition, true);
+        window.addEventListener('resize', updatePosition);
+        return () => {
+            window.removeEventListener('scroll', updatePosition, true);
+            window.removeEventListener('resize', updatePosition);
+        };
+    }, [isOpen]);
+
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+            const target = e.target as Node;
+            const insideContainer = !!containerRef.current && containerRef.current.contains(target);
+            const insideDropdown = !!dropdownRef.current && dropdownRef.current.contains(target);
+            if (!insideContainer && !insideDropdown) {
                 setIsOpen(false);
                 setSearchTerm('');
             }
@@ -94,8 +124,8 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
                     ref={inputRef}
                     type="text"
                     value={isOpen ? searchTerm : (selectedOption?.label || '')}
-                    onChange={e => { setSearchTerm(e.target.value); if (!isOpen) setIsOpen(true); }}
-                    onFocus={() => { setIsOpen(true); setSearchTerm(''); }}
+                    onChange={e => { setSearchTerm(e.target.value); if (!isOpen) { updatePosition(); setIsOpen(true); } }}
+                    onFocus={() => { updatePosition(); setIsOpen(true); setSearchTerm(''); }}
                     onKeyDown={handleKeyDown}
                     placeholder={placeholder}
                     disabled={disabled}
@@ -108,8 +138,12 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
                     </svg>
                 </div>
             </div>
-            {isOpen && !disabled && (
-                <div className="absolute z-30 mt-1 w-full bg-white rounded-[10px] shadow-lg border border-apple-separator/50 max-h-64 overflow-y-auto custom-scrollbar">
+            {isOpen && !disabled && dropdownRect && createPortal(
+                <div
+                    ref={dropdownRef}
+                    style={{ position: 'fixed', top: dropdownRect.top, left: dropdownRect.left, width: dropdownRect.width, zIndex: 9999 }}
+                    className="bg-white rounded-[10px] shadow-lg border border-apple-separator/50 max-h-64 overflow-y-auto custom-scrollbar"
+                >
                     {filteredOptions.length === 0 ? (
                         <p className="px-3.5 py-3 text-[13px] text-gray-500 text-center">{emptyText}</p>
                     ) : (
@@ -128,7 +162,8 @@ export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectPro
                             </button>
                         ))
                     )}
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

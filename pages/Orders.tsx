@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 import { Pagination } from '../components/ui/Pagination';
 
 const getSectorNameById = (id: string, sectors: Array<{ id: string; name: string }>) =>
@@ -248,6 +249,7 @@ const Orders: React.FC = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
     const ORDERS_PER_PAGE = 10;
 
     const getSectorName = (sectorId: string) => {
@@ -275,23 +277,25 @@ const Orders: React.FC = () => {
             const orderDate = new Date(o.createdAt);
             const matchesStart = !start || orderDate >= start;
             const matchesEnd = !end || orderDate <= end;
+            const matchesStatus = statusFilter === 'all' || o.status === statusFilter;
 
-            return matchesSearch && matchesStart && matchesEnd;
+            return matchesSearch && matchesStart && matchesEnd && matchesStatus;
         });
 
         return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [orders, user, sectors, searchTerm, startDate, endDate]);
+    }, [orders, user, sectors, searchTerm, startDate, endDate, statusFilter]);
 
-    const hasActiveFilters = !!(searchTerm || startDate || endDate);
+    const hasActiveFilters = !!(searchTerm || startDate || endDate || statusFilter !== 'all');
     const clearFilters = () => {
         setSearchTerm('');
         setStartDate('');
         setEndDate('');
+        setStatusFilter('all');
     };
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, startDate, endDate]);
+    }, [searchTerm, startDate, endDate, statusFilter]);
 
     const totalPages = Math.ceil(userOrders.length / ORDERS_PER_PAGE);
     const paginatedOrders = userOrders.slice(
@@ -339,7 +343,7 @@ const Orders: React.FC = () => {
                         {userOrders.length} {userOrders.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'}
                         {hasActiveFilters && (
                             <span className="bg-apple-blue/10 text-apple-blue text-[12px] font-bold px-2 py-0.5 rounded-full">
-                                {[searchTerm, startDate, endDate].filter(Boolean).length} filtro(s) ativo(s)
+                                {[searchTerm, startDate, endDate, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length} filtro(s) ativo(s)
                             </span>
                         )}
                     </div>
@@ -349,13 +353,19 @@ const Orders: React.FC = () => {
                         </button>
                     )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <Input
                         placeholder="Buscar por setor, solicitante ou observação..."
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
                         className="lg:col-span-2"
                     />
+                    <Select value={statusFilter} onChange={e => setStatusFilter(e.target.value as OrderStatus | 'all')}>
+                        <option value="all">Todos os Status</option>
+                        <option value={OrderStatus.Pending}>Pendente</option>
+                        <option value={OrderStatus.Authorized}>Autorizado</option>
+                        <option value={OrderStatus.Denied}>Negado</option>
+                    </Select>
                     <Input
                         type="date"
                         placeholder="Data inicial"
