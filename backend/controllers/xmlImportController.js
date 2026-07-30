@@ -18,7 +18,14 @@ const xmlImportController = {
             const xmlData = req.file.buffer.toString();
             const parser = new XMLParser({
                 ignoreAttributes: false,
-                attributeNamePrefix: "@_"
+                attributeNamePrefix: "@_",
+                // Sem isso, o parser converte qualquer texto numérico (CNPJ,
+                // CEP, código de produto) para Number automaticamente — e no
+                // processo derruba zeros à esquerda, corrompendo o valor (ex:
+                // CNPJ "01234567000199" virava 1234567000199). Os campos que
+                // realmente precisam ser número (quantidade, preço) já são
+                // convertidos explicitamente com parseFloat mais abaixo.
+                parseTagValue: false
             });
             const jsonObj = parser.parse(xmlData);
 
