@@ -4,7 +4,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
-import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { PatrimonyStatus } from '../types';
 import { compressImageToDataURL } from '../lib/image';
 import toast from 'react-hot-toast';
@@ -378,16 +378,16 @@ const PatrimonySectors: React.FC = () => {
                         className="rounded-xl border-slate-200 focus:ring-indigo-100"
                     />
                     
-                    <Select
+                    <SearchableSelect
                         label="Responsável pelo Setor (Assinatura)"
                         value={responsibleManager}
-                        onChange={e => setResponsibleManager(e.target.value)}
-                    >
-                        <option value="">Nenhum Responsável Específico</option>
-                        {patrimonyResponsibles.map(r => (
-                            <option key={r.id} value={r.id}>{r.name}</option>
-                        ))}
-                    </Select>
+                        onChange={setResponsibleManager}
+                        options={[
+                            { value: '', label: 'Nenhum Responsável Específico' },
+                            ...[...patrimonyResponsibles].sort((a, b) => a.name.localeCompare(b.name)).map(r => ({ value: r.id, label: r.name })),
+                        ]}
+                        emptyText="Nenhum responsável encontrado."
+                    />
                     
                     <Input
                         label="Nome do(a) Gerente Administrativo(a)"

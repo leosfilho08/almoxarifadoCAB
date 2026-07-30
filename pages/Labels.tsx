@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import toast from 'react-hot-toast';
 
 // --- Helper Icons ---
@@ -415,22 +416,38 @@ const Labels: React.FC = () => {
                         
                         {mode === 'product' && (
                             <div className="bg-apple-blue/10/50 p-4 rounded-xl border border-blue-100 mb-4">
-                                <Select label="Vincular a um Pedido" value={selectedOrderId} onChange={e => setSelectedOrderId(e.target.value)}>
-                                    <option value="">Nenhum Pedido (Avulso)</option>
-                                    {orders.filter(o => o.status === 'Autorizado').map(order => (
-                                        <option key={order.id} value={order.id}>
-                                            Pedido #{order.id.slice(-5).toUpperCase()} - {new Date(order.createdAt).toLocaleDateString()}
-                                        </option>
-                                    ))}
-                                </Select>
+                                <SearchableSelect
+                                    label="Vincular a um Pedido"
+                                    value={selectedOrderId}
+                                    onChange={setSelectedOrderId}
+                                    options={[
+                                        { value: '', label: 'Nenhum Pedido (Avulso)' },
+                                        ...orders
+                                            .filter(o => o.status === 'Autorizado')
+                                            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                                            .map(order => ({
+                                                value: order.id,
+                                                label: `Pedido #${order.id.slice(-5).toUpperCase()} - ${new Date(order.createdAt).toLocaleDateString()}`,
+                                            })),
+                                    ]}
+                                    emptyText="Nenhum pedido autorizado encontrado."
+                                />
                                 <p className="text-[12px] text-apple-blue mt-1">Ao selecionar um pedido, os itens serão preenchidos automaticamente e o QR Code direcionará para os detalhes deste pedido.</p>
                             </div>
                         )}
 
-                        <Select label={mode === 'product' ? 'Setor de Destino' : 'Setor do Patrimônio (Opcional no layout)'} value={selectedSectorId} onChange={e => setSelectedSectorId(e.target.value)}>
-                            <option value="">Nenhum / Uso Geral</option>
-                            {(mode === 'product' ? sectors : patrimonySectors).map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
-                        </Select>
+                        <SearchableSelect
+                            label={mode === 'product' ? 'Setor de Destino' : 'Setor do Patrimônio (Opcional no layout)'}
+                            value={selectedSectorId}
+                            onChange={setSelectedSectorId}
+                            options={[
+                                { value: '', label: 'Nenhum / Uso Geral' },
+                                ...[...(mode === 'product' ? sectors : patrimonySectors)]
+                                    .sort((a, b) => a.name.localeCompare(b.name))
+                                    .map(sector => ({ value: sector.id, label: sector.name })),
+                            ]}
+                            emptyText="Nenhum setor encontrado."
+                        />
                     </div>
                     
                     <div>

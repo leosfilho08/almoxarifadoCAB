@@ -237,10 +237,14 @@ const QuickProductForm: React.FC<{
             <div className="grid grid-cols-1 gap-6">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                      <Input ref={nameInputRef} label="Nome do Produto" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} placeholder="Ex: Caneta Azul" />
-                     <Select label="Categoria" value={category} onChange={e => setCategory(e.target.value)} required disabled={isSaving}>
-                        <option value="" disabled>Selecione uma categoria</option>
-                        {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-                    </Select>
+                     <SearchableSelect
+                        label="Categoria"
+                        value={category}
+                        onChange={setCategory}
+                        options={[...categories].sort((a, b) => a.name.localeCompare(b.name)).map(cat => ({ value: cat.name, label: cat.name }))}
+                        disabled={isSaving}
+                        emptyText="Nenhuma categoria encontrada."
+                    />
                 </div>
 
                 <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex: Caixa com 50 unidades" />
@@ -432,7 +436,7 @@ const ProductEntryForm: React.FC<{
     const [isBulkAddModalOpen, setIsBulkAddModalOpen] = useState(false);
     
     // Refs para gerenciamento de foco na adição rápida
-    const productSelectRef = useRef<HTMLSelectElement>(null);
+    const productSelectRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (entry) {
@@ -715,15 +719,15 @@ const ProductEntryForm: React.FC<{
                                 <div className="flex flex-col md:flex-row items-end gap-4">
                                     <div className="flex-grow w-full">
                                         <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5 ml-1">Buscar Produto</label>
-                                        <Select 
+                                        <SearchableSelect
                                             ref={productSelectRef}
-                                            value={currentItemId} 
-                                            onChange={e => handleProductSelect(e.target.value)} 
-                                            className="!mb-0 bg-white border-apple-separator/50 focus:ring-apple-blue/40 shadow-sm h-11"
-                                        >
-                                            <option value="" disabled>Selecione ou digite para buscar...</option>
-                                            {availableProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                        </Select>
+                                            value={currentItemId}
+                                            onChange={handleProductSelect}
+                                            options={[...availableProducts].sort((a, b) => a.name.localeCompare(b.name)).map(p => ({ value: p.id, label: p.name }))}
+                                            placeholder="Selecione ou digite para buscar..."
+                                            emptyText="Nenhum produto encontrado."
+                                            className="bg-white"
+                                        />
                                     </div>
                                     <div className="w-full md:w-32">
                                         <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5 ml-1">Quantidade</label>
@@ -1107,23 +1111,23 @@ const XmlImportReviewPage: React.FC<XmlImportReviewPageProps> = ({ importData, c
                                     </td>
                                     <td className="px-4 py-3 align-top">
                                         {item.action === 'use_existing' ? (
-                                            <Select
+                                            <SearchableSelect
                                                 value={item.selectedProductId}
-                                                onChange={(e) => handleProductChange(idx, e.target.value)}
-                                                className="!mb-0 text-[13px] h-9 min-w-[220px]"
-                                            >
-                                                <option value="">Selecione um produto...</option>
-                                                {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                            </Select>
+                                                onChange={(v) => handleProductChange(idx, v)}
+                                                options={[...allProducts].sort((a, b) => a.name.localeCompare(b.name)).map(p => ({ value: p.id, label: p.name }))}
+                                                placeholder="Selecione um produto..."
+                                                emptyText="Nenhum produto encontrado."
+                                                className="min-w-[220px]"
+                                            />
                                         ) : (
-                                            <Select
+                                            <SearchableSelect
                                                 value={item.newProductCategory}
-                                                onChange={(e) => handleCategoryChange(idx, e.target.value)}
-                                                className="!mb-0 text-[13px] h-9 min-w-[220px]"
-                                            >
-                                                <option value="">Selecione uma categoria...</option>
-                                                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                            </Select>
+                                                onChange={(v) => handleCategoryChange(idx, v)}
+                                                options={[...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => ({ value: c.id, label: c.name }))}
+                                                placeholder="Selecione uma categoria..."
+                                                emptyText="Nenhuma categoria encontrada."
+                                                className="min-w-[220px]"
+                                            />
                                         )}
                                     </td>
                                 </tr>
@@ -1438,15 +1442,17 @@ const ProductEntries: React.FC = () => {
                             className="bg-white"
                             icon={<SearchIcon />}
                         />
-                        <Select
+                        <SearchableSelect
                             label="Fornecedor"
                             value={filterSupplierId}
-                            onChange={e => setFilterSupplierId(e.target.value)}
+                            onChange={setFilterSupplierId}
+                            options={[
+                                { value: '', label: 'Todos os Fornecedores' },
+                                ...[...suppliers].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
+                            ]}
                             className="bg-white"
-                        >
-                            <option value="">Todos os Fornecedores</option>
-                            {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </Select>
+                            emptyText="Nenhum fornecedor encontrado."
+                        />
                         <Input
                             type="date"
                             label="Data Inicial"

@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { BarChart } from '../components/ui/BarChart';
 import { PieChart } from '../components/ui/PieChart';
 import { getAllSectorsIncludingInactive } from '../lib/api';
@@ -573,10 +574,16 @@ const Reports: React.FC = () => {
                         <Input label="Data Final" type="date" value={filters.endDate} onChange={e => setFilters({...filters, endDate: e.target.value})} />
 
                         {activeTab === 'accounting' && (
-                            <Select label="Filtrar Categoria" value={filters.categoryId} onChange={e => setFilters({...filters, categoryId: e.target.value})}>
-                                <option value="all">Todas as Categorias</option>
-                                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Filtrar Categoria"
+                                value={filters.categoryId}
+                                onChange={v => setFilters({...filters, categoryId: v})}
+                                options={[
+                                    { value: 'all', label: 'Todas as Categorias' },
+                                    ...[...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => ({ value: c.id, label: c.name })),
+                                ]}
+                                emptyText="Nenhuma categoria encontrada."
+                            />
                         )}
 
                         {activeTab === 'accounting' && (
@@ -587,31 +594,55 @@ const Reports: React.FC = () => {
                         )}
 
                         {activeTab === 'exits' && (
-                            <Select label="Filtrar por Setor" value={filters.sectorId} onChange={e => setFilters({...filters, sectorId: e.target.value})}>
-                                <option value="all">Todos os Setores</option>
-                                {sectorsForReports.map(s => <option key={s.id} value={s.id}>{s.name}{(s as any).isActive === false ? ' (inativo)' : ''}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Filtrar por Setor"
+                                value={filters.sectorId}
+                                onChange={v => setFilters({...filters, sectorId: v})}
+                                options={[
+                                    { value: 'all', label: 'Todos os Setores' },
+                                    ...[...sectorsForReports].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: `${s.name}${(s as any).isActive === false ? ' (inativo)' : ''}` })),
+                                ]}
+                                emptyText="Nenhum setor encontrado."
+                            />
                         )}
 
                         {activeTab === 'exits' && (
-                            <Select label="Filtrar por Categoria" value={filters.categoryId} onChange={e => setFilters({...filters, categoryId: e.target.value})}>
-                                <option value="all">Todas as Categorias</option>
-                                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Filtrar por Categoria"
+                                value={filters.categoryId}
+                                onChange={v => setFilters({...filters, categoryId: v})}
+                                options={[
+                                    { value: 'all', label: 'Todas as Categorias' },
+                                    ...[...categories].sort((a, b) => a.name.localeCompare(b.name)).map(c => ({ value: c.id, label: c.name })),
+                                ]}
+                                emptyText="Nenhuma categoria encontrada."
+                            />
                         )}
 
                         {activeTab === 'kardex' && (
-                            <Select label="Selecionar Produto" value={filters.productId} onChange={e => setFilters({...filters, productId: e.target.value})}>
-                                <option value="all">Selecione para detalhar...</option>
-                                {productsForReports.map(p => <option key={p.id} value={p.id}>{p.name}{p.isActive === false ? ' (inativo)' : ''}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Selecionar Produto"
+                                value={filters.productId}
+                                onChange={v => setFilters({...filters, productId: v})}
+                                options={[
+                                    { value: 'all', label: 'Selecione para detalhar...' },
+                                    ...[...productsForReports].sort((a, b) => a.name.localeCompare(b.name)).map(p => ({ value: p.id, label: `${p.name}${p.isActive === false ? ' (inativo)' : ''}` })),
+                                ]}
+                                emptyText="Nenhum produto encontrado."
+                            />
                         )}
 
                         {activeTab === 'patrimony' && (
-                            <Select label="Filtrar por Setor Específico" value={filters.patrimonySectorId} onChange={e => setFilters({...filters, patrimonySectorId: e.target.value})}>
-                                <option value="all">Todos os Setores Específicos</option>
-                                {patrimonySectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </Select>
+                            <SearchableSelect
+                                label="Filtrar por Setor Específico"
+                                value={filters.patrimonySectorId}
+                                onChange={v => setFilters({...filters, patrimonySectorId: v})}
+                                options={[
+                                    { value: 'all', label: 'Todos os Setores Específicos' },
+                                    ...[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
+                                ]}
+                                emptyText="Nenhum setor encontrado."
+                            />
                         )}
                     </div>
 

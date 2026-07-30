@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, forwardRef, useImperativeHandle } from 'react';
 
 export interface SearchableSelectOption {
     value: string;
@@ -21,13 +21,15 @@ interface SearchableSelectProps {
 // pular por letra inicial, o que é inviável em listas grandes (fornecedores,
 // produtos). Aqui o campo funciona como texto — digitar filtra a lista, e a
 // opção escolhida fica exibida como valor do campo.
-export const SearchableSelect: React.FC<SearchableSelectProps> = ({
+export const SearchableSelect = forwardRef<HTMLInputElement, SearchableSelectProps>(({
     label, value, onChange, options, placeholder = 'Selecione ou digite para buscar...', disabled, emptyText = 'Nenhum resultado encontrado.', className,
-}) => {
+}, forwardedRef) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [highlightedIndex, setHighlightedIndex] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement);
 
     const selectedOption = options.find(o => o.value === value);
 
@@ -89,6 +91,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             {label && <label className="block text-[13px] font-medium text-apple-secondary mb-1.5">{label}</label>}
             <div className="relative">
                 <input
+                    ref={inputRef}
                     type="text"
                     value={isOpen ? searchTerm : (selectedOption?.label || '')}
                     onChange={e => { setSearchTerm(e.target.value); if (!isOpen) setIsOpen(true); }}
@@ -129,4 +132,6 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             )}
         </div>
     );
-};
+});
+
+SearchableSelect.displayName = 'SearchableSelect';

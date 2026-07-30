@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -245,6 +245,9 @@ const Orders: React.FC = () => {
     const [viewingOrderReceipt, setViewingOrderReceipt] = useState<Order | null>(null);
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
     const ORDERS_PER_PAGE = 10;
 
     const getSectorName = (sectorId: string) => {
@@ -255,16 +258,47 @@ const Orders: React.FC = () => {
 
     const userOrders = useMemo(() => {
         // FIX: Compare the ID of the populated `createdBy` user object with the current user's ID safely.
-        const filtered = user?.role === Role.Admin ? orders : orders.filter(o => o.createdBy?.id === user?.id);
+        const base = user?.role === Role.Admin ? orders : orders.filter(o => o.createdBy?.id === user?.id);
+
+        const term = searchTerm.trim().toLowerCase();
+        const start = startDate ? new Date(startDate) : null;
+        const end = endDate ? new Date(`${endDate}T23:59:59`) : null;
+
+        const filtered = base.filter(o => {
+            const sectorName = getSectorNameById(o.sectorId?.id || '', sectors);
+            const matchesSearch = !term
+                || o.id.toLowerCase().includes(term)
+                || sectorName.toLowerCase().includes(term)
+                || (o.createdBy?.name || '').toLowerCase().includes(term)
+                || (o.comments || '').toLowerCase().includes(term);
+
+            const orderDate = new Date(o.createdAt);
+            const matchesStart = !start || orderDate >= start;
+            const matchesEnd = !end || orderDate <= end;
+
+            return matchesSearch && matchesStart && matchesEnd;
+        });
+
         return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [orders, user]);
+    }, [orders, user, sectors, searchTerm, startDate, endDate]);
+
+    const hasActiveFilters = !!(searchTerm || startDate || endDate);
+    const clearFilters = () => {
+        setSearchTerm('');
+        setStartDate('');
+        setEndDate('');
+    };
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, startDate, endDate]);
 
     const totalPages = Math.ceil(userOrders.length / ORDERS_PER_PAGE);
     const paginatedOrders = userOrders.slice(
         (currentPage - 1) * ORDERS_PER_PAGE,
         currentPage * ORDERS_PER_PAGE
     );
-    
+
     if (currentPage > totalPages && totalPages > 0) {
         setCurrentPage(1);
     }
@@ -298,6 +332,45 @@ const Orders: React.FC = () => {
                     <p className="text-[15px] text-apple-secondary mt-1">Acompanhe todas as suas solicitações.</p>
                 </div>
             </div>
+
+            <Card className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2 text-[13px] font-semibold text-apple-secondary">
+                        {userOrders.length} {userOrders.length === 1 ? 'pedido encontrado' : 'pedidos encontrados'}
+                        {hasActiveFilters && (
+                            <span className="bg-apple-blue/10 text-apple-blue text-[12px] font-bold px-2 py-0.5 rounded-full">
+                                {[searchTerm, startDate, endDate].filter(Boolean).length} filtro(s) ativo(s)
+                            </span>
+                        )}
+                    </div>
+                    {hasActiveFilters && (
+                        <button onClick={clearFilters} className="text-[12px] text-apple-red hover:text-red-700 font-semibold transition-colors">
+                            Limpar filtros
+                        </button>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <Input
+                        placeholder="Buscar por setor, solicitante ou observação..."
+                        value={searchTerm}
+                        onChange={e => setSearchTerm(e.target.value)}
+                        className="lg:col-span-2"
+                    />
+                    <Input
+                        type="date"
+                        placeholder="Data inicial"
+                        value={startDate}
+                        onChange={e => setStartDate(e.target.value)}
+                    />
+                    <Input
+                        type="date"
+                        placeholder="Data final"
+                        value={endDate}
+                        onChange={e => setEndDate(e.target.value)}
+                    />
+                </div>
+            </Card>
+
             {paginatedOrders.length > 0 ? (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 gap-6">
@@ -378,7 +451,16 @@ const Orders: React.FC = () => {
                     </div>
                 </div>
             ) : (
-                <p className="text-apple-tertiary text-[15px]">Nenhum pedido encontrado.</p>
+                <Card className="p-10 text-center">
+                    <p className="text-apple-tertiary text-[15px]">
+                        {hasActiveFilters ? 'Nenhum pedido encontrado para os filtros selecionados.' : 'Nenhum pedido encontrado.'}
+                    </p>
+                    {hasActiveFilters && (
+                        <button onClick={clearFilters} className="mt-2 text-[13px] text-apple-blue hover:text-blue-600 font-semibold transition-colors">
+                            Limpar filtros
+                        </button>
+                    )}
+                </Card>
             )}
             
             <Modal isOpen={!!editingOrder} onClose={() => setEditingOrder(null)} title={`Editar Pedido #${editingOrder?.id.slice(-6)}`}>

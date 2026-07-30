@@ -5,7 +5,7 @@ import type { OrderItem, Product } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 interface NewOrderProps {
     setActiveView: (view: string) => void;
@@ -142,12 +142,14 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
                             <span className="bg-apple-blue/10 text-apple-blue text-[12px] font-semibold px-2.5 py-1 rounded-md">{cart.length} itens</span>
                         </div>
                         <div className="p-5 space-y-5">
-                            <Select label="Setor de Destino" value={selectedSector} onChange={e => setSelectedSector(e.target.value)}>
-                                <option value="" disabled>Selecione um setor</option>
-                                {sectors.map(sector => (
-                                    <option key={sector.id} value={sector.id}>{sector.name}</option>
-                                ))}
-                            </Select>
+                            <SearchableSelect
+                                label="Setor de Destino"
+                                value={selectedSector}
+                                onChange={setSelectedSector}
+                                options={[...sectors].sort((a, b) => a.name.localeCompare(b.name)).map(sector => ({ value: sector.id, label: sector.name }))}
+                                placeholder="Selecione um setor"
+                                emptyText="Nenhum setor encontrado."
+                            />
                             
                             <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
                                 {cart.length > 0 ? (
