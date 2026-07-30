@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { UNITS_OF_MEASURE } from '../constants';
 import toast from 'react-hot-toast';
 
@@ -48,10 +49,15 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                 <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Informações Básicas</p>
                 <Input label="Nome do Produto" placeholder="Ex: Papel A4 75g" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} />
                 <Input label="Descrição" placeholder="Ex: Pacote com 500 folhas..." value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} />
-                <Select label="Categoria" value={categoryName} onChange={e => setCategoryName(e.target.value)} required disabled={isSaving}>
-                    <option value="" disabled>Selecione uma categoria</option>
-                    {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-                </Select>
+                <SearchableSelect
+                    label="Categoria"
+                    value={categoryName}
+                    onChange={setCategoryName}
+                    options={[...categories].sort((a, b) => a.name.localeCompare(b.name)).map(cat => ({ value: cat.name, label: cat.name }))}
+                    placeholder="Selecione uma categoria"
+                    disabled={isSaving}
+                    emptyText="Nenhuma categoria encontrada."
+                />
             </div>
 
             <div className="space-y-4 pt-2">

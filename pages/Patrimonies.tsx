@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { Pagination } from '../components/ui/Pagination';
 import toast from 'react-hot-toast';
 
@@ -52,15 +53,20 @@ const MovementModal: React.FC<{
                         {typeof patrimony.sector === 'object' && patrimony.sector !== null ? (patrimony.sector as any).name : sectors.find(s => (s.id === (patrimony.sector as any) || (s as any)._id === (patrimony.sector as any)))?.name || 'Desconhecido'}
                     </p>
                 </div>
-                <Select label="Setor de Destino" value={destinationSector} onChange={e => setDestinationSector(e.target.value)} required>
-                    <option value="">Selecione o destino...</option>
-                    {sectors.filter(s => {
-                        const currentSectorId = typeof patrimony.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : patrimony.sector;
-                        return (s.id !== currentSectorId && (s as any)._id !== currentSectorId);
-                    }).map(s => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                </Select>
+                <SearchableSelect
+                    label="Setor de Destino"
+                    value={destinationSector}
+                    onChange={setDestinationSector}
+                    options={sectors
+                        .filter(s => {
+                            const currentSectorId = typeof patrimony.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : patrimony.sector;
+                            return (s.id !== currentSectorId && (s as any)._id !== currentSectorId);
+                        })
+                        .sort((a, b) => a.name.localeCompare(b.name))
+                        .map(s => ({ value: s.id, label: s.name }))}
+                    placeholder="Selecione o destino..."
+                    emptyText="Nenhum setor encontrado."
+                />
                 <Input label="Quantidade a Movimentar" type="number" min="1" max={patrimony.quantity} value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required />
                 <div>
                     <label className="block text-[13px] font-bold text-gray-600 mb-1">Motivo da Movimentação</label>
@@ -289,34 +295,37 @@ const PatrimonyForm: React.FC<{
                             required 
                             disabled={isSaving}
                         />
-                        <Select 
-                            label="Setor Responsável" 
-                            value={sectorId} 
-                            onChange={e => setSectorId(e.target.value)} 
-                            required 
+                        <SearchableSelect
+                            label="Setor Responsável"
+                            value={sectorId}
+                            onChange={setSectorId}
+                            options={[...sectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name }))}
+                            placeholder="Selecione um setor geral"
                             disabled={isSaving}
-                        >
-                            <option value="" disabled>Selecione um setor geral</option>
-                            {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </Select>
-                        <Select 
-                            label="Localização Específica" 
-                            value={locationId} 
-                            onChange={e => setLocationId(e.target.value)} 
+                            emptyText="Nenhum setor encontrado."
+                        />
+                        <SearchableSelect
+                            label="Localização Específica"
+                            value={locationId}
+                            onChange={setLocationId}
+                            options={[
+                                { value: '', label: 'Nenhuma (Opcional)' },
+                                ...[...locations].sort((a, b) => a.name.localeCompare(b.name)).map(l => ({ value: l.id, label: l.name })),
+                            ]}
                             disabled={isSaving}
-                        >
-                            <option value="">Nenhuma (Opcional)</option>
-                            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-                        </Select>
-                        <Select 
-                            label="Responsável" 
-                            value={responsibleId} 
-                            onChange={e => setResponsibleId(e.target.value)} 
+                            emptyText="Nenhuma localização encontrada."
+                        />
+                        <SearchableSelect
+                            label="Responsável"
+                            value={responsibleId}
+                            onChange={setResponsibleId}
+                            options={[
+                                { value: '', label: 'Nenhum (Opcional)' },
+                                ...[...responsibles].sort((a, b) => a.name.localeCompare(b.name)).map(r => ({ value: r.id, label: r.name })),
+                            ]}
                             disabled={isSaving}
-                        >
-                            <option value="">Nenhum (Opcional)</option>
-                            {responsibles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                        </Select>
+                            emptyText="Nenhum responsável encontrado."
+                        />
                         <Select 
                             label="Status" 
                             value={status} 
@@ -644,10 +653,16 @@ const Patrimonies: React.FC = () => {
                         />
                     </div>
                     <div className="w-full md:w-64">
-                        <Select value={selectedSector} onChange={e => setSelectedSector(e.target.value)} className="bg-gray-50 border-slate-200">
-                            <option value="all">Todos os Setores Específicos</option>
-                            {patrimonySectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </Select>
+                        <SearchableSelect
+                            value={selectedSector}
+                            onChange={setSelectedSector}
+                            options={[
+                                { value: 'all', label: 'Todos os Setores Específicos' },
+                                ...[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
+                            ]}
+                            className="bg-gray-50"
+                            emptyText="Nenhum setor encontrado."
+                        />
                     </div>
                 </div>
             </Card>
