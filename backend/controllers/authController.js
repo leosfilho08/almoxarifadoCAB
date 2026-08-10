@@ -20,11 +20,12 @@ const login = async (req, res, next) => {
 
             const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '8h' });
 
-            // Retorna o usuário sem a senha
-            const userResponse = user.toObject();
-            delete userResponse.password;
-
-            res.json({ token, user: userResponse });
+            // Usa toJSON() (não toObject()) para que o transform do schema rode —
+            // é ele quem converte _id -> id (inclusive nos sub-documentos populados,
+            // como patrimonySector) e remove a senha do payload. toObject() ignora
+            // esse transform, então o antigo `user.toObject()` devolvia _id cru e
+            // fazia o setor de patrimônio parecer não vinculado no frontend.
+            res.json({ token, user: user.toJSON() });
             logAudit({ req, action: 'auth.login_success', entity: 'User', entityId: user._id, userId: user._id, username: user.username });
         } else {
             res.status(401).json({ message: 'Nome de utilizador ou senha inválidos.' });
