@@ -144,7 +144,7 @@ export const useData = (): UseDataReturnType => {
                     const normalized = { ...item, id: item.id || item._id };
                     
                     // Normalize common nested objects
-                    ['sector', 'category', 'supplier', 'user', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'authorizedBy', 'location', 'responsible'].forEach(field => {
+                    ['sector', 'category', 'supplier', 'user', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'authorizedBy', 'location', 'responsible', 'patrimonySector'].forEach(field => {
                         if (normalized[field] && typeof normalized[field] === 'object') {
                             normalized[field] = normalizeItem(normalized[field]);
                         }
