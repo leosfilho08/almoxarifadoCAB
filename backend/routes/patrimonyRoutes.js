@@ -13,14 +13,16 @@ const upload = multer({
 // Todas as rotas de patrimônio exigem autenticação
 router.use(authenticateToken);
 
-// Alunos/Operadores podem ver patrimônios, mas apenas Admin pode gerenciar (simplificando para foco no CRUD)
+// Admin e Operador podem ver e gerenciar patrimônios. O controller restringe
+// Operador ao seu próprio setor (patrimonySector do usuário) em create/update/remove.
 router.get('/', patrimonyController.getAll);
 router.get('/:id', patrimonyController.getById);
 
-// Apenas Admin pode criar, importar, atualizar ou remover patrimônios
+router.post('/', validate(patrimonySchema), patrimonyController.create);
+router.put('/:id', validate(patrimonySchema), patrimonyController.update);
+router.delete('/:id', patrimonyController.remove);
+
+// Importação CSV em massa continua exclusiva de Admin.
 router.post('/import', authenticateAdmin, upload.single('file'), patrimonyController.importCSV);
-router.post('/', authenticateAdmin, validate(patrimonySchema), patrimonyController.create);
-router.put('/:id', authenticateAdmin, validate(patrimonySchema), patrimonyController.update);
-router.delete('/:id', authenticateAdmin, patrimonyController.remove);
 
 module.exports = router;

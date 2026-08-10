@@ -7,14 +7,17 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { Pagination } from '../components/ui/Pagination';
 
 const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) => Promise<void>; onCancel: () => void; }> = ({ user, onSave, onCancel }) => {
+    const { patrimonySectors } = useData();
     const [name, setName] = useState(user?.name || '');
     const [username, setUsername] = useState(user?.username || '');
     const [email, setEmail] = useState(user?.email || '');
     const [password, setPassword] = useState('');
     const [role, setRole] = useState(user?.role || Role.Operator);
+    const [patrimonySector, setPatrimonySector] = useState(user?.patrimonySector?.id || '');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -25,13 +28,18 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
         }
         setIsSaving(true);
         try {
-            const baseData = { name, username, role, email };
+            const baseData = { name, username, role, email, patrimonySector: patrimonySector || null };
             const userData = user ? { ...user, ...baseData } : { ...baseData, password };
-            await onSave(userData);
+            await onSave(userData as Omit<User, 'id'> | User);
         } finally {
             setIsSaving(false);
         }
     };
+
+    const patrimonySectorOptions = [
+        { value: '', label: 'Nenhum setor vinculado' },
+        ...[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
+    ];
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -53,6 +61,14 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
                 <option value={Role.Operator}>Operador</option>
                 <option value={Role.Admin}>Admin</option>
             </Select>
+            <SearchableSelect
+                label="Setor de Patrimônio"
+                value={patrimonySector}
+                onChange={setPatrimonySector}
+                options={patrimonySectorOptions}
+                disabled={isSaving}
+            />
+            <p className="text-[11px] text-gray-500 -mt-3">Define quais patrimônios este usuário enxerga e gerencia na aba Patrimônios (relevante para Operadores).</p>
             <div className="flex justify-end gap-3 pt-4 border-t border-apple-separator/50">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
                 <Button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar'}</Button>

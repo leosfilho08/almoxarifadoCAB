@@ -120,6 +120,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
 
     const operatorLinks: NavItem[] = [
         { name: 'Novo Pedido', view: 'new-order', icon: <NewOrderIcon />, roles: [Role.Operator] },
+        { name: 'Patrimônios', view: 'patrimony', icon: <PatrimonyIcon />, roles: [Role.Operator] },
     ];
 
     const managementLinks: NavItem[] = [

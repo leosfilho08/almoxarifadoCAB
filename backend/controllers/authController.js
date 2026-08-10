@@ -9,7 +9,7 @@ const login = async (req, res, next) => {
     try {
         const { username, password } = req.body;
 
-        const user = await User.findOne({ username }).select('+password');
+        const user = await User.findOne({ username }).select('+password').populate('patrimonySector');
 
         if (user && (await user.comparePassword(password))) {
             const payload = {
@@ -43,7 +43,7 @@ const login = async (req, res, next) => {
 const getMe = async (req, res, next) => {
     try {
         // req.user é populado pelo middleware de autenticação
-        const user = await User.findById(req.user.id);
+        const user = await User.findById(req.user.id).populate('patrimonySector');
         if (user) {
             res.json(user);
         } else {
