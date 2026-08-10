@@ -30,13 +30,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
         }
         setIsSaving(true);
         try {
-            // Quantidade só é enviada na criação (estoque inicial). Em edições,
-            // o campo é só leitura: o estoque real muda exclusivamente por
-            // entradas de NF-e, pedidos autorizados ou devoluções, para que o
-            // Kardex e os relatórios de inventário continuem rastreáveis.
-            const productData = product
-                ? { name, description, category: selectedCategory.id, unit, price }
-                : { name, description, category: selectedCategory.id, quantity, unit, price };
+            const productData = { name, description, category: selectedCategory.id, quantity, unit, price };
             await onSave(product ? { ...product, ...productData } : productData);
         } finally {
             setIsSaving(false);
@@ -72,10 +66,12 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                             required
                             min="0"
                             step="any"
-                            disabled={isSaving || !!product}
+                            disabled={isSaving}
                         />
                         {product && (
-                            <p className="text-[11px] text-gray-500 mt-1">Ajustado automaticamente por Entradas, Pedidos e Devoluções.</p>
+                            <p className="text-[11px] text-apple-orange mt-1">
+                                Ajuste manual: normalmente o estoque muda via Entradas, Pedidos e Devoluções. Só altere aqui para corrigir uma contagem — a mudança fica registrada no Log de Auditoria.
+                            </p>
                         )}
                     </div>
                     <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>

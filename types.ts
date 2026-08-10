@@ -10,6 +10,7 @@ export interface User {
     password?: string;
     role: Role;
     email?: string;
+    patrimonySector?: PatrimonySector | null;
 }
 
 export interface NotificationSettings {

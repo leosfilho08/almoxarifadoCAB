@@ -1,7 +1,22 @@
 const User = require('../models/User');
 const createGenericController = require('./genericController');
 
-const userController = createGenericController(User);
+const baseController = createGenericController(User, 'patrimonySector');
+
+// Normaliza patrimonySector: '' (opção "Nenhum" no formulário) precisa virar
+// null antes de chegar no Mongoose, senão o cast para ObjectId lança erro.
+const normalizeBody = (req, res, next) => {
+    if (req.body.patrimonySector === '') {
+        req.body.patrimonySector = null;
+    }
+    next();
+};
+
+const userController = {
+    ...baseController,
+    create: (req, res, next) => normalizeBody(req, res, () => baseController.create(req, res, next)),
+    update: (req, res, next) => normalizeBody(req, res, () => baseController.update(req, res, next)),
+};
 
 // Adiciona a lógica específica de atualizar a senha
 userController.updatePassword = async (req, res, next) => {

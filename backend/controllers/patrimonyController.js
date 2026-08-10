@@ -2,12 +2,96 @@ const Patrimony = require('../models/Patrimony');
 const PatrimonySector = require('../models/PatrimonySector');
 const PatrimonyLocation = require('../models/PatrimonyLocation');
 const PatrimonyResponsible = require('../models/PatrimonyResponsible');
+const User = require('../models/User');
 const createGenericController = require('./genericController');
+const { logAudit } = require('../services/auditLogger');
 const csv = require('csv-parser');
 const { Readable } = require('stream');
 
-// Inicializa o controlador genérico para Patrimônio
-const patrimonyController = createGenericController(Patrimony, ['sector', 'location', 'responsible']);
+const POPULATE_OPTIONS = ['sector', 'location', 'responsible'];
+const baseController = createGenericController(Patrimony, POPULATE_OPTIONS);
+
+// Admin não tem restrição de setor. Operador só pode criar/editar/excluir
+// patrimônios do setor ao qual está vinculado (User.patrimonySector).
+// Retorno: null = sem restrição (Admin); undefined = Operador sem setor
+// vinculado (deve ser bloqueado); string = id do setor do Operador.
+const getOperatorSectorId = async (req) => {
+    if (req.user.role === 'Admin') return null;
+    const actingUser = await User.findById(req.user.id);
+    return actingUser && actingUser.patrimonySector ? actingUser.patrimonySector.toString() : undefined;
+};
+
+const patrimonyController = {
+    ...baseController,
+
+    create: async (req, res, next) => {
+        try {
+            const sectorId = await getOperatorSectorId(req);
+            if (sectorId === undefined) {
+                return res.status(403).json({ message: 'Você não está vinculado a nenhum setor de patrimônio. Contate um administrador.' });
+            }
+            if (sectorId !== null && req.body.sector !== sectorId) {
+                return res.status(403).json({ message: 'Você só pode cadastrar patrimônios no seu próprio setor.' });
+            }
+            const document = await Patrimony.create(req.body);
+            await document.populate(POPULATE_OPTIONS);
+            res.status(201).json(document);
+            logAudit({ req, action: 'patrimony.create', entity: 'Patrimony', entityId: document._id });
+        } catch (error) {
+            next(error);
+        }
+    },
+
+    update: async (req, res, next) => {
+        try {
+            const existing = await Patrimony.findById(req.params.id);
+            if (!existing) {
+                return res.status(404).json({ message: 'Documento não encontrado.' });
+            }
+            const sectorId = await getOperatorSectorId(req);
+            if (sectorId === undefined) {
+                return res.status(403).json({ message: 'Você não está vinculado a nenhum setor de patrimônio. Contate um administrador.' });
+            }
+            if (sectorId !== null) {
+                if (existing.sector.toString() !== sectorId) {
+                    return res.status(403).json({ message: 'Você só pode editar patrimônios do seu próprio setor.' });
+                }
+                if (req.body.sector !== sectorId) {
+                    return res.status(403).json({ message: 'Você não pode mover este patrimônio para outro setor.' });
+                }
+            }
+            const document = await Patrimony.findByIdAndUpdate(req.params.id, req.body, {
+                new: true,
+                runValidators: true,
+            }).populate(POPULATE_OPTIONS);
+            res.json(document);
+            logAudit({ req, action: 'patrimony.update', entity: 'Patrimony', entityId: document._id });
+        } catch (error) {
+            next(error);
+        }
+    },
+
+    remove: async (req, res, next) => {
+        try {
+            const existing = await Patrimony.findById(req.params.id);
+            if (!existing) {
+                return res.status(404).json({ message: 'Documento não encontrado.' });
+            }
+            const sectorId = await getOperatorSectorId(req);
+            if (sectorId === undefined) {
+                return res.status(403).json({ message: 'Você não está vinculado a nenhum setor de patrimônio. Contate um administrador.' });
+            }
+            if (sectorId !== null && existing.sector.toString() !== sectorId) {
+                return res.status(403).json({ message: 'Você só pode excluir patrimônios do seu próprio setor.' });
+            }
+            await Patrimony.findByIdAndDelete(req.params.id);
+            res.status(204).send();
+            logAudit({ req, action: 'patrimony.delete', entity: 'Patrimony', entityId: existing._id });
+        } catch (error) {
+            next(error);
+        }
+    },
+};
 
 patrimonyController.importCSV = async (req, res) => {
     try {

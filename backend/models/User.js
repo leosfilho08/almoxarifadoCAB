@@ -7,6 +7,10 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: true, select: false }, // `select: false` impede que a senha seja retornada em queries
     role: { type: String, enum: ['Admin', 'Operador'], default: 'Operador' },
     email: { type: String, trim: true, lowercase: true },
+    // Setor de patrimônio ao qual o usuário (tipicamente um Operador) está
+    // vinculado — define quais patrimônios ele enxerga e pode gerenciar na
+    // tela de Patrimônios. Admin não é restrito por este campo.
+    patrimonySector: { type: mongoose.Schema.Types.ObjectId, ref: 'PatrimonySector', default: null },
 });
 
 // Middleware (hook) do Mongoose para criptografar a senha antes de salvar

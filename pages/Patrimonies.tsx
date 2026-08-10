@@ -10,6 +10,7 @@ import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 import { Pagination } from '../components/ui/Pagination';
+import { printPatrimonySectorFicha } from '../lib/patrimonyFicha';
 import toast from 'react-hot-toast';
 
 const MovementModal: React.FC<{
@@ -198,18 +199,22 @@ const HistoryModal: React.FC<{
     );
 };
 
-const PatrimonyForm: React.FC<{ 
-    patrimony?: Patrimony; 
-    sectors: PatrimonySector[]; 
+const PatrimonyForm: React.FC<{
+    patrimony?: Patrimony;
+    sectors: PatrimonySector[];
     locations: PatrimonyLocation[];
     responsibles: PatrimonyResponsible[];
-    onSave: (patrimony: any) => Promise<void>; 
-    onCancel: () => void; 
-}> = ({ patrimony, sectors, locations, responsibles, onSave, onCancel }) => {
+    lockedSectorId?: string;
+    onSave: (patrimony: any) => Promise<void>;
+    onCancel: () => void;
+}> = ({ patrimony, sectors, locations, responsibles, lockedSectorId, onSave, onCancel }) => {
     const [name, setName] = useState(patrimony?.name || '');
     const [description, setDescription] = useState(patrimony?.description || '');
     const [tagNumber, setTagNumber] = useState(patrimony?.tagNumber || '');
-    const [sectorId, setSectorId] = useState(typeof patrimony?.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : (patrimony?.sector || ''));
+    const [sectorId, setSectorId] = useState(
+        lockedSectorId
+            || (typeof patrimony?.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : (patrimony?.sector || ''))
+    );
     const [locationId, setLocationId] = useState(typeof patrimony?.location === 'object' && patrimony.location !== null ? ((patrimony.location as any).id || (patrimony.location as any)._id) : (patrimony?.location || ''));
     const [responsibleId, setResponsibleId] = useState(typeof patrimony?.responsible === 'object' && patrimony.responsible !== null ? ((patrimony.responsible as any).id || (patrimony.responsible as any)._id) : (patrimony?.responsible || ''));
     const [status, setStatus] = useState<PatrimonyStatus>(patrimony?.status || PatrimonyStatus.Active);
@@ -295,15 +300,20 @@ const PatrimonyForm: React.FC<{
                             required 
                             disabled={isSaving}
                         />
-                        <SearchableSelect
-                            label="Setor Responsável"
-                            value={sectorId}
-                            onChange={setSectorId}
-                            options={[...sectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name }))}
-                            placeholder="Selecione um setor geral"
-                            disabled={isSaving}
-                            emptyText="Nenhum setor encontrado."
-                        />
+                        <div>
+                            <SearchableSelect
+                                label="Setor Responsável"
+                                value={sectorId}
+                                onChange={setSectorId}
+                                options={[...sectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name }))}
+                                placeholder="Selecione um setor geral"
+                                disabled={isSaving || !!lockedSectorId}
+                                emptyText="Nenhum setor encontrado."
+                            />
+                            {lockedSectorId && (
+                                <p className="text-[11px] text-gray-500 mt-1">Você só pode cadastrar/editar patrimônios do seu próprio setor.</p>
+                            )}
+                        </div>
                         <SearchableSelect
                             label="Localização Específica"
                             value={locationId}
@@ -386,6 +396,9 @@ const Patrimonies: React.FC = () => {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isImporting, setIsImporting] = useState(false);
     const [importReport, setImportReport] = useState<{ success: number; deleted: number; errors: string[] } | null>(null);
+
+    const isAdmin = user?.role === Role.Admin;
+    const myPatrimonySectorId = !isAdmin ? user?.patrimonySector?.id : undefined;
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -499,17 +512,36 @@ const Patrimonies: React.FC = () => {
         printWindow.document.close();
     };
 
+    const handlePrintSectorFicha = () => {
+        const sectorId = isAdmin ? selectedSector : myPatrimonySectorId;
+        const sectorObj = patrimonySectors.find(s => s.id === sectorId);
+        if (!sectorObj) {
+            toast.error('Selecione um setor específico no filtro acima para gerar a ficha.');
+            return;
+        }
+        const sectorPatrimonies = patrimonies.filter(p => {
+            const pSectorId = typeof p.sector === 'object' && p.sector !== null ? (p.sector as any).id : p.sector;
+            return pSectorId === sectorObj.id && p.status !== PatrimonyStatus.Discharged;
+        });
+        const respName = typeof sectorObj.responsibleManager === 'object' && sectorObj.responsibleManager !== null
+            ? (sectorObj.responsibleManager as any).name
+            : patrimonyResponsibles.find(r => r.id === sectorObj.responsibleManager)?.name || '_________________________________';
+        printPatrimonySectorFicha(sectorObj, sectorPatrimonies, respName);
+    };
+
     const filteredPatrimonies = useMemo(() => {
         return patrimonies.filter(p => {
-            const matchesSector = selectedSector === 'all' || 
-                (typeof p.sector === 'object' && p.sector !== null ? p.sector.id === selectedSector : p.sector === selectedSector);
+            const pSectorId = typeof p.sector === 'object' && p.sector !== null ? p.sector.id : p.sector;
+            const matchesSector = isAdmin
+                ? (selectedSector === 'all' || pSectorId === selectedSector)
+                : pSectorId === myPatrimonySectorId;
             const lowerSearch = searchTerm.toLowerCase();
-            const matchesSearch = p.name.toLowerCase().includes(lowerSearch) || 
+            const matchesSearch = p.name.toLowerCase().includes(lowerSearch) ||
                                   p.tagNumber.toLowerCase().includes(lowerSearch) ||
                                   p.description.toLowerCase().includes(lowerSearch);
             return matchesSector && matchesSearch;
         });
-    }, [patrimonies, searchTerm, selectedSector]);
+    }, [patrimonies, searchTerm, selectedSector, isAdmin, myPatrimonySectorId]);
 
     const [currentPage, setCurrentPage] = useState(1);
     const PATRIMONIES_PER_PAGE = 12;
@@ -552,36 +584,58 @@ const Patrimonies: React.FC = () => {
         }
     };
 
+    if (!isAdmin && !myPatrimonySectorId) {
+        return (
+            <div className="space-y-6 animate-fade-in">
+                <div>
+                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">Patrimônios</h1>
+                    <p className="text-gray-500 font-medium">Bens vinculados ao seu setor.</p>
+                </div>
+                <div className="py-16 text-center bg-white rounded-3xl border-2 border-dashed border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[13px]">
+                    Você ainda não está vinculado a nenhum setor de patrimônio.<br />Contate um administrador para liberar o acesso.
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-6 animate-fade-in">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">Gestão de Patrimônios</h1>
+                    <h1 className="text-3xl font-black text-gray-900 tracking-tight">{isAdmin ? 'Gestão de Patrimônios' : 'Patrimônios do Meu Setor'}</h1>
                     <p className="text-gray-500 font-medium">Controle e inventário de bens institucionais.</p>
                 </div>
-                {user?.role === Role.Admin && (
-                    <div className="flex flex-wrap gap-3 mt-4 md:mt-0">
-                        <input type="file" ref={fileInputRef} className="hidden" accept=".csv" onChange={handleFileUpload} />
-                        <Button onClick={downloadCSVTemplate} variant="secondary" className="bg-gray-50 text-gray-600 hover:bg-slate-200 shadow-sm rounded-2xl px-4 py-3 flex items-center gap-2 transition-all border-0 font-bold text-[12px]">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                            </svg>
-                            Modelo CSV
-                        </Button>
-                        <Button onClick={() => fileInputRef.current?.click()} disabled={isImporting} variant="secondary" className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white shadow-xl rounded-2xl px-6 py-3 flex items-center gap-2 transform hover:scale-105 transition-all outline-none border-0">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                            </svg>
-                            {isImporting ? 'Processando...' : 'Importar CSV'}
-                        </Button>
-                        <Button onClick={() => { setEditingPatrimony(undefined); setIsModalOpen(true); }} className="gradient-indigo text-white shadow-xl rounded-2xl px-6 py-3 flex items-center gap-2 transform hover:scale-105 transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                            Novo Patrimônio
-                        </Button>
-                    </div>
-                )}
+                <div className="flex flex-wrap gap-3 mt-4 md:mt-0">
+                    {isAdmin && (
+                        <>
+                            <input type="file" ref={fileInputRef} className="hidden" accept=".csv" onChange={handleFileUpload} />
+                            <Button onClick={downloadCSVTemplate} variant="secondary" className="bg-gray-50 text-gray-600 hover:bg-slate-200 shadow-sm rounded-2xl px-4 py-3 flex items-center gap-2 transition-all border-0 font-bold text-[12px]">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Modelo CSV
+                            </Button>
+                            <Button onClick={() => fileInputRef.current?.click()} disabled={isImporting} variant="secondary" className="bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white shadow-xl rounded-2xl px-6 py-3 flex items-center gap-2 transform hover:scale-105 transition-all outline-none border-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                </svg>
+                                {isImporting ? 'Processando...' : 'Importar CSV'}
+                            </Button>
+                        </>
+                    )}
+                    <Button onClick={handlePrintSectorFicha} variant="secondary" className="bg-slate-100 text-gray-600 hover:bg-slate-200 shadow-sm rounded-2xl px-4 py-3 flex items-center gap-2 transition-all border-0 font-bold text-[12px]">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        Imprimir Ficha do Setor
+                    </Button>
+                    <Button onClick={() => { setEditingPatrimony(undefined); setIsModalOpen(true); }} className="gradient-indigo text-white shadow-xl rounded-2xl px-6 py-3 flex items-center gap-2 transform hover:scale-105 transition-all">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                        </svg>
+                        Novo Patrimônio
+                    </Button>
+                </div>
             </div>
 
             {importReport && (
@@ -636,8 +690,10 @@ const Patrimonies: React.FC = () => {
                         </svg>
                     </div>
                     <div>
-                        <p className="text-[12px] font-bold text-slate-400 uppercase tracking-wider">Sectores Ativos</p>
-                        <p className="text-2xl font-black text-gray-900">{patrimonySectors.length}</p>
+                        <p className="text-[12px] font-bold text-slate-400 uppercase tracking-wider">{isAdmin ? 'Setores Ativos' : 'Meu Setor'}</p>
+                        <p className="text-2xl font-black text-gray-900">
+                            {isAdmin ? patrimonySectors.length : (patrimonySectors.find(s => s.id === myPatrimonySectorId)?.name || '-')}
+                        </p>
                     </div>
                 </Card>
             </div>
@@ -645,25 +701,27 @@ const Patrimonies: React.FC = () => {
             <Card className="p-4 border-0 shadow-sm bg-white/80 backdrop-blur-md rounded-2xl">
                 <div className="flex flex-col md:flex-row gap-4">
                     <div className="flex-grow">
-                        <Input 
-                            placeholder="Buscar por nome, tag ou descrição..." 
+                        <Input
+                            placeholder="Buscar por nome, tag ou descrição..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                             className="w-full bg-gray-50 border-slate-200"
                         />
                     </div>
-                    <div className="w-full md:w-64">
-                        <SearchableSelect
-                            value={selectedSector}
-                            onChange={setSelectedSector}
-                            options={[
-                                { value: 'all', label: 'Todos os Setores Específicos' },
-                                ...[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
-                            ]}
-                            className="bg-gray-50"
-                            emptyText="Nenhum setor encontrado."
-                        />
-                    </div>
+                    {isAdmin && (
+                        <div className="w-full md:w-64">
+                            <SearchableSelect
+                                value={selectedSector}
+                                onChange={setSelectedSector}
+                                options={[
+                                    { value: 'all', label: 'Todos os Setores Específicos' },
+                                    ...[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name)).map(s => ({ value: s.id, label: s.name })),
+                                ]}
+                                className="bg-gray-50"
+                                emptyText="Nenhum setor encontrado."
+                            />
+                        </div>
+                    )}
                 </div>
             </Card>
 
@@ -755,22 +813,20 @@ const Patrimonies: React.FC = () => {
                                     )}
                                 </div>
                             </div>
-                            {user?.role === Role.Admin && (
-                                <div className="px-5 py-3 bg-gray-50 border-t border-slate-100 flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button 
-                                        onClick={() => { setEditingPatrimony(p); setIsModalOpen(true); }}
-                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-white rounded-xl transition-all"
-                                    >
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                                    </button>
-                                    <button 
-                                        onClick={() => handleDelete(p.id)}
-                                        className="p-2 text-slate-400 hover:text-apple-red hover:bg-white rounded-xl transition-all"
-                                    >
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                    </button>
-                                </div>
-                            )}
+                            <div className="px-5 py-3 bg-gray-50 border-t border-slate-100 flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button
+                                    onClick={() => { setEditingPatrimony(p); setIsModalOpen(true); }}
+                                    className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-white rounded-xl transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                </button>
+                                <button
+                                    onClick={() => handleDelete(p.id)}
+                                    className="p-2 text-slate-400 hover:text-apple-red hover:bg-white rounded-xl transition-all"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                </button>
+                            </div>
                         </Card>
                     ))
                 ) : (
@@ -789,13 +845,14 @@ const Patrimonies: React.FC = () => {
             />
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingPatrimony ? 'Editar Patrimônio' : 'Novo Patrimônio'}>
-                <PatrimonyForm 
-                    patrimony={editingPatrimony} 
-                    sectors={patrimonySectors} 
+                <PatrimonyForm
+                    patrimony={editingPatrimony}
+                    sectors={patrimonySectors}
                     locations={patrimonyLocations}
                     responsibles={patrimonyResponsibles}
-                    onSave={handleSave} 
-                    onCancel={() => setIsModalOpen(false)} 
+                    lockedSectorId={!isAdmin ? myPatrimonySectorId : undefined}
+                    onSave={handleSave}
+                    onCancel={() => setIsModalOpen(false)}
                 />
             </Modal>
 
