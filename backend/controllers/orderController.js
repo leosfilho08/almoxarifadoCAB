@@ -137,6 +137,41 @@ orderController.updateStatus = async (req, res, next) => {
     }
 };
 
+// Corrige a data de referência (effectiveDate) de um pedido JÁ autorizado —
+// não mexe em estoque nem em itens, só na data usada pelos relatórios e pelo
+// dashboard de gastos semanais. Útil quando o admin esqueceu de ajustar no
+// momento da autorização ou registrou a data errada.
+orderController.updateEffectiveDate = async (req, res, next) => {
+    try {
+        const { id: orderId } = req.params;
+        const { effectiveDate } = req.body;
+
+        const order = await Order.findById(orderId);
+        if (!order) {
+            return res.status(404).json({ message: 'Pedido não encontrado.' });
+        }
+        if (order.status !== 'Autorizado') {
+            return res.status(400).json({ message: 'Só é possível ajustar a data de referência de pedidos já autorizados.' });
+        }
+
+        const previousEffectiveDate = order.effectiveDate;
+        order.effectiveDate = new Date(effectiveDate);
+        await order.save();
+
+        const populatedOrder = await Order.findById(orderId).populate('sectorId createdBy items.productId');
+        res.json(populatedOrder);
+        logAudit({
+            req,
+            action: 'order.effective_date_update',
+            entity: 'Order',
+            entityId: orderId,
+            details: { from: previousEffectiveDate, to: order.effectiveDate },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 orderController.updateItems = async (req, res, next) => {
     try {
         const { id: orderId } = req.params;
