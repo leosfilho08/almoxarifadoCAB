@@ -82,6 +82,13 @@ export const updateOrderStatus = (orderId: string, status: OrderStatus, effectiv
         body: JSON.stringify({ status, ...(effectiveDate ? { effectiveDate } : {}) }),
     });
 
+// Corrige a data de referência de um pedido já autorizado (não altera estoque/itens).
+export const updateOrderEffectiveDate = (orderId: string, effectiveDate: string): Promise<void> =>
+    apiFetch(`/orders/${orderId}/effective-date`, {
+        method: 'PATCH',
+        body: JSON.stringify({ effectiveDate }),
+    });
+
 // FIX: Added a new API function to update the items of an existing order.
 export const updateOrderItems = (orderId: string, items: OrderItem[]): Promise<void> => 
     apiFetch(`/orders/${orderId}/items`, {

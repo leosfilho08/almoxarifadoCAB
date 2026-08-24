@@ -256,11 +256,60 @@ const PrintAuthorizationModal: React.FC<{
     );
 };
 
+const EditEffectiveDateModal: React.FC<{
+    order: Order;
+    onClose: () => void;
+    onSave: (orderId: string, effectiveDate: string) => Promise<void>;
+}> = ({ order, onClose, onSave }) => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const [effectiveDate, setEffectiveDate] = useState(
+        order.effectiveDate ? new Date(order.effectiveDate).toISOString().split('T')[0] : todayStr
+    );
+    const [isSaving, setIsSaving] = useState(false);
+
+    const handleSubmit = async () => {
+        setIsSaving(true);
+        try {
+            await onSave(order.id, effectiveDate);
+            onClose();
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <Modal isOpen onClose={onClose} title={`Ajustar Data de Saída — Pedido #${order.id.slice(-6)}`}>
+            <div className="space-y-4">
+                <p className="text-[13px] text-apple-secondary">
+                    Corrige a data usada nos relatórios e no dashboard de gastos semanais para este pedido já autorizado,
+                    sem alterar itens ou estoque. Use quando o material foi retirado numa data diferente da que foi
+                    registrada na autorização.
+                </p>
+                <Input
+                    label="Data de saída (referência do gasto)"
+                    type="date"
+                    value={effectiveDate}
+                    max={todayStr}
+                    onChange={(e) => setEffectiveDate(e.target.value)}
+                    disabled={isSaving}
+                />
+                <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancelar</Button>
+                    <Button type="button" onClick={handleSubmit} disabled={isSaving || !effectiveDate}>
+                        {isSaving ? 'Salvando...' : 'Salvar'}
+                    </Button>
+                </div>
+            </div>
+        </Modal>
+    );
+};
+
 const Orders: React.FC = () => {
     const { user } = useAuth();
     // FIX: Destructure the newly available `updateOrderItems` function from `useData`.
-    const { orders, products, sectors, updateOrderStatus, updateOrderItems } = useData();
+    const { orders, products, sectors, updateOrderStatus, updateOrderEffectiveDate, updateOrderItems } = useData();
     const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+    const [editingEffectiveDateOrder, setEditingEffectiveDateOrder] = useState<Order | null>(null);
     const [viewingOrderReceipt, setViewingOrderReceipt] = useState<Order | null>(null);
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
@@ -344,7 +393,12 @@ const Orders: React.FC = () => {
         setViewingOrderReceipt(null);
         setProcessingId(null);
     };
-    
+
+    const handleSaveEffectiveDate = async (orderId: string, effectiveDate: string) => {
+        await updateOrderEffectiveDate(orderId, effectiveDate);
+        toast.success('Data de saída atualizada!');
+    };
+
 
     return (
         <div className="space-y-8 animate-fade-in">
@@ -456,6 +510,12 @@ const Orders: React.FC = () => {
                                                 Imprimir
                                             </Button>
                                         )}
+                                        {user?.role === Role.Admin && order.status === OrderStatus.Authorized && (
+                                            <Button variant="secondary" className="shadow-sm border-gray-200 bg-white" onClick={() => setEditingEffectiveDateOrder(order)}>
+                                                <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                                Ajustar Data
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="p-5">
@@ -507,6 +567,14 @@ const Orders: React.FC = () => {
                     order={viewingOrderReceipt}
                     onClose={() => setViewingOrderReceipt(null)}
                     onConfirm={handleConfirmAuthorization}
+                />
+            )}
+
+            {editingEffectiveDateOrder && (
+                <EditEffectiveDateModal
+                    order={editingEffectiveDateOrder}
+                    onClose={() => setEditingEffectiveDateOrder(null)}
+                    onSave={handleSaveEffectiveDate}
                 />
             )}
         </div>

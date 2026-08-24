@@ -35,6 +35,7 @@ export interface UseDataReturnType {
     deleteSector: (sectorId: string) => Promise<void>;
     addOrder: (order: Omit<Order, 'id' | 'status' | 'createdAt' | 'createdBy' | 'items' | 'sectorId'> & { items: { productId: string, quantity: number }[], sectorId: string }) => Promise<void>;
     updateOrderStatus: (orderId: string, status: OrderStatus, effectiveDate?: string) => Promise<void>;
+    updateOrderEffectiveDate: (orderId: string, effectiveDate: string) => Promise<void>;
     updateOrderItems: (orderId: string, items: { productId: string, quantity: number }[]) => Promise<void>;
     deleteOrder: (orderId: string) => Promise<void>;
     addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<void>;
@@ -293,6 +294,7 @@ export const useData = (): UseDataReturnType => {
 
     const addOrder = (order: any) => handleApiMutation(() => api.addDocument('orders', order)).then(() => {});
     const updateOrderStatus = (orderId: string, status: OrderStatus, effectiveDate?: string) => handleApiMutation(() => api.updateOrderStatus(orderId, status, effectiveDate));
+    const updateOrderEffectiveDate = (orderId: string, effectiveDate: string) => handleApiMutation(() => api.updateOrderEffectiveDate(orderId, effectiveDate));
     const updateOrderItems = (orderId: string, items: { productId: string, quantity: number }[]) => handleApiMutation(() => api.updateOrderItems(orderId, items)).then(() => {});
     const deleteOrder = (orderId: string) => handleApiMutation(() => api.deleteDocument('orders', orderId));
 
@@ -358,7 +360,7 @@ export const useData = (): UseDataReturnType => {
         addUser, updateUser, deleteUser, updateUserPassword,
         addProduct, updateProduct, deleteProduct,
         addSector, updateSector, deleteSector,
-        addOrder, updateOrderStatus, updateOrderItems, deleteOrder,
+        addOrder, updateOrderStatus, updateOrderEffectiveDate, updateOrderItems, deleteOrder,
         addSupplier, updateSupplier, deleteSupplier,
         addCategory, updateCategory, deleteCategory,
         addProductEntry, updateProductEntry, deleteProductEntry,

@@ -2,7 +2,7 @@ const express = require('express');
 const orderController = require('../controllers/orderController');
 const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
 const validate = require('../middleware/validate');
-const { createOrderSchema, updateOrderItemsSchema, updateOrderStatusSchema } = require('../validators/orderValidator');
+const { createOrderSchema, updateOrderItemsSchema, updateOrderStatusSchema, updateOrderEffectiveDateSchema } = require('../validators/orderValidator');
 
 const router = express.Router();
 
@@ -17,6 +17,9 @@ router.delete('/:id', authenticateAdmin, orderController.remove); // Apenas admi
 
 // PATCH para atualizar status (apenas admin)
 router.patch('/:id/status', authenticateAdmin, validate(updateOrderStatusSchema), orderController.updateStatus);
+
+// PATCH para corrigir a data de referência de um pedido já autorizado (apenas admin)
+router.patch('/:id/effective-date', authenticateAdmin, validate(updateOrderEffectiveDateSchema), orderController.updateEffectiveDate);
 
 // PUT para atualizar itens (apenas pedidos pendentes)
 router.put('/:id/items', validate(updateOrderItemsSchema), orderController.updateItems);

@@ -33,8 +33,20 @@ const updateOrderStatusSchema = Joi.object({
     }),
 });
 
-module.exports = { 
+// Usado para corrigir a data de referência de um pedido JÁ autorizado (ex: o
+// admin esqueceu de ajustar na hora, ou registrou a data errada) — diferente
+// de effectiveDate em updateOrderStatusSchema, que só se aplica no momento
+// da autorização em si.
+const updateOrderEffectiveDateSchema = Joi.object({
+    effectiveDate: Joi.date().max('now').required().messages({
+        'date.max': 'A data de referência não pode ser no futuro.',
+        'any.required': 'A data de referência é obrigatória.',
+    }),
+});
+
+module.exports = {
     createOrderSchema,
     updateOrderItemsSchema,
-    updateOrderStatusSchema
+    updateOrderStatusSchema,
+    updateOrderEffectiveDateSchema,
 };
