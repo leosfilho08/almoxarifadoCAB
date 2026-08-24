@@ -76,10 +76,10 @@ export const updateUserPassword = (userId: string, newPassword: string): Promise
         body: JSON.stringify({ password: newPassword }),
     });
 
-export const updateOrderStatus = (orderId: string, status: OrderStatus): Promise<void> => 
+export const updateOrderStatus = (orderId: string, status: OrderStatus, effectiveDate?: string): Promise<void> =>
     apiFetch(`/orders/${orderId}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...(effectiveDate ? { effectiveDate } : {}) }),
     });
 
 // FIX: Added a new API function to update the items of an existing order.

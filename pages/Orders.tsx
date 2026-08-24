@@ -62,11 +62,13 @@ const OrderDetails: React.FC<{ order: Order, onSave: (items: OrderItem[]) => Pro
 const PrintAuthorizationModal: React.FC<{
     order: Order | null;
     onClose: () => void;
-    onConfirm: (orderId: string) => void;
+    onConfirm: (orderId: string, effectiveDate?: string) => void;
 }> = ({ order, onClose, onConfirm }) => {
     const { products, sectors } = useData();
     const { user } = useAuth();
     const [isConfirming, setIsConfirming] = useState(false);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const [effectiveDate, setEffectiveDate] = useState(todayStr);
 
     if (!order) {
         return null;
@@ -133,7 +135,7 @@ const PrintAuthorizationModal: React.FC<{
     const handleConfirm = async () => {
         setIsConfirming(true);
         try {
-            await onConfirm(order.id);
+            await onConfirm(order.id, effectiveDate);
         } finally {
             setIsConfirming(false);
         }
@@ -157,6 +159,22 @@ const PrintAuthorizationModal: React.FC<{
 
     return (
         <Modal isOpen={!!order} onClose={onClose} title={modalTitle} footer={modalFooter}>
+            {!isPrintOnly && (
+                <div className="mb-5 p-4 bg-apple-blue/5 border border-apple-blue/10 rounded-xl">
+                    <Input
+                        label="Data de referência do gasto"
+                        type="date"
+                        value={effectiveDate}
+                        max={todayStr}
+                        onChange={(e) => setEffectiveDate(e.target.value)}
+                    />
+                    <p className="text-[12px] text-apple-secondary mt-1.5">
+                        Use a data em que o material foi efetivamente retirado do estoque, mesmo que diferente de hoje
+                        (ex: item pego presencialmente numa semana e autorizado no sistema só depois). Essa data é o
+                        que conta para os relatórios e para o gráfico de gastos semanais do dashboard.
+                    </p>
+                </div>
+            )}
             <div id="printable-area" className="font-sans text-gray-800">
                 <header className="text-center mb-8">
                     <h1 className="text-2xl font-bold">Comprovante de Retirada de Material</h1>
@@ -320,10 +338,10 @@ const Orders: React.FC = () => {
         setProcessingId(null);
     }
 
-    const handleConfirmAuthorization = async (orderId: string) => {
+    const handleConfirmAuthorization = async (orderId: string, effectiveDate?: string) => {
         setProcessingId(orderId);
-        await updateOrderStatus(orderId, OrderStatus.Authorized);
-        setViewingOrderReceipt(null); 
+        await updateOrderStatus(orderId, OrderStatus.Authorized, effectiveDate);
+        setViewingOrderReceipt(null);
         setProcessingId(null);
     };
     
@@ -405,6 +423,13 @@ const Orders: React.FC = () => {
                                             <svg className="w-4 h-4 text-apple-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                             {new Date(order.createdAt).toLocaleString('pt-BR')}
                                         </p>
+                                        {order.status === OrderStatus.Authorized && order.effectiveDate &&
+                                            new Date(order.effectiveDate).toDateString() !== new Date(order.createdAt).toDateString() && (
+                                            <p className="text-[13px] font-medium text-apple-orange flex items-center gap-1.5">
+                                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                                Referente a: {new Date(order.effectiveDate).toLocaleDateString('pt-BR')}
+                                            </p>
+                                        )}
                                         {order.comments && (
                                             <p className="text-[13px] text-apple-secondary mt-2 bg-apple-orange/5 p-2.5 rounded-[10px] border border-apple-orange/10">
                                                 <span className="font-medium">Obs:</span> {order.comments}

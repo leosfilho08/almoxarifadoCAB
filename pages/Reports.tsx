@@ -192,7 +192,7 @@ const Reports: React.FC = () => {
                 .reduce((sum, i) => sum + i.quantity, 0);
 
             const exitsAfterEnd = orders
-                .filter(o => o.status === OrderStatus.Authorized && new Date(o.authorizedAt || o.createdAt) > end)
+                .filter(o => o.status === OrderStatus.Authorized && new Date(o.effectiveDate || o.authorizedAt || o.createdAt) > end)
                 .flatMap(o => o.items).filter(i => (i.productId?.id || i.productId) === pId)
                 .reduce((sum, i) => sum + i.quantity, 0);
 
@@ -204,7 +204,7 @@ const Reports: React.FC = () => {
                 .reduce((sum, i) => sum + i.quantity, 0);
 
             const periodExitsQty = orders
-                .filter(o => { const d = new Date(o.authorizedAt || o.createdAt); return o.status === OrderStatus.Authorized && d >= start && d <= end; })
+                .filter(o => { const d = new Date(o.effectiveDate || o.authorizedAt || o.createdAt); return o.status === OrderStatus.Authorized && d >= start && d <= end; })
                 .flatMap(o => o.items).filter(i => (i.productId?.id || i.productId) === pId)
                 .reduce((sum, i) => sum + i.quantity, 0);
 
@@ -261,7 +261,7 @@ const Reports: React.FC = () => {
 
         orders
             .filter(o => {
-                const d = new Date(o.authorizedAt || o.createdAt);
+                const d = new Date(o.effectiveDate || o.authorizedAt || o.createdAt);
                 const sectorMatch = filters.sectorId === 'all' || (o.sectorId?.id || o.sectorId) === filters.sectorId;
                 return o.status === OrderStatus.Authorized && d >= start && d <= end && sectorMatch;
             })
@@ -304,7 +304,7 @@ const Reports: React.FC = () => {
         return sectorsForReports.map(s => {
             const sectorOrders = orders.filter(o =>
                 (o.sectorId?.id || o.sectorId) === s.id && o.status === OrderStatus.Authorized &&
-                new Date(o.authorizedAt || o.createdAt) >= start && new Date(o.authorizedAt || o.createdAt) <= end
+                new Date(o.effectiveDate || o.authorizedAt || o.createdAt) >= start && new Date(o.effectiveDate || o.authorizedAt || o.createdAt) <= end
             );
 
             let sectorTotalValue = 0;
@@ -343,7 +343,7 @@ const Reports: React.FC = () => {
             .flatMap(e => e.items).filter(i => (i.productId?.id || i.productId) === product?.id)
             .reduce((sum, i) => sum + i.quantity, 0);
         const exitsFromStartToNow = orders
-            .filter(o => o.status === OrderStatus.Authorized && new Date(o.authorizedAt || o.createdAt) >= start)
+            .filter(o => o.status === OrderStatus.Authorized && new Date(o.effectiveDate || o.authorizedAt || o.createdAt) >= start)
             .flatMap(o => o.items).filter(i => (i.productId?.id || i.productId) === product?.id)
             .reduce((sum, i) => sum + i.quantity, 0);
         const openingBalance = currentQty - entriesFromStartToNow + exitsFromStartToNow;
@@ -356,10 +356,10 @@ const Reports: React.FC = () => {
                 if (item) movements.push({ date: new Date(e.issueDate), type: "ENTRADA", doc: `NF ${e.invoiceNumber}`, source: e.supplierId?.name || "N/A", in: item.quantity, price: item.price, out: 0 });
             });
 
-        orders.filter(o => { const d = new Date(o.authorizedAt || o.createdAt); return o.status === OrderStatus.Authorized && d >= start && d <= end; })
+        orders.filter(o => { const d = new Date(o.effectiveDate || o.authorizedAt || o.createdAt); return o.status === OrderStatus.Authorized && d >= start && d <= end; })
             .forEach(o => {
                 const item = o.items.find(i => (i.productId?.id || i.productId) === product?.id);
-                if (item) movements.push({ date: new Date(o.authorizedAt || o.createdAt), type: "SAÍDA", doc: `PED #${o.id.slice(-6).toUpperCase()}`, source: o.sectorId?.name || "N/A", in: 0, price: 0, out: item.quantity });
+                if (item) movements.push({ date: new Date(o.effectiveDate || o.authorizedAt || o.createdAt), type: "SAÍDA", doc: `PED #${o.id.slice(-6).toUpperCase()}`, source: o.sectorId?.name || "N/A", in: 0, price: 0, out: item.quantity });
             });
 
         movements.sort((a, b) => a.date.getTime() - b.date.getTime());

@@ -34,7 +34,7 @@ export interface UseDataReturnType {
     updateSector: (sector: Sector) => Promise<void>;
     deleteSector: (sectorId: string) => Promise<void>;
     addOrder: (order: Omit<Order, 'id' | 'status' | 'createdAt' | 'createdBy' | 'items' | 'sectorId'> & { items: { productId: string, quantity: number }[], sectorId: string }) => Promise<void>;
-    updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+    updateOrderStatus: (orderId: string, status: OrderStatus, effectiveDate?: string) => Promise<void>;
     updateOrderItems: (orderId: string, items: { productId: string, quantity: number }[]) => Promise<void>;
     deleteOrder: (orderId: string) => Promise<void>;
     addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<void>;
@@ -292,7 +292,7 @@ export const useData = (): UseDataReturnType => {
     const deleteSector = (sectorId: string) => handleApiMutation(() => api.deleteDocument('sectors', sectorId));
 
     const addOrder = (order: any) => handleApiMutation(() => api.addDocument('orders', order)).then(() => {});
-    const updateOrderStatus = (orderId: string, status: OrderStatus) => handleApiMutation(() => api.updateOrderStatus(orderId, status));
+    const updateOrderStatus = (orderId: string, status: OrderStatus, effectiveDate?: string) => handleApiMutation(() => api.updateOrderStatus(orderId, status, effectiveDate));
     const updateOrderItems = (orderId: string, items: { productId: string, quantity: number }[]) => handleApiMutation(() => api.updateOrderItems(orderId, items)).then(() => {});
     const deleteOrder = (orderId: string) => handleApiMutation(() => api.deleteDocument('orders', orderId));
 

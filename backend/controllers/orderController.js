@@ -56,7 +56,7 @@ orderController.create = async (req, res, next) => {
 orderController.updateStatus = async (req, res, next) => {
     try {
         const { id: orderId } = req.params;
-        const { status } = req.body;
+        const { status, effectiveDate } = req.body;
 
         // Mudanças de status que não autorizam (ex: "Negado") não mexem em
         // estoque, então não precisam de proteção contra concorrência.
@@ -71,12 +71,19 @@ orderController.updateStatus = async (req, res, next) => {
             return;
         }
 
+        // effectiveDate permite corrigir retroativamente a data de referência do
+        // gasto/consumo (ex: material retirado presencialmente numa semana e só
+        // autorizado no sistema na semana seguinte) — sem isso, relatórios e o
+        // dashboard de gastos semanais atribuiriam o consumo à semana errada.
+        // Por padrão (campo omitido) usa o momento da autorização, como antes.
+        const resolvedEffectiveDate = effectiveDate ? new Date(effectiveDate) : new Date();
+
         // Reivindica a transição Pendente -> Autorizado de forma atômica: se duas
         // requisições chegarem ao mesmo tempo para o mesmo pedido, só uma consegue
         // o "match" no filtro (status ainda Pendente) e prossegue para debitar o estoque.
         const claimedOrder = await Order.findOneAndUpdate(
             { _id: orderId, status: 'Pendente' },
-            { $set: { status: 'Autorizado', authorizedAt: new Date() } },
+            { $set: { status: 'Autorizado', authorizedAt: new Date(), effectiveDate: resolvedEffectiveDate } },
             { new: false } // retorna o documento como estava antes (itens originais)
         );
 
@@ -113,7 +120,7 @@ orderController.updateStatus = async (req, res, next) => {
             ));
             await Order.updateOne(
                 { _id: orderId },
-                { $set: { status: 'Pendente' }, $unset: { authorizedAt: '' } }
+                { $set: { status: 'Pendente' }, $unset: { authorizedAt: '', effectiveDate: '' } }
             );
 
             const product = await Product.findById(insufficientProductId);
