@@ -68,6 +68,7 @@ export interface Order {
     createdBy: User; // Será populado pelo backend
     createdAt: Date;
     authorizedAt?: Date;
+    effectiveDate?: Date; // Data de referência do gasto, escolhida na autorização
 }
 
 export interface Category {

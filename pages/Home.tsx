@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role, OrderStatus } from '../types';
@@ -18,6 +18,133 @@ interface HomeProps {
 const Home: React.FC<HomeProps> = ({ setActiveView }) => {
     const { user } = useAuth();
     const { products, orders, sectors, productPriceStats } = useData();
+
+    // Hooks precisam rodar incondicionalmente em toda renderização — antes
+    // ficavam dentro do `if (Admin)` abaixo, o que violava as Rules of Hooks
+    // (React exige a mesma quantidade/ordem de hooks a cada render).
+    const [lowStockThreshold, setLowStockThreshold] = useState(20);
+    const [isThresholdModalOpen, setIsThresholdModalOpen] = useState(false);
+    const [newThreshold, setNewThreshold] = useState(String(lowStockThreshold));
+
+    const priceAnalysisData = useMemo(() => {
+        return Array.from(productPriceStats.entries())
+            .map(([productId, stats]) => {
+                const product = products.find(p => p.id === productId);
+                return {
+                    productId,
+                    productName: product?.name || 'Desconhecido',
+                    ...stats
+                };
+            })
+            .filter(item => item.averagePrice > 0)
+            .sort((a, b) => Math.abs(b.priceChangePercentage) - Math.abs(a.priceChangePercentage))
+            .slice(0, 10);
+    }, [productPriceStats, products]);
+
+    const topProductsLast30DaysData = useMemo(() => {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const productRequestCounts = orders
+            .filter(order =>
+                order.status === OrderStatus.Authorized &&
+                new Date(order.createdAt) >= thirtyDaysAgo)
+            .flatMap(order => order.items)
+            .reduce((acc, item) => {
+                if (item.productId) {
+                    acc[item.productId.id] = (acc[item.productId.id] || 0) + item.quantity;
+                }
+                return acc;
+            }, {} as Record<string, number>);
+
+        return Object.entries(productRequestCounts)
+            .sort(([, a], [, b]) => b - a)
+            .slice(0, 5)
+            .map(([productId, quantity]) => ({
+                label: products.find(p => p.id === productId)?.name || 'Desconhecido',
+                value: quantity
+            }));
+    }, [orders, products]);
+
+    // Retorna a segunda-feira (00h) da semana da data informada.
+    const getWeekStart = (date: Date) => {
+        const d = new Date(date);
+        d.setHours(0, 0, 0, 0);
+        const day = d.getDay(); // 0 = domingo
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diffToMonday);
+        return d;
+    };
+
+    // Custo médio ponderado pelas entradas (mesma metodologia dos relatórios
+    // financeiros); sem histórico de entrada, cai para o preço atual do produto.
+    const itemCost = useCallback((productId: string) =>
+        productPriceStats.get(productId)?.averagePrice ?? (products.find(p => p.id === productId)?.price || 0),
+        [productPriceStats, products]
+    );
+
+    const WEEKS_TO_SHOW = 8;
+
+    // Usa effectiveDate (data de referência escolhida na autorização) em vez de
+    // authorizedAt/createdAt — é o que corrige a semana de itens retirados
+    // presencialmente e só autorizados no sistema depois.
+    const weeklySpendingData = useMemo(() => {
+        const currentWeekStart = getWeekStart(new Date());
+        const buckets = Array.from({ length: WEEKS_TO_SHOW }, (_, i) => {
+            const start = new Date(currentWeekStart);
+            start.setDate(start.getDate() - (WEEKS_TO_SHOW - 1 - i) * 7);
+            return { start, label: start.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), value: 0 };
+        });
+
+        orders
+            .filter(o => o.status === OrderStatus.Authorized)
+            .forEach(o => {
+                const refDate = o.effectiveDate || o.authorizedAt || o.createdAt;
+                const weekStart = getWeekStart(new Date(refDate));
+                const bucket = buckets.find(b => b.start.getTime() === weekStart.getTime());
+                if (!bucket) return; // fora da janela das últimas semanas
+                o.items.forEach(item => {
+                    const pId = item.productId?.id;
+                    if (!pId) return;
+                    bucket.value += item.quantity * itemCost(pId);
+                });
+            });
+
+        return buckets.map(b => ({ label: b.label, value: Math.round(b.value * 100) / 100 }));
+    }, [orders, itemCost]);
+
+    const weeklySpendingTotal = useMemo(
+        () => weeklySpendingData.reduce((sum, b) => sum + b.value, 0),
+        [weeklySpendingData]
+    );
+
+    const topSpendingItemsData = useMemo(() => {
+        const windowStart = new Date();
+        windowStart.setDate(windowStart.getDate() - WEEKS_TO_SHOW * 7);
+
+        const totals = new Map<string, number>();
+        orders
+            .filter(o => o.status === OrderStatus.Authorized)
+            .forEach(o => {
+                const refDate = new Date(o.effectiveDate || o.authorizedAt || o.createdAt);
+                if (refDate < windowStart) return;
+                o.items.forEach(item => {
+                    const pId = item.productId?.id;
+                    if (!pId) return;
+                    totals.set(pId, (totals.get(pId) || 0) + item.quantity * itemCost(pId));
+                });
+            });
+
+        return Array.from(totals.entries())
+            .sort(([, a], [, b]) => b - a)
+            .slice(0, 5)
+            .map(([pId, value]) => ({
+                label: products.find(p => p.id === pId)?.name || 'Desconhecido',
+                value: Math.round(value * 100) / 100,
+            }));
+    }, [orders, itemCost, products]);
+
+    const formatCurrencyShort = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
     const StatCard: React.FC<{ title: string; value: string | number; description?: string; onClick?: () => void; }> = ({ title, value, description, onClick }) => (
         <Card className={`p-6 ${onClick ? 'cursor-pointer hover:shadow-md transition-shadow duration-300' : ''}`} onClick={onClick}>
@@ -48,25 +175,6 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
     );
 
     if (user?.role === Role.Admin) {
-        const [lowStockThreshold, setLowStockThreshold] = useState(20);
-        const [isThresholdModalOpen, setIsThresholdModalOpen] = useState(false);
-        const [newThreshold, setNewThreshold] = useState(String(lowStockThreshold));
-
-        const priceAnalysisData = useMemo(() => {
-            return Array.from(productPriceStats.entries())
-                .map(([productId, stats]) => {
-                    const product = products.find(p => p.id === productId);
-                    return {
-                        productId,
-                        productName: product?.name || 'Desconhecido',
-                        ...stats
-                    };
-                })
-                .filter(item => item.averagePrice > 0)
-                .sort((a, b) => Math.abs(b.priceChangePercentage) - Math.abs(a.priceChangePercentage))
-                .slice(0, 10);
-        }, [productPriceStats, products]);
-
         const PriceAnalysisCard: React.FC<{ data: typeof priceAnalysisData }> = ({ data }) => {
             return (
                 <Card className="lg:col-span-2 p-6">
@@ -124,34 +232,6 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
             { label: OrderStatus.Denied, value: orders.filter(o => o.status === OrderStatus.Denied).length, color: '#FF3B30' },
         ];
 
-        const topProductsLast30DaysData = useMemo(() => {
-            const thirtyDaysAgo = new Date();
-            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-            const productRequestCounts = orders
-                .filter(order => 
-                    order.status === OrderStatus.Authorized && 
-                    new Date(order.createdAt) >= thirtyDaysAgo
-                )
-                .flatMap(order => order.items)
-                .reduce((acc, item) => {
-                    // FIX: Use the `id` of the populated `productId` object as the key for the accumulator safely.
-                    if (item.productId) {
-                        acc[item.productId.id] = (acc[item.productId.id] || 0) + item.quantity;
-                    }
-                    return acc;
-                }, {} as Record<string, number>);
-
-            return Object.entries(productRequestCounts)
-                .sort(([, a], [, b]) => b - a)
-                .slice(0, 5)
-                .map(([productId, quantity]) => ({
-                    label: products.find(p => p.id === productId)?.name || 'Desconhecido',
-                    value: quantity
-                }));
-        }, [orders, products]);
-
-
         return (
             <div className="space-y-8 animate-fade-in">
                 {/* Header */}
@@ -181,6 +261,36 @@ const Home: React.FC<HomeProps> = ({ setActiveView }) => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <PieChart title="Distribuição de Pedidos por Status" data={orderStatusData} />
                     <BarChart title="Top 5 Produtos Mais Solicitados (Últimos 30 Dias)" data={topProductsLast30DaysData} emptyText="Nenhum pedido autorizado nos últimos 30 dias." />
+                </div>
+
+                {/* Gastos Semanais */}
+                <div>
+                    <div className="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 className="text-[17px] font-semibold text-gray-900">Controle de Gastos Semanais</h2>
+                            <p className="text-[13px] text-gray-500">
+                                Baseado na data de referência escolhida na autorização de cada pedido — não na data em que foi lançado no sistema.
+                            </p>
+                        </div>
+                        <div className="text-right shrink-0 ml-4">
+                            <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">Total ({WEEKS_TO_SHOW} semanas)</p>
+                            <p className="text-[20px] font-bold text-gray-900">{formatCurrencyShort(weeklySpendingTotal)}</p>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <BarChart
+                            title={`Gastos por Semana (Últimas ${WEEKS_TO_SHOW} Semanas)`}
+                            data={weeklySpendingData}
+                            emptyText="Nenhum pedido autorizado nas últimas semanas."
+                            formatValue={formatCurrencyShort}
+                        />
+                        <BarChart
+                            title={`Itens de Maior Gasto (Últimas ${WEEKS_TO_SHOW} Semanas)`}
+                            data={topSpendingItemsData}
+                            emptyText="Nenhum gasto registrado nas últimas semanas."
+                            formatValue={formatCurrencyShort}
+                        />
+                    </div>
                 </div>
 
                 {/* Price Analysis */}

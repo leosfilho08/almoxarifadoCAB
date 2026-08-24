@@ -5,9 +5,12 @@ interface BarChartProps {
     title: string;
     data: { label: string; value: number }[];
     emptyText: string;
+    // Formata o valor exibido ao lado da barra (ex: moeda). O `value` numérico
+    // continua sendo usado para calcular a largura da barra normalmente.
+    formatValue?: (value: number) => string;
 }
 
-export const BarChart: React.FC<BarChartProps> = ({ title, data, emptyText }) => {
+export const BarChart: React.FC<BarChartProps> = ({ title, data, emptyText, formatValue }) => {
     if (!data || data.length === 0) {
         return (
              <Card className="p-6">
@@ -20,6 +23,7 @@ export const BarChart: React.FC<BarChartProps> = ({ title, data, emptyText }) =>
     }
 
     const maxValue = Math.max(...data.map(item => item.value), 0);
+    const displayValue = formatValue || ((v: number) => String(v));
 
     return (
         <Card className="p-6">
@@ -35,7 +39,7 @@ export const BarChart: React.FC<BarChartProps> = ({ title, data, emptyText }) =>
                                     style={{ width: `${maxValue > 0 ? (item.value / maxValue) * 100 : 0}%` }}
                                 />
                             </div>
-                            <span className="font-semibold text-apple-text w-8 text-right flex-shrink-0">{item.value}</span>
+                            <span className="font-semibold text-apple-text text-right flex-shrink-0 whitespace-nowrap">{displayValue(item.value)}</span>
                         </div>
                     </div>
                 ))}

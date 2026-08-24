@@ -46,4 +46,14 @@ const patrimonyMovementSchema = new mongoose.Schema({
     timestamps: true
 });
 
+// Transforma o _id para id e remove campos desnecessários no output JSON,
+// consistente com os demais models (evita _id cru chegando no frontend).
+patrimonyMovementSchema.set('toJSON', {
+    transform: (document, returnedObject) => {
+        returnedObject.id = returnedObject._id.toString();
+        delete returnedObject._id;
+        delete returnedObject.__v;
+    }
+});
+
 module.exports = mongoose.model('PatrimonyMovement', patrimonyMovementSchema);

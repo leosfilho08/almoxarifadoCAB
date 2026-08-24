@@ -15,6 +15,11 @@ const orderSchema = new mongoose.Schema({
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     authorizedAt: { type: Date },
+    // Data de referência do gasto/consumo, escolhida pelo admin no momento da
+    // autorização — pode diferir de authorizedAt quando o material já havia
+    // sido retirado presencialmente antes do pedido ser lançado no sistema.
+    // Usada pelos relatórios e pelo dashboard para agrupar gastos por semana.
+    effectiveDate: { type: Date },
     comments: { type: String, default: '' },
 }, { timestamps: { createdAt: true, updatedAt: false } }); // Adiciona `createdAt` automaticamente
 

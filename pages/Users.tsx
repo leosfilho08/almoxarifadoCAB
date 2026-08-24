@@ -255,6 +255,7 @@ const Users: React.FC = () => {
                                     <th scope="col" className="px-5 py-3.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Nome</th>
                                     <th scope="col" className="px-5 py-3.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Username</th>
                                     <th scope="col" className="px-5 py-3.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Nível</th>
+                                    <th scope="col" className="px-5 py-3.5 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Setor de Patrimônio</th>
                                     <th scope="col" className="relative px-5 py-3.5"><span className="sr-only">Ações</span></th>
                                 </tr>
                             </thead>
@@ -270,6 +271,9 @@ const Users: React.FC = () => {
                                             <span className={`text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md ${user.role === Role.Admin ? 'bg-apple-blue/10 text-apple-blue' : 'bg-gray-50 text-gray-600'}`}>
                                                 {user.role}
                                             </span>
+                                        </td>
+                                        <td className="px-5 py-4 whitespace-nowrap text-[13px] text-gray-600 max-w-[180px] truncate" title={user.patrimonySector?.name}>
+                                            {user.role === Role.Admin ? '—' : (user.patrimonySector?.name || <span className="text-apple-orange">Não vinculado</span>)}
                                         </td>
                                         <td className="px-5 py-4 whitespace-nowrap text-right">
                                             <div className="flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
@@ -295,6 +299,11 @@ const Users: React.FC = () => {
                         <span className={`inline-block mt-2 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md ${user.role === Role.Admin ? 'bg-apple-blue/10 text-apple-blue' : 'bg-gray-50 text-gray-600'}`}>
                             {user.role}
                         </span>
+                        {user.role === Role.Operator && (
+                            <p className="mt-2 text-[12px] text-gray-500">
+                                Setor: {user.patrimonySector?.name || <span className="text-apple-orange font-medium">Não vinculado</span>}
+                            </p>
+                        )}
                         <div className="mt-4 pt-4 border-t border-apple-separator/30 flex flex-wrap gap-2">
                             <button className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-gray-600 bg-gray-50 hover:bg-gray-200 transition-all" onClick={() => openPasswordModal(user)}>Resetar Senha</button>
                             <button className="px-3 py-1.5 rounded-lg text-[13px] font-medium text-apple-blue hover:bg-apple-blue/10 transition-all" onClick={() => openEditModal(user)}>Editar</button>

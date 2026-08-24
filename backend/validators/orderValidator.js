@@ -25,6 +25,12 @@ const updateOrderStatusSchema = Joi.object({
         'any.only': 'O status deve ser um de: Pendente, Autorizado ou Negado.',
         'any.required': 'O campo status é obrigatório.',
     }),
+    // Só é usado quando status = 'Autorizado'; permite datar retroativamente
+    // um consumo que já havia acontecido presencialmente. Não aceita datas
+    // futuras (isso é registro de um consumo já ocorrido, não agendamento).
+    effectiveDate: Joi.date().max('now').optional().messages({
+        'date.max': 'A data de referência não pode ser no futuro.',
+    }),
 });
 
 module.exports = { 
