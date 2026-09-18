@@ -1,0 +1,303 @@
+const Order = require('../models/Order');
+const ProductEntry = require('../models/ProductEntry');
+const Product = require('../models/Product');
+
+const TZ = process.env.REPORT_TIMEZONE || 'America/Recife';
+
+const parseRange = (req) => {
+    const start = new Date(req.query.start);
+    const end = new Date(req.query.end);
+    if (isNaN(start) || isNaN(end) || start > end) {
+        const err = new Error('Período inválido. Informe start e end (ISO) com start <= end.');
+        err.statusCode = 400;
+        throw err;
+    }
+    return { start, end };
+};
+
+/** Custo médio ponderado de todas as entradas até `end` (por produto). */
+const averageCostMap = async (end) => {
+    const rows = await ProductEntry.aggregate([
+        { $match: { issueDate: { $lte: end } } },
+        { $unwind: '$items' },
+        { $group: {
+            _id: '$items.productId',
+            invested: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
+            qty: { $sum: '$items.quantity' },
+        } },
+    ]);
+    return new Map(rows.map((r) => [String(r._id), r.qty > 0 ? r.invested / r.qty : 0]));
+};
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * Cálculo alternativo em JavaScript (mesmo resultado das agregações).
+ * Usado automaticamente quando o servidor MongoDB não suporta algum operador
+ * (ex.: MongoDB anterior à 5.0 ou bancos compatíveis como FerretDB).
+ */
+const computeInNode = async (start, end) => {
+    const Sector = require('../models/Sector');
+    const User = require('../models/User');
+    const Supplier = require('../models/Supplier');
+    const [orders, entriesInRange, entriesUpToEnd, products, sectors, users, suppliers] = await Promise.all([
+        Order.find({ status: 'Autorizado', isActive: { $ne: false }, $or: [{ authorizedAt: { $gte: start, $lte: end } }, { authorizedAt: null, createdAt: { $gte: start, $lte: end } }] }).lean(),
+        ProductEntry.find({ issueDate: { $gte: start, $lte: end } }).lean(),
+        ProductEntry.find({ issueDate: { $lte: end } }).select('items').lean(),
+        Product.find({}).select('name unit price quantity fractionUnit unitsPerPack looseQuantity').lean(),
+        Sector.find({}).select('name').lean(),
+        User.find({}).select('name').lean(),
+        Supplier.find({}).select('name').lean(),
+    ]);
+    const P = new Map(products.map((p) => [String(p._id), p]));
+    const S = new Map(sectors.map((x) => [String(x._id), x.name]));
+    const U = new Map(users.map((x) => [String(x._id), x.name]));
+    const F = new Map(suppliers.map((x) => [String(x._id), x.name]));
+
+    const cost = new Map();
+    for (const e of entriesUpToEnd) for (const i of e.items) {
+        const k = String(i.productId); const c = cost.get(k) || { v: 0, q: 0 };
+        c.v += i.quantity * i.price; c.q += i.quantity; cost.set(k, c);
+    }
+    const avgCost = new Map([...cost].map(([k, c]) => [k, c.q ? c.v / c.q : 0]));
+
+    const exits = [];
+    for (const o of orders) {
+        const date = o.authorizedAt || o.createdAt;
+        for (const i of o.items) {
+            const p = P.get(String(i.productId)) || {};
+            exits.push({
+                orderId: o._id, date, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
+                currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
+                fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
+                sectorId: o.sectorId, sectorName: S.get(String(o.sectorId)) || 'Setor removido', requesterName: U.get(String(o.createdBy)) || '-',
+            });
+        }
+    }
+    exits.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+    const rep = new Map();
+    const dailyE = new Map();
+    const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    for (const e of entriesInRange) for (const i of e.items) {
+        const k = String(i.productId); const p = P.get(k) || {};
+        const r = rep.get(k) || { productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un', currentStock: p.quantity || 0,
+            totalQuantity: 0, totalValue: 0, entries: new Set(), suppliers: new Set(), invoices: new Set(), lastEntry: e.issueDate, minPrice: i.price, maxPrice: i.price };
+        r.totalQuantity += i.quantity; r.totalValue += i.quantity * i.price; r.entries.add(String(e._id));
+        r.suppliers.add(F.get(String(e.supplierId)) || 'N/D'); r.invoices.add(e.invoiceNumber);
+        if (e.issueDate > r.lastEntry) r.lastEntry = e.issueDate;
+        r.minPrice = Math.min(r.minPrice, i.price); r.maxPrice = Math.max(r.maxPrice, i.price);
+        rep.set(k, r);
+        const dk = dayKey(new Date(e.issueDate)); dailyE.set(dk, (dailyE.get(dk) || 0) + i.quantity);
+    }
+    const replenished = [...rep.values()].map((r) => ({ ...r, replenishments: r.entries.size, suppliers: [...r.suppliers], invoices: [...r.invoices], entries: undefined }))
+        .sort((a, b) => b.totalQuantity - a.totalQuantity || b.replenishments - a.replenishments);
+    const dailyEntries = [...dailyE].map(([_id, qty]) => ({ _id, qty }));
+    return { exits, replenished, dailyEntries, avgCost };
+};
+
+/**
+ * GET /reports/stock-movement?start=...&end=...
+ * Retorna, em uma única chamada (agregações no MongoDB):
+ *  - exits:          lista detalhada de saídas (itens de pedidos autorizados) no período
+ *  - topExits:       ranking dos produtos com mais saída
+ *  - topReplenished: ranking dos produtos que mais sofreram reposição (entradas/NF)
+ *  - daily:          série diária de saídas e entradas (para o gráfico)
+ *  - totals:         totalizadores
+ */
+exports.stockMovement = async (req, res, next) => {
+    try {
+        const { start, end } = parseRange(req);
+
+        const exitPipeline = [
+            { $match: { status: 'Autorizado', isActive: { $ne: false } } },
+            { $addFields: { exitDate: { $ifNull: ['$authorizedAt', '$createdAt'] } } },
+            { $match: { exitDate: { $gte: start, $lte: end } } },
+            { $unwind: '$items' },
+            { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'product',
+                pipeline: [{ $project: { name: 1, unit: 1, price: 1, quantity: 1, category: 1, fractionUnit: 1, unitsPerPack: 1, looseQuantity: 1 } }] } },
+            { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+            { $lookup: { from: 'sectors', localField: 'sectorId', foreignField: '_id', as: 'sector', pipeline: [{ $project: { name: 1 } }] } },
+            { $unwind: { path: '$sector', preserveNullAndEmptyArrays: true } },
+            { $lookup: { from: 'users', localField: 'createdBy', foreignField: '_id', as: 'requester', pipeline: [{ $project: { name: 1 } }] } },
+            { $unwind: { path: '$requester', preserveNullAndEmptyArrays: true } },
+            { $project: {
+                _id: 0,
+                orderId: '$_id',
+                date: '$exitDate',
+                productId: '$items.productId',
+                productName: { $ifNull: ['$product.name', 'Produto removido'] },
+                unit: { $ifNull: ['$product.unit', 'un'] },
+                currentStock: { $ifNull: ['$product.quantity', 0] },
+                lastPrice: { $ifNull: ['$product.price', 0] },
+                quantity: '$items.quantity',
+                unitType: { $ifNull: ['$items.unitType', 'pack'] },
+                fractionUnit: { $ifNull: ['$product.fractionUnit', ''] },
+                unitsPerPack: { $ifNull: ['$product.unitsPerPack', 1] },
+                looseQuantity: { $ifNull: ['$product.looseQuantity', 0] },
+                sectorId: '$sectorId',
+                sectorName: { $ifNull: ['$sector.name', 'Setor removido'] },
+                requesterName: { $ifNull: ['$requester.name', '-'] },
+            } },
+            { $sort: { date: 1 } },
+        ];
+
+        const entryPipeline = [
+            { $match: { issueDate: { $gte: start, $lte: end } } },
+            { $unwind: '$items' },
+            { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'product',
+                pipeline: [{ $project: { name: 1, unit: 1, quantity: 1 } }] } },
+            { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+            { $lookup: { from: 'suppliers', localField: 'supplierId', foreignField: '_id', as: 'supplier', pipeline: [{ $project: { name: 1 } }] } },
+            { $unwind: { path: '$supplier', preserveNullAndEmptyArrays: true } },
+            { $group: {
+                _id: '$items.productId',
+                productName: { $first: { $ifNull: ['$product.name', 'Produto removido'] } },
+                unit: { $first: { $ifNull: ['$product.unit', 'un'] } },
+                currentStock: { $first: { $ifNull: ['$product.quantity', 0] } },
+                totalQuantity: { $sum: '$items.quantity' },
+                totalValue: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
+                entries: { $addToSet: '$_id' },
+                suppliers: { $addToSet: { $ifNull: ['$supplier.name', 'N/D'] } },
+                invoices: { $addToSet: '$invoiceNumber' },
+                lastEntry: { $max: '$issueDate' },
+                minPrice: { $min: '$items.price' },
+                maxPrice: { $max: '$items.price' },
+            } },
+            { $project: {
+                _id: 0,
+                productId: '$_id',
+                productName: 1, unit: 1, currentStock: 1, totalQuantity: 1, totalValue: 1,
+                replenishments: { $size: '$entries' },
+                suppliers: 1, invoices: 1, lastEntry: 1, minPrice: 1, maxPrice: 1,
+            } },
+            { $sort: { totalQuantity: -1, replenishments: -1 } },
+        ];
+
+        const dailyEntriesPipeline = [
+            { $match: { issueDate: { $gte: start, $lte: end } } },
+            { $unwind: '$items' },
+            { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$issueDate', timezone: TZ } }, qty: { $sum: '$items.quantity' } } },
+        ];
+
+        let exits, replenished, dailyEntries, avgCost;
+        try {
+            [exits, replenished, dailyEntries, avgCost] = await Promise.all([
+                Order.aggregate(exitPipeline).allowDiskUse(true),
+                ProductEntry.aggregate(entryPipeline).allowDiskUse(true),
+                ProductEntry.aggregate(dailyEntriesPipeline),
+                averageCostMap(end),
+            ]);
+        } catch (aggError) {
+            console.warn(`Relatório: agregação não suportada por este MongoDB (${aggError.message}). Usando cálculo alternativo.`);
+            ({ exits, replenished, dailyEntries, avgCost } = await computeInNode(start, end));
+        }
+
+        // Enriquecimento com custo (médio ponderado; na falta, último preço)
+        const exitRows = exits.map((e) => {
+            const cost = avgCost.get(String(e.productId)) || e.lastPrice || 0;
+            const isFraction = e.unitType === 'fraction' && e.unitsPerPack > 1;
+            // Quantidade convertida para a unidade de estoque (ex.: 5 folhas de pacote c/ 50 = 0,1 pacote)
+            const packQuantity = isFraction ? e.quantity / e.unitsPerPack : e.quantity;
+            return {
+                ...e,
+                unitLabel: isFraction ? e.fractionUnit : e.unit,
+                packQuantity: Math.round(packQuantity * 1000) / 1000,
+                orderId: String(e.orderId),
+                productId: String(e.productId),
+                sectorId: e.sectorId ? String(e.sectorId) : null,
+                unitCost: round2(cost),
+                totalValue: round2(cost * packQuantity),
+            };
+        });
+
+        // Ranking de saída
+        const byProduct = new Map();
+        for (const e of exitRows) {
+            let agg = byProduct.get(e.productId);
+            if (!agg) {
+                agg = { productId: e.productId, productName: e.productName, unit: e.unit, currentStock: e.currentStock,
+                    fractionUnit: e.fractionUnit, looseQuantity: e.looseQuantity, fractionQuantity: 0, wholeQuantity: 0,
+                    totalQuantity: 0, totalValue: 0, orders: new Set(), sectors: new Map(), lastExit: e.date };
+                byProduct.set(e.productId, agg);
+            }
+            agg.totalQuantity += e.packQuantity;          // em unidades de estoque (equivalente)
+            if (e.unitType === 'fraction') agg.fractionQuantity += e.quantity; else agg.wholeQuantity += e.quantity;
+            agg.totalValue += e.totalValue;
+            agg.orders.add(e.orderId);
+            agg.sectors.set(e.sectorName, (agg.sectors.get(e.sectorName) || 0) + e.quantity);
+            if (e.date > agg.lastExit) agg.lastExit = e.date;
+        }
+        const topExits = Array.from(byProduct.values())
+            .map((a) => {
+                const sectors = Array.from(a.sectors, ([name, qty]) => ({ name, qty })).sort((x, y) => y.qty - x.qty);
+                return {
+                    productId: a.productId, productName: a.productName, unit: a.unit, currentStock: a.currentStock,
+                    fractionUnit: a.fractionUnit, looseQuantity: a.looseQuantity,
+                    wholeQuantity: a.wholeQuantity, fractionQuantity: a.fractionQuantity,
+                    totalQuantity: Math.round(a.totalQuantity * 1000) / 1000, totalValue: round2(a.totalValue),
+                    ordersCount: a.orders.size, sectorsCount: sectors.length,
+                    topSector: sectors[0]?.name || '-', lastExit: a.lastExit,
+                };
+            })
+            .sort((x, y) => y.totalQuantity - x.totalQuantity || y.ordersCount - x.ordersCount);
+
+        const topReplenished = replenished.map((r) => ({
+            ...r,
+            productId: String(r.productId),
+            totalValue: round2(r.totalValue),
+            averagePrice: r.totalQuantity > 0 ? round2(r.totalValue / r.totalQuantity) : 0,
+        }));
+
+        // Série diária
+        const dailyMap = new Map();
+        const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+        for (const e of exitRows) {
+            const k = dayKey(new Date(e.date));
+            const cur = dailyMap.get(k) || { date: k, exits: 0, entries: 0 };
+            cur.exits += e.packQuantity;
+            dailyMap.set(k, cur);
+        }
+        for (const d of dailyEntries) {
+            const cur = dailyMap.get(d._id) || { date: d._id, exits: 0, entries: 0 };
+            cur.entries += d.qty;
+            dailyMap.set(d._id, cur);
+        }
+        const daily = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+        res.json({
+            period: { start, end },
+            exits: exitRows,
+            topExits,
+            topReplenished,
+            daily,
+            totals: {
+                exitQuantity: Math.round(exitRows.reduce((s, e) => s + e.packQuantity, 0) * 1000) / 1000,
+                exitValue: round2(exitRows.reduce((s, e) => s + e.totalValue, 0)),
+                exitOrders: new Set(exitRows.map((e) => e.orderId)).size,
+                exitProducts: topExits.length,
+                entryQuantity: topReplenished.reduce((s, r) => s + r.totalQuantity, 0),
+                entryValue: round2(topReplenished.reduce((s, r) => s + r.totalValue, 0)),
+                entryProducts: topReplenished.length,
+                entryDocuments: new Set(topReplenished.flatMap((r) => r.invoices)).size,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/** GET /reports/summary — números rápidos para o dashboard (evita cálculo no navegador). */
+exports.summary = async (req, res, next) => {
+    try {
+        const threshold = Math.max(0, parseInt(req.query.lowStock, 10) || 20);
+        const [pending, lowStock, products] = await Promise.all([
+            Order.countDocuments({ status: 'Pendente', isActive: { $ne: false } }),
+            Product.countDocuments({ isActive: { $ne: false }, quantity: { $lt: threshold } }),
+            Product.countDocuments({ isActive: { $ne: false } }),
+        ]);
+        res.json({ pending, lowStock, products });
+    } catch (error) {
+        next(error);
+    }
+};
