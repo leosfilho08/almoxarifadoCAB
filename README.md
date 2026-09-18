@@ -199,19 +199,22 @@ Regras:
 ---
 
 ## 10. Enviar o projeto para o GitHub
-O repositório Git já vem inicializado com o histórico de commits. Para publicá-lo na sua conta:
+Repositório do projeto: **https://github.com/leosfilho08/almoxarifadoCAB** (privado). O pacote já vem com o Git inicializado e os commits da v3.
 
 1. Instale o Git: https://git-scm.com/download/win
-2. Em https://github.com/new crie um repositório **vazio** (sem README, sem .gitignore), de preferência **Privado**. Ex.: `gap-cab`.
-3. Dê dois cliques em **`ENVIAR-GITHUB.bat`** e cole o endereço (ex.: `https://github.com/SEU-USUARIO/gap-cab.git`).
-4. Na primeira vez, o Git abre o navegador para você entrar na sua conta do GitHub. Pronto.
+2. Dê dois cliques em **`ENVIAR-GITHUB.bat`** e pressione Enter para confirmar o endereço.
+3. Na primeira vez, o Git abre o navegador para você entrar na sua conta do GitHub.
 
-Manualmente:
+O script:
+* cria a etiqueta **`versao-anterior-v2`** apontando para o código que estava no GitHub (para consultar ou voltar, se precisar);
+* une os históricos preservando todos os commits antigos, e o conteúdo do repositório passa a ser o da v3;
+* envia para o ramo principal do repositório (main ou master, detectado automaticamente).
+
+Manualmente (Git Bash, na pasta do projeto):
 ```bash
-git remote add origin https://github.com/SEU-USUARIO/gap-cab.git
-git push -u origin main
+./enviar-github.sh
 ```
-> O `.gitignore` já impede o envio de `node_modules`, `backend/.env` (senhas/chaves) e backups. **Nunca** publique o arquivo `.env` nem backups do banco em repositório público.
+> O `.gitignore` impede o envio de `node_modules`, `backend/.env` (senhas/chaves) e backups. Se o repositório antigo tinha um arquivo `.env` versionado, ele sai da versão atual, mas continua no histórico: nesse caso troque o `JWT_SECRET`.
 
 ---
 
