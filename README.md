@@ -1,0 +1,263 @@
+# GAP · Gestão de Almoxarifado e Patrimônio — Colégio Americano Batista (v3)
+
+Sistema web para pedidos de material, controle de estoque, entradas por nota fiscal (inclusive XML de NF-e), etiquetas com QR Code, inventário patrimonial com **Fichas de Identificação do Setor**, relatórios semanais/mensais e backup/restauração do banco de dados.
+
+> Tecnologias: **Node.js + Express + MongoDB (Mongoose)** no servidor e **React 19 + Vite + Tailwind CSS** na interface.
+
+---
+
+## Sumário
+1. [Novidades da versão 3](#1-novidades-da-versão-3)
+2. [Requisitos](#2-requisitos)
+3. [Estrutura de pastas](#3-estrutura-de-pastas)
+4. [Instalação rápida (Windows)](#4-instalação-rápida-windows)
+5. [Restaurar o backup do MongoDB Compass](#5-restaurar-o-backup-do-mongodb-compass)
+6. [Importar a planilha patrimonial (fichas, locais e setores)](#6-importar-a-planilha-patrimonial)
+7. [Acesso pela rede e QR Codes](#7-acesso-pela-rede-e-qr-codes)
+8. [Como usar os novos recursos](#8-como-usar-os-novos-recursos)
+9. [Backups de rotina](#9-backups-de-rotina)
+10. [Enviar o projeto para o GitHub](#10-enviar-o-projeto-para-o-github)
+11. [Desenvolvimento](#11-desenvolvimento)
+12. [Solução de problemas](#12-solução-de-problemas)
+13. [Referência da API](#13-referência-da-api)
+
+---
+
+## 1. Novidades da versão 3
+
+| Área | O que mudou |
+|---|---|
+| **Retirada fracionada** | Produtos podem ser pedidos em **parte da embalagem** (ex.: 5 folhas de um pacote de 50). O estoque passa a mostrar *pacotes fechados + unidades avulsas* (ex.: `9 Pacote + 45 Folha`). |
+| **Pedidos** | Botão **Adicionar itens** em pedidos pendentes (operador e administrador); na tela *Novo pedido* é possível enviar os itens para um pedido pendente já existente. Filtros por status/setor, busca e fila de pendentes (mais antigos primeiro). |
+| **Relatórios** | Nova aba **Saídas e reposições** com período **semanal** ou **mensal**: saídas detalhadas, ranking de **mais saída** e de **mais reposição**, gráfico diário, prévia na tela, PDF e Excel (CSV). Relatórios antigos reescritos (muito mais rápidos). |
+| **Tema escuro** | Claro / Escuro / Seguir o sistema, aplicado em **todas** as telas (inclusive as antigas), sem “piscar” ao abrir. |
+| **Interface do operador** | Painel próprio com atalho “Fazer novo pedido”, busca instantânea, filtro por categoria, quantidade e unidade escolhidas antes de adicionar, carrinho que não se perde ao trocar de tela, último setor lembrado e versão para celular. |
+| **Patrimônio** | Tabela paginada com filtros (setor, local, status, classificação), campos **Classificação contábil**, **Nota fiscal** e **Observações**; nova tela **Fichas de setor** (modelo da `ficha_patrimonial_4.html`) gerada a partir do banco, por local ou por setor, com impressão em lote. |
+| **Backup** | Restauração pela tela ou por script de arquivos do **MongoDB Compass**, **mongoexport**, **mongodump (.bson)** e backups do sistema (inclusive o formato antigo). Backup completo agora inclui patrimônio. |
+| **Performance** | Tailwind compilado (antes era gerado no navegador), telas carregadas sob demanda, compressão gzip, consultas `lean` com índices, atualização apenas dos dados alterados, sincronização leve em segundo plano e relatórios calculados no servidor. |
+| **Correções** | Observações do pedido não eram salvas; operador podia editar pedido de outro usuário; excluir/editar nota fiscal não ajustava o estoque; exclusão de fornecedor não funcionava; QR Code público quebrado; locais/responsáveis acessíveis sem login; QR Codes dependiam de um site externo. |
+
+---
+
+## 2. Requisitos
+
+* **Node.js 18 ou superior** (recomendado 20 LTS ou 22 LTS) — https://nodejs.org
+* **MongoDB Community Server 6, 7 ou 8** — https://www.mongodb.com/try/download/community (instale “como serviço”)
+* **MongoDB Compass** (opcional, para visualizar/exportar dados)
+* Navegador atualizado (Chrome, Edge ou Firefox)
+
+> As dependências (`node_modules`) **já estão incluídas no pacote .zip** (servidor e interface, com os binários para Windows e Linux). Não é preciso baixar nada para rodar.
+
+---
+
+## 3. Estrutura de pastas
+
+```
+gap-cab/
+├─ INICIAR.bat               ← inicia o sistema (Windows)
+├─ RESTAURAR-BACKUP.bat      ← restaura backup do Compass/mongodump
+├─ IMPORTAR-PLANILHA.bat     ← importa a planilha patrimonial (1.415 bens)
+├─ FAZER-BACKUP.bat          ← gera backup em backend/backups
+├─ ENVIAR-GITHUB.bat         ← envia o projeto para o seu GitHub
+├─ backend/
+│  ├─ .env / .env.example    ← configuração (banco, porta, chave)
+│  ├─ index.js               ← servidor (API em /api + interface compilada)
+│  ├─ config/ models/ controllers/ routes/ middleware/ validators/ utils/
+│  ├─ scripts/               ← restore-backup, backup, import-planilha, create-indexes
+│  └─ data/patrimonio_planilha.json   ← dados extraídos da ficha patrimonial
+├─ frontend/
+│  ├─ src/ (pages, components, context, hooks, lib)
+│  ├─ dist/                  ← interface já compilada (servida pelo backend)
+│  └─ scripts/gen-dark-overrides.mjs  ← gera o ajuste de cores do tema escuro
+└─ docs/ficha_patrimonial_4_original.html
+```
+
+---
+
+## 4. Instalação rápida (Windows)
+
+1. Instale o **Node.js** e o **MongoDB Community** (como serviço).
+2. Extraia o `.zip` em uma pasta fixa, por exemplo `C:\GAP`.
+3. Confira `backend\.env` (o padrão já funciona):
+   ```env
+   MONGO_URI=mongodb://127.0.0.1:27017/gap_cab
+   JWT_SECRET=troque-esta-chave-por-um-texto-longo-e-secreto
+   PORT=4000
+   WEB_PORT=3000
+   ```
+   > **Importante:** a versão antiga usava `mongodb://localhost:27017/` **sem nome de banco**, e nesse caso o MongoDB grava no banco **`test`**. Veja no Compass em qual banco estão os dados atuais. Para continuar usando aquele banco, acrescente `MONGO_DB=test`.
+4. **Antes do primeiro início**, restaure o backup (seção 5) — assim o banco já nasce com os dados reais.
+5. Dê dois cliques em **`INICIAR.bat`** e acesse **http://localhost:4000**.
+6. Login inicial (somente se o banco estiver vazio): **admin / admin** e **operador / 123**. Troque as senhas em *Administração → Usuários*.
+
+Para manter o sistema sempre ligado, é possível usar o **Agendador de Tarefas** do Windows (“Ao iniciar o computador” → `C:\GAP\INICIAR.bat`) ou o `pm2` (`npm i -g pm2 && pm2 start backend/index.js --name gap`).
+
+---
+
+## 5. Restaurar o backup do MongoDB Compass
+
+### 5.1 Como exportar no Compass (se ainda não tiver os arquivos)
+No Compass, abra o banco antigo e, para **cada coleção**: *Export Data → Export the full collection → JSON* e salve todos os arquivos na mesma pasta (ex.: `C:\backup-gap`). Os nomes ficam como `test.products.json`, `test.patrimonies.json` etc. — o sistema reconhece automaticamente.
+
+Coleções utilizadas:
+
+| Coleção | Conteúdo |
+|---|---|
+| `users` | Usuários (senhas criptografadas são preservadas) |
+| `categories`, `sectors`, `suppliers` | Categorias, setores solicitantes, fornecedores |
+| `products` | Produtos e estoque |
+| `productentries` | Entradas (notas fiscais) |
+| `orders` | Pedidos |
+| `patrimonysectors`, `patrimonylocations`, `patrimonyresponsibles` | Setores, locais e responsáveis do patrimônio |
+| `patrimonies` | Bens patrimoniais (fichas) |
+| `patrimonymovements` | Movimentações de patrimônio |
+
+### 5.2 Opção A — pelo arquivo `RESTAURAR-BACKUP.bat` (recomendado)
+1. Dê dois cliques em **`RESTAURAR-BACKUP.bat`**.
+2. Arraste a pasta do backup para a janela e pressione Enter.
+3. Escolha **1 – SUBSTITUIR** (banco novo) ou **2 – MESCLAR** (mantém o que já existe).
+4. Confirme com `s`. Ao final aparece a contagem de cada coleção.
+
+Equivalente por linha de comando (na pasta `backend`):
+```bash
+npm run restore -- "C:\backup-gap" --replace      # substitui as coleções do backup
+npm run restore -- "C:\backup-gap"                # mescla (padrão)
+npm run restore -- "C:\dump\test"                 # pasta do mongodump (.bson / .bson.gz)
+npm run restore -- gap_backup_2026-09-18.json     # backup baixado pela tela
+```
+
+### 5.3 Opção B — pela tela do sistema
+*Administração → Backup e configurações → Restaurar backup*: arraste os arquivos `.json` (pode selecionar vários), escolha **Mesclar** ou **Substituir** e confirme. O quadro “Banco de dados” mostra quantos registros há em cada coleção para conferência.
+
+### 5.4 Opção C — manualmente pelo Compass
+Conecte em `mongodb://127.0.0.1:27017`, crie o banco `gap_cab` e, para cada coleção da tabela acima, *Create Collection → Add Data → Import JSON or CSV file*. Use **exatamente** os nomes das coleções.
+
+### Observações
+* Backups antigos do próprio sistema (v2) não traziam senhas: esses usuários recebem a senha provisória **`mudar123`** (aparece no resultado da restauração).
+* Depois de restaurar, inicie o sistema: os índices de performance são criados automaticamente.
+
+---
+
+## 6. Importar a planilha patrimonial
+
+Os 1.415 bens que estavam embutidos na `ficha_patrimonial_4.html` foram extraídos para `backend/data/patrimonio_planilha.json`.
+
+* Pela tela: *Administração → Backup e configurações → Importar planilha patrimonial*; ou
+* Dois cliques em **`IMPORTAR-PLANILHA.bat`**.
+
+Regras:
+* **Local** = coluna *local* da planilha (ex.: `Coordenação (1° andar)`) → 49 locais.
+* **Setor** = local sem o complemento entre parênteses (ex.: `Coordenação`) → 46 setores (podem ser reorganizados depois em *Patrimônio → Setores*).
+* Etiqueta, descrição, nota fiscal, classificação contábil, valor e data da nota são importados.
+* 3 bens sem etiqueta recebem código provisório `SE-xxxx`.
+* **Não duplica nem sobrescreve**: bens com a mesma etiqueta já cadastrados (ex.: vindos do backup) são mantidos; só são completados classificação/NF se estiverem vazios.
+
+**Ordem recomendada:** 1) restaurar o backup → 2) importar a planilha.
+
+---
+
+## 7. Acesso pela rede e QR Codes
+
+* No servidor: `http://localhost:4000`. Nos demais computadores/celulares: `http://IP-DO-SERVIDOR:4000` (ex.: `http://192.168.1.43:4000`).
+* Libere a porta no Firewall do Windows: *Firewall → Regras de entrada → Nova regra → Porta TCP 4000 (e 3000)*.
+* A interface usa `/api` no mesmo endereço — não há mais IP fixo no código.
+* `WEB_PORT=3000` faz o sistema responder também na porta 3000, mantendo válidos os QR Codes de etiquetas antigas.
+
+---
+
+## 8. Como usar os novos recursos
+
+### Retirada fracionada (ex.: 5 folhas de um pacote de 50)
+1. *Almoxarifado → Produtos* → editar o produto (ex.: Papel A4, unidade **Pacote**).
+2. Marque **Permitir retirada fracionada**, informe a unidade fracionada (**Folha**) e a quantidade por embalagem (**50**). Se já houver um pacote aberto, informe as folhas avulsas.
+3. No pedido, o operador escolhe **Pacote** ou **Folha**.
+4. Ao autorizar, o sistema consome primeiro as folhas avulsas e só então abre um novo pacote: 10 pacotes − 5 folhas = **9 pacotes + 45 folhas**.
+5. Custos e relatórios convertem automaticamente (5 folhas = 0,1 pacote; custo da folha = preço do pacote ÷ 50).
+
+### Adicionar itens a um pedido pendente
+* Em *Pedidos*, clique em **Adicionar itens** no pedido pendente, busque o produto, escolha quantidade/unidade e salve. Se o produto já estiver no pedido, as quantidades são somadas.
+* Ou, em *Novo pedido*, no campo **Enviar como**, escolha o pedido pendente.
+
+### Relatórios semanal e mensal
+*Relatórios → Saídas e reposições*: escolha **Semanal** (segunda a domingo) ou **Mensal**, navegue com ‹ › e alterne entre **Saídas**, **Mais saída** e **Mais reposição**. Exporte em **PDF** ou **Excel (CSV)**.
+* Saída = item de pedido **autorizado** (data da autorização).
+* Reposição = item de nota fiscal (data de emissão da NF).
+
+### Fichas de setor
+*Patrimônio → Fichas de setor*: escolha **Por local** ou **Por setor**, selecione um ou vários, informe o responsável e a gerente (ficam salvos), insira a foto do ambiente (opcional) e imprima. Cada ficha comporta 20 itens por página, com totalização e assinaturas na última página — o mesmo layout da ficha original.
+
+### Tema escuro
+Ícone de lua/sol no topo, ou *menu do usuário → Aparência* (Claro, Escuro, Sistema).
+
+---
+
+## 9. Backups de rotina
+* **Pela tela:** *Backup e configurações → Baixar backup completo* (um arquivo `.json` com todas as coleções).
+* **Pelo servidor:** `FAZER-BACKUP.bat` → gera `backend/backups/backup_AAAA-MM-DD_HH-MM/` com um arquivo por coleção (formato do Compass).
+* Sugestão: agende o `FAZER-BACKUP.bat` diariamente no Agendador de Tarefas e copie a pasta para outro disco/nuvem.
+
+---
+
+## 10. Enviar o projeto para o GitHub
+O repositório Git já vem inicializado com o histórico de commits. Para publicá-lo na sua conta:
+
+1. Instale o Git: https://git-scm.com/download/win
+2. Em https://github.com/new crie um repositório **vazio** (sem README, sem .gitignore), de preferência **Privado**. Ex.: `gap-cab`.
+3. Dê dois cliques em **`ENVIAR-GITHUB.bat`** e cole o endereço (ex.: `https://github.com/SEU-USUARIO/gap-cab.git`).
+4. Na primeira vez, o Git abre o navegador para você entrar na sua conta do GitHub. Pronto.
+
+Manualmente:
+```bash
+git remote add origin https://github.com/SEU-USUARIO/gap-cab.git
+git push -u origin main
+```
+> O `.gitignore` já impede o envio de `node_modules`, `backend/.env` (senhas/chaves) e backups. **Nunca** publique o arquivo `.env` nem backups do banco em repositório público.
+
+---
+
+## 11. Desenvolvimento
+```bash
+# Terminal 1 — servidor (API na porta 4000)
+cd backend && npm run dev
+
+# Terminal 2 — interface com recarga automática (http://localhost:3000, /api é redirecionado ao backend)
+cd frontend && npm run dev
+
+# Gerar a versão de produção (atualiza frontend/dist)
+cd frontend && npm run build
+```
+Scripts úteis no backend: `npm run backup`, `npm run restore`, `npm run import-planilha`, `npm run create-indexes`.
+
+---
+
+## 12. Solução de problemas
+
+| Problema | Solução |
+|---|---|
+| `ECONNREFUSED 127.0.0.1:27017` | O serviço MongoDB não está rodando: *Serviços do Windows → MongoDB Server → Iniciar*. |
+| Sistema abre sem os dados antigos | O `.env` aponta para outro banco. Veja no Compass o nome do banco com os dados e ajuste `MONGO_URI` (ou `MONGO_DB=test`). |
+| “Não foi possível conectar ao servidor” na tela | O `INICIAR.bat` foi fechado ou o firewall bloqueia a porta 4000. |
+| Usuário restaurado não entra | Backups antigos não traziam senha: use `mudar123` e troque em *Usuários*. |
+| Impressão não abre | Libere pop-ups para o endereço do sistema no navegador. |
+| Relatório demora no primeiro acesso | Normal enquanto os índices são criados na primeira inicialização após restaurar. |
+| MongoDB 4.x | Suportado: os relatórios detectam a versão e usam um cálculo alternativo automaticamente. |
+
+---
+
+## 13. Referência da API
+Todas as rotas ficam em `/api` e exigem `Authorization: Bearer <token>` (exceto login e etiqueta pública).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/auth/login` | Login |
+| GET | `/api/products` | Produtos (`fractionUnit`, `unitsPerPack`, `looseQuantity`) |
+| POST | `/api/orders` | Cria pedido — itens `{ productId, quantity, unitType: 'pack'\|'fraction' }` |
+| POST | `/api/orders/:id/items` | **Adiciona** itens a pedido pendente |
+| PUT | `/api/orders/:id/items` | Substitui os itens de pedido pendente |
+| PATCH | `/api/orders/:id/status` | Autoriza/nega (admin) |
+| GET | `/api/reports/stock-movement?start=&end=` | Saídas, mais saída, mais reposição, série diária |
+| GET | `/api/admin/export` | Backup completo (Extended JSON) |
+| POST | `/api/admin/restore` | Restauração (multipart `files[]`, `mode=merge\|replace`) |
+| GET | `/api/admin/db-status` | Contagem por coleção |
+| POST | `/api/admin/import-planilha` | Importa a planilha patrimonial |
+| GET | `/api/public/label/:productId` | Dados públicos da etiqueta (QR Code) |
