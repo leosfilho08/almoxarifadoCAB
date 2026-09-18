@@ -1,0 +1,31 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const userSchema = new mongoose.Schema({
+    name: { type: String, required: true },
+    username: { type: String, required: true, unique: true, lowercase: true },
+    password: { type: String, required: true, select: false }, // `select: false` impede que a senha seja retornada em queries
+    role: { type: String, enum: ['Admin', 'Operador'], default: 'Operador' },
+});
+
+// Middleware (hook) do Mongoose para criptografar a senha antes de salvar
+userSchema.pre('save', async function(next) {
+    // Só criptografa a senha se ela foi modificada (ou é nova)
+    if (!this.isModified('password')) {
+        return next();
+    }
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+});
+
+// Método para comparar a senha fornecida com a senha criptografada no banco
+userSchema.methods.comparePassword = async function(enteredPassword) {
+    return await bcrypt.compare(enteredPassword, this.password);
+};
+
+
+
+const User = mongoose.model('User', userSchema);
+
+module.exports = User;

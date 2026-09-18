@@ -1,0 +1,84 @@
+require('dotenv').config();
+require('./config/mongoosePlugins'); // precisa vir antes de qualquer model
+
+const path = require('path');
+const fs = require('fs');
+const express = require('express');
+const cors = require('cors');
+const compression = require('compression');
+const connectDB = require('./config/db');
+const { seedDatabase } = require('./config/seeder');
+const errorHandler = require('./middleware/errorHandler');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 4000;
+const WEB_PORT = Number(process.env.WEB_PORT) || 0; // porta extra opcional (ex.: 3000, p/ QR Codes antigos)
+
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+
+// ── Middlewares ────────────────────────────────────────────────────────────────
+app.use(compression({ threshold: 1024 }));  // gzip nas respostas (JSON grandes ficam ~80% menores)
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// ── API ────────────────────────────────────────────────────────────────────────
+const api = express.Router();
+api.get('/health', (req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+api.use('/auth', require('./routes/authRoutes'));
+api.use('/users', require('./routes/userRoutes'));
+api.use('/products', require('./routes/productRoutes'));
+api.use('/categories', require('./routes/categoryRoutes'));
+api.use('/sectors', require('./routes/sectorRoutes'));
+api.use('/suppliers', require('./routes/supplierRoutes'));
+api.use('/orders', require('./routes/orderRoutes'));
+api.use('/productEntries', require('./routes/productEntryRoutes'));
+api.use('/admin', require('./routes/adminRoutes'));
+api.use('/public', require('./routes/publicRoutes'));
+api.use('/patrimony', require('./routes/patrimonyRoutes'));
+api.use('/patrimony-sectors', require('./routes/patrimonySectorRoutes'));
+api.use('/patrimony-locations', require('./routes/patrimonyLocationRoutes'));
+api.use('/patrimony-responsibles', require('./routes/patrimonyResponsibleRoutes'));
+api.use('/patrimony-movements', require('./routes/patrimonyMovementRoutes'));
+api.use('/reports', require('./routes/reportRoutes'));
+api.use((req, res) => res.status(404).json({ message: `Rota da API não encontrada: ${req.method} ${req.originalUrl}` }));
+
+app.use('/api', api);
+
+// ── Frontend (build de produção) ──────────────────────────────────────────────
+// Se existir a pasta frontend/dist, o próprio backend entrega o sistema:
+// basta acessar http://IP-DO-SERVIDOR:PORT
+const distDir = path.resolve(process.env.FRONTEND_DIST || path.join(__dirname, '..', 'frontend', 'dist'));
+const hasFrontend = fs.existsSync(path.join(distDir, 'index.html'));
+
+if (hasFrontend) {
+    // Arquivos com hash no nome podem ficar em cache por 1 ano
+    app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '365d' }));
+    app.use(express.static(distDir, { maxAge: '1h', index: false }));
+    // SPA: qualquer outra rota GET devolve o index.html (inclusive /public/label/:id dos QR Codes)
+    app.get(/^\/(?!api\/).*/, (req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(path.join(distDir, 'index.html'));
+    });
+} else {
+    app.get('/', (req, res) => res.send('API GAP online. Frontend não compilado: rode "npm run build" na pasta frontend ou use "npm run dev".'));
+}
+
+// Tratamento global de erros (sempre o último)
+app.use(errorHandler);
+
+// ── Inicialização ─────────────────────────────────────────────────────────────
+(async () => {
+    await connectDB();
+    await seedDatabase();
+
+    // Garante os índices (performance de listagens e relatórios)
+    const mongoose = require('mongoose');
+    await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes().catch((e) => console.warn(`  Aviso ao criar índices de ${m.modelName}: ${e.message}`))));
+
+    const onListen = (port) => () => {
+        console.log(`✔ Servidor GAP rodando em http://localhost:${port}${hasFrontend ? '' : ' (somente API)'}`);
+    };
+    app.listen(PORT, '0.0.0.0', onListen(PORT));
+    if (WEB_PORT && WEB_PORT !== PORT) app.listen(WEB_PORT, '0.0.0.0', onListen(WEB_PORT));
+})();

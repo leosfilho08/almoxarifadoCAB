@@ -1,0 +1,33 @@
+{
+  "name": "gap-cab-backend",
+  "version": "3.0.0",
+  "description": "Backend do GAP - Gestão de Almoxarifado e Patrimônio (Colégio Americano Batista) com MongoDB",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "restore": "node scripts/restore-backup.js",
+    "backup": "node scripts/backup.js",
+    "import-planilha": "node scripts/import-planilha.js",
+    "create-indexes": "node scripts/create-indexes.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "csv-parser": "^3.2.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "fast-xml-parser": "^5.5.12",
+    "joi": "^17.13.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.4.1",
+    "multer": "^2.1.1",
+    "compression": "^1.8.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
