@@ -1,0 +1,135 @@
+import type { User, OrderStatus, OrderItem } from '../types';
+
+/**
+ * Endereço da API.
+ * Padrão: "/api" no mesmo servidor/porta do sistema (funciona em qualquer IP da rede).
+ * Pode ser sobrescrito com VITE_API_URL no arquivo frontend/.env.
+ */
+export const BASE_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
+
+const TOKEN_KEY = 'sga-token';
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
+export const setToken = (token: string, remember: boolean) => {
+    (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    (remember ? sessionStorage : localStorage).removeItem(TOKEN_KEY);
+};
+export const clearToken = () => { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); };
+
+export class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+// Chamada central: token, JSON, tratamento de erros e expiração de sessão
+export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
+    const token = getToken();
+    const headers = new Headers(options.headers);
+    if (!headers.has('Content-Type') && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+
+    let response: Response;
+    try {
+        response = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+    } catch {
+        throw new ApiError('Não foi possível conectar ao servidor. Verifique a rede e se o backend está em execução.', 0);
+    }
+
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => ({ message: `Erro HTTP ${response.status}: resposta inválida do servidor.` }));
+
+    if (!response.ok) {
+        if ((response.status === 401 || response.status === 403) && /token/i.test(data?.message || '')) {
+            clearToken();
+            window.dispatchEvent(new Event('gap:session-expired'));
+        }
+        throw new ApiError(data?.message || 'Ocorreu um erro na resposta da API.', response.status);
+    }
+    return data;
+};
+
+// --- Autenticação ---
+export const login = (username: string, password: string): Promise<{ token: string; user: User }> =>
+    apiFetch('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+export const getMe = (): Promise<User> => apiFetch('/auth/me');
+
+// --- CRUD genérico ---
+export const getCollection = <T>(collectionName: string): Promise<T[]> => apiFetch(`/${collectionName}`);
+export const addDocument = <T>(collectionName: string, data: Partial<T>): Promise<T> =>
+    apiFetch(`/${collectionName}`, { method: 'POST', body: JSON.stringify(data) });
+export const updateDocument = <T extends { id: string }>(collectionName: string, doc: Partial<T>): Promise<T> =>
+    apiFetch(`/${collectionName}/${doc.id}`, { method: 'PUT', body: JSON.stringify(doc) });
+export const deleteDocument = (collectionName: string, id: string): Promise<null> =>
+    apiFetch(`/${collectionName}/${id}`, { method: 'DELETE' });
+
+// --- Ações específicas ---
+export const updateUserPassword = (userId: string, newPassword: string): Promise<void> =>
+    apiFetch(`/users/${userId}/password`, { method: 'PATCH', body: JSON.stringify({ password: newPassword }) });
+export const updateOrderStatus = (orderId: string, status: OrderStatus): Promise<void> =>
+    apiFetch(`/orders/${orderId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+export const updateOrderItems = (orderId: string, items: OrderItem[], comments?: string): Promise<void> =>
+    apiFetch(`/orders/${orderId}/items`, { method: 'PUT', body: JSON.stringify(comments === undefined ? { items } : { items, comments }) });
+/** Adiciona itens a um pedido PENDENTE (quantidades somadas se o produto já existir). */
+export const addOrderItems = (orderId: string, items: OrderItem[]): Promise<void> =>
+    apiFetch(`/orders/${orderId}/items`, { method: 'POST', body: JSON.stringify({ items }) });
+export const addProductEntry = (entry: any): Promise<any> =>
+    apiFetch('/productEntries', { method: 'POST', body: JSON.stringify(entry) });
+export const deleteCategory = (categoryId: string): Promise<null> => apiFetch(`/categories/${categoryId}`, { method: 'DELETE' });
+
+// --- Relatórios (processados no servidor) ---
+export interface StockMovementReport {
+    period: { start: string; end: string };
+    exits: { orderId: string; date: string; productId: string; productName: string; unit: string; quantity: number; sectorName: string; requesterName: string; unitCost: number; totalValue: number; currentStock: number }[];
+    topExits: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; ordersCount: number; sectorsCount: number; topSector: string; lastExit: string }[];
+    topReplenished: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; replenishments: number; suppliers: string[]; invoices: string[]; lastEntry: string; averagePrice: number; minPrice: number; maxPrice: number }[];
+    daily: { date: string; exits: number; entries: number }[];
+    totals: { exitQuantity: number; exitValue: number; exitOrders: number; exitProducts: number; entryQuantity: number; entryValue: number; entryProducts: number; entryDocuments: number };
+}
+export const getStockMovementReport = (start: Date, end: Date): Promise<StockMovementReport> =>
+    apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+
+// --- Administração de dados ---
+export const downloadBackup = async (): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/admin/export`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!res.ok) throw new Error('Falha ao gerar o backup.');
+    const blob = await res.blob();
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'gap_backup.json';
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+};
+export const restoreBackup = (files: File[], mode: 'merge' | 'replace'): Promise<any> => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append('files', f, f.name));
+    fd.append('mode', mode);
+    return apiFetch('/admin/restore', { method: 'POST', body: fd });
+};
+export const getDbStatus = (): Promise<{ database: string; host: string; counts: { collection: string; label: string; count: number }[] }> => apiFetch('/admin/db-status');
+export const importPlanilha = (file?: File): Promise<any> => {
+    const fd = new FormData();
+    if (file) fd.append('file', file);
+    return apiFetch('/admin/import-planilha', { method: 'POST', body: fd });
+};
+export const performImport = (data: any): Promise<void> => apiFetch('/admin/import', { method: 'POST', body: JSON.stringify(data) });
+export const performExport = (): Promise<any> => apiFetch('/admin/export');
+
+export const importPatrimoniesCSV = (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch('/patrimony/import', { method: 'POST', body: formData });
+};
+export const parseProductEntryXML = (file: File): Promise<any> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch('/productEntries/parse-xml', { method: 'POST', body: formData });
+};
+export const finalizeProductEntryImport = (data: any): Promise<any> =>
+    apiFetch('/productEntries/finalize-import', { method: 'POST', body: JSON.stringify(data) });
+
+// --- Público (QR Code das etiquetas) ---
+export const getPublicLabel = (productId: string, orderId?: string | null) =>
+    fetch(`${BASE_URL}/public/label/${productId}${orderId ? `?orderId=${orderId}` : ''}`).then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.message || 'Etiqueta não encontrada.');
+        return data;
+    });

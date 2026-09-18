@@ -1,0 +1,325 @@
+import React, { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
+import { Role, OrderStatus, Order, UnitType, Product } from '../types';
+import { Card } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
+import { Pagination, usePagination } from '../components/ui/Pagination';
+import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/ui/Common';
+import { IconClipboard, IconPlus, IconEdit, IconPrint, IconCheck, IconX, IconSearch, IconCart, IconClock, IconBuilding } from '../components/ui/Icons';
+import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
+import { brl, dateTimeBR, shortId, normalize } from '../lib/format';
+import { describeItem, unitPrice, toPackQty } from '../lib/units';
+import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
+
+const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : 'danger');
+const keyOf = (i: { productId: string; unitType?: UnitType }) => `${i.productId}|${i.unitType || 'pack'}`;
+
+/* ─────────────────────────── Editar / adicionar itens ─────────────────────────── */
+const EditItemsModal: React.FC<{ order: Order | null; startAdding: boolean; onClose: () => void }> = ({ order, startAdding, onClose }) => {
+    const { products, categories, updateOrderItems, addOrderItems } = useData();
+    const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+    const original = useMemo<PickerItem[]>(() => (order?.items || [])
+        .filter((i) => i.productId)
+        .map((i) => ({ productId: i.productId.id, quantity: i.quantity, unitType: (i.unitType || 'pack') as UnitType })), [order]);
+    const [existing, setExisting] = useState<PickerItem[]>(original);
+    const [added, setAdded] = useState<PickerItem[]>([]);
+    const [showPicker, setShowPicker] = useState(startAdding);
+    const [saving, setSaving] = useState(false);
+
+    React.useEffect(() => { setExisting(original); setAdded([]); setShowPicker(startAdding); }, [original, startAdding]);
+    if (!order) return null;
+
+    const existingChanged = JSON.stringify(existing) !== JSON.stringify(original);
+    const onAdd = (productId: string, unitType: UnitType, quantity: number) => {
+        setAdded((prev) => {
+            const found = prev.find((i) => keyOf(i) === `${productId}|${unitType}`);
+            return found ? prev.map((i) => (i === found ? { ...i, quantity: i.quantity + quantity } : i)) : [...prev, { productId, unitType, quantity }];
+        });
+    };
+    const change = (list: 'e' | 'a', key: string, q: number) => {
+        const set = list === 'e' ? setExisting : setAdded;
+        set((prev) => (q <= 0 ? prev.filter((i) => keyOf(i) !== key) : prev.map((i) => (keyOf(i) === key ? { ...i, quantity: q } : i))));
+    };
+
+    const save = async () => {
+        if (!existing.length && !added.length) { toast.error('O pedido precisa ter pelo menos um item.'); return; }
+        setSaving(true);
+        try {
+            if (!existingChanged && added.length) {
+                await addOrderItems(order.id, added); // apenas acrescenta (não sobrescreve alterações de outra pessoa)
+                toast.success(`${added.length} item(ns) adicionado(s) ao pedido #${shortId(order.id)}.`);
+            } else {
+                await updateOrderItems(order.id, [...existing, ...added]);
+                toast.success('Pedido atualizado.');
+            }
+            onClose();
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal isOpen={!!order} onClose={onClose} size="lg" title={`Pedido #${shortId(order.id)} — itens`} subtitle={`${order.sectorId?.name || ''} · enquanto estiver pendente, você pode adicionar ou ajustar itens`}
+            footer={
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm text-gray-500">{existing.length + added.length} item(ns){added.length ? ` · ${added.length} novo(s)` : ''}</span>
+                    <div className="flex gap-2">
+                        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+                        <Button onClick={save} loading={saving} disabled={!existingChanged && !added.length} icon={<IconCheck className="h-4 w-4" />}>Salvar alterações</Button>
+                    </div>
+                </div>
+            }>
+            <div className="space-y-5">
+                <section>
+                    <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-500">Itens do pedido</h4>
+                    <div className="space-y-2">
+                        {existing.map((i) => <CartLine key={keyOf(i)} product={productById.get(i.productId)} item={i} onChange={(q) => change('e', keyOf(i), q)} onRemove={() => change('e', keyOf(i), 0)} disabled={saving} />)}
+                        {!existing.length && <p className="text-sm text-gray-500">Todos os itens originais foram removidos.</p>}
+                    </div>
+                </section>
+                {added.length > 0 && (
+                    <section>
+                        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-600">Novos itens</h4>
+                        <div className="space-y-2">
+                            {added.map((i) => <CartLine key={keyOf(i)} product={productById.get(i.productId)} item={i} onChange={(q) => change('a', keyOf(i), q)} onRemove={() => change('a', keyOf(i), 0)} disabled={saving} />)}
+                        </div>
+                    </section>
+                )}
+                {showPicker ? (
+                    <section className="rounded-2xl border border-dashed border-primary-300 bg-primary-50/40 p-3">
+                        <div className="mb-2 flex items-center justify-between">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-primary-700">Adicionar produtos</h4>
+                            <Button size="sm" variant="ghost" onClick={() => setShowPicker(false)}>Ocultar</Button>
+                        </div>
+                        <ProductPicker compact products={products} categories={categories} selected={[...existing, ...added]} onAdd={onAdd} />
+                    </section>
+                ) : (
+                    <Button variant="outline" className="w-full" icon={<IconPlus className="h-4 w-4" />} onClick={() => setShowPicker(true)}>Adicionar novos itens</Button>
+                )}
+            </div>
+        </Modal>
+    );
+};
+
+/* ─────────────────────────── Comprovante / autorização ─────────────────────────── */
+const lineInfo = (order: Order) => order.items.map((i) => {
+    const p = i.productId as Product | undefined;
+    const u = (i.unitType || 'pack') as UnitType;
+    const price = unitPrice(p, u);
+    return { p, u, qty: i.quantity, label: describeItem(p, i.quantity, u), price, total: price * i.quantity, packQty: toPackQty(p, i.quantity, u) };
+});
+
+const printReceipt = (order: Order, operatorName: string) => {
+    const lines = lineInfo(order);
+    const total = lines.reduce((s, l) => s + l.total, 0);
+    const rows = lines.map((l) => [
+        `${l.p?.name || 'Produto removido'}${l.u === 'fraction' ? ` (retirada parcial de ${l.p?.unit})` : ''}`,
+        String(l.qty), l.u === 'fraction' ? l.p?.fractionUnit || '' : l.p?.unit || '', brl(l.price, 4), brl(l.total),
+    ]);
+    printHtml({
+        title: `Comprovante de retirada — Pedido #${shortId(order.id)}`,
+        bodyHtml: `${reportHeader('Comprovante de Retirada de Material', `Pedido #${shortId(order.id)} · ${order.status}`)}
+        <div class="kpis">
+          <div class="kpi"><small>Setor solicitante</small><strong>${escapeHtml(order.sectorId?.name || '-')}</strong></div>
+          <div class="kpi"><small>Solicitado por</small><strong>${escapeHtml(order.createdBy?.name || '-')}</strong></div>
+          <div class="kpi"><small>Data do pedido</small><strong>${dateTimeBR(order.createdAt)}</strong></div>
+          <div class="kpi"><small>Autorização</small><strong>${order.authorizedAt ? dateTimeBR(order.authorizedAt) : '—'}</strong></div>
+        </div>
+        ${order.comments ? `<p><b>Observações:</b> ${escapeHtml(order.comments)}</p>` : ''}
+        ${htmlTable(['Produto', 'Qtd.', 'Unidade', 'Preço unit.', 'Total'], rows, { align: ['l', 'r', 'c', 'r', 'r'], footer: ['', '', '', 'Valor estimado', brl(total)] })}
+        <div class="sign"><div>Solicitante (recebido por)</div><div>Almoxarifado (entregue por: ${escapeHtml(operatorName)})</div><div>Gerente Administrativa e Financeira</div></div>`,
+    });
+};
+
+const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void }> = ({ order, onClose }) => {
+    const { user } = useAuth();
+    const { updateOrderStatus } = useData();
+    const [confirming, setConfirming] = useState(false);
+    if (!order) return null;
+    const canAuthorize = user?.role === Role.Admin && order.status === OrderStatus.Pending;
+    const lines = lineInfo(order);
+    const total = lines.reduce((s, l) => s + l.total, 0);
+
+    const authorize = async (print: boolean) => {
+        setConfirming(true);
+        try {
+            await updateOrderStatus(order.id, OrderStatus.Authorized);
+            toast.success(`Pedido #${shortId(order.id)} autorizado e estoque baixado.`);
+            if (print) printReceipt({ ...order, status: OrderStatus.Authorized, authorizedAt: new Date() }, user?.name || '');
+            onClose();
+        } finally {
+            setConfirming(false);
+        }
+    };
+
+    return (
+        <Modal isOpen onClose={onClose} size="lg" title={canAuthorize ? `Autorizar pedido #${shortId(order.id)}` : `Pedido #${shortId(order.id)}`}
+            subtitle={`${order.sectorId?.name || ''} · ${order.createdBy?.name || ''} · ${dateTimeBR(order.createdAt)}`}
+            footer={
+                <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="secondary" onClick={onClose} disabled={confirming}>Fechar</Button>
+                    <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => printReceipt(order, user?.name || '')} disabled={confirming}>Imprimir</Button>
+                    {canAuthorize && <Button variant="success" loading={confirming} icon={<IconCheck className="h-4 w-4" />} onClick={() => authorize(true)}>Autorizar e imprimir</Button>}
+                    {canAuthorize && <Button variant="success" className="bg-emerald-700" loading={confirming} onClick={() => authorize(false)}>Só autorizar</Button>}
+                </div>
+            }>
+            {order.comments && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"><b>Obs.:</b> {order.comments}</p>}
+            <div className="overflow-x-auto rounded-xl border border-gray-200">
+                <table className="table-base">
+                    <thead><tr><th>Produto</th><th className="!text-right">Qtd.</th><th className="!text-right">Estoque atual</th><th className="!text-right">Total</th></tr></thead>
+                    <tbody>
+                        {lines.map((l, idx) => {
+                            const stock = l.p ? (l.u === 'fraction' ? (l.p.quantity * (l.p.unitsPerPack || 1) + (l.p.looseQuantity || 0)) : l.p.quantity) : 0;
+                            const short = stock < l.qty;
+                            return (
+                                <tr key={idx}>
+                                    <td><p className="font-medium text-gray-900">{l.p?.name || 'Produto removido'}</p>{l.u === 'fraction' && <p className="text-xs text-primary-700">Retirada parcial: 1 {l.p?.unit} = {l.p?.unitsPerPack} {l.p?.fractionUnit}</p>}</td>
+                                    <td className="text-right font-bold">{l.label}</td>
+                                    <td className={`text-right ${short ? 'font-bold text-rose-600' : ''}`}>{stock} {l.u === 'fraction' ? l.p?.fractionUnit : l.p?.unit}{short ? ' ⚠' : ''}</td>
+                                    <td className="text-right">{brl(l.total)}</td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                    <tfoot><tr><td colSpan={3} className="text-right font-bold">Valor estimado</td><td className="text-right font-black">{brl(total)}</td></tr></tfoot>
+                </table>
+            </div>
+            {canAuthorize && lines.some((l) => l.u === 'fraction') && (
+                <p className="mt-3 text-xs text-gray-500">Nas retiradas parciais o sistema usa primeiro as unidades avulsas e abre uma nova embalagem somente se necessário.</p>
+            )}
+        </Modal>
+    );
+};
+
+/* ─────────────────────────── Página ─────────────────────────── */
+interface OrdersProps { setActiveView?: (v: string) => void; }
+
+const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
+    const { user } = useAuth();
+    const { orders, sectors, updateOrderStatus } = useData();
+    const isAdmin = user?.role === Role.Admin;
+    const [status, setStatus] = useState<'all' | OrderStatus>(isAdmin ? OrderStatus.Pending : 'all');
+    const [search, setSearch] = useState('');
+    const [sector, setSector] = useState('all');
+    const [editing, setEditing] = useState<{ order: Order; adding: boolean } | null>(null);
+    const [viewing, setViewing] = useState<Order | null>(null);
+    const [denying, setDenying] = useState<Order | null>(null);
+    const [busy, setBusy] = useState(false);
+    const q = useDebounced(normalize(search), 200);
+
+    const mine = useMemo(() => (isAdmin ? orders : orders.filter((o) => o.createdBy?.id === user?.id)), [orders, isAdmin, user]);
+    const counts = useMemo(() => ({
+        all: mine.length,
+        [OrderStatus.Pending]: mine.filter((o) => o.status === OrderStatus.Pending).length,
+        [OrderStatus.Authorized]: mine.filter((o) => o.status === OrderStatus.Authorized).length,
+        [OrderStatus.Denied]: mine.filter((o) => o.status === OrderStatus.Denied).length,
+    }), [mine]);
+
+    const filtered = useMemo(() => {
+        const list = mine.filter((o) => (status === 'all' || o.status === status) && (sector === 'all' || o.sectorId?.id === sector)
+            && (!q || normalize(`${shortId(o.id)} ${o.sectorId?.name} ${o.createdBy?.name} ${o.comments} ${o.items.map((i) => i.productId?.name).join(' ')}`).includes(q)));
+        // Pendentes: mais antigos primeiro (fila); demais: mais recentes primeiro
+        return status === OrderStatus.Pending ? [...list].reverse() : list;
+    }, [mine, status, sector, q]);
+
+    const pg = usePagination(filtered, 10, `${status}|${sector}|${q}`);
+
+    const deny = async () => {
+        if (!denying) return;
+        setBusy(true);
+        try { await updateOrderStatus(denying.id, OrderStatus.Denied); toast.success('Pedido negado.'); setDenying(null); } finally { setBusy(false); }
+    };
+
+    return (
+        <div>
+            <PageHeader title={isAdmin ? 'Pedidos' : 'Meus pedidos'} icon={<IconClipboard />}
+                subtitle={isAdmin ? 'Autorize, ajuste e imprima os comprovantes de retirada.' : 'Acompanhe seus pedidos. Pedidos pendentes podem receber novos itens.'}
+                actions={!isAdmin && setActiveView ? <Button icon={<IconCart className="h-4 w-4" />} onClick={() => setActiveView('new-order')}>Novo pedido</Button> : undefined} />
+
+            <Card className="p-3 sm:p-4 mb-5">
+                <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
+                    <Segmented value={status} onChange={setStatus} className="overflow-x-auto"
+                        options={[
+                            { value: OrderStatus.Pending, label: <>Pendentes <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Pending]}</span></> },
+                            { value: OrderStatus.Authorized, label: <>Autorizados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Authorized]}</span></> },
+                            { value: OrderStatus.Denied, label: <>Negados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Denied]}</span></> },
+                            { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-70">{counts.all}</span></> },
+                        ]} />
+                    <Input containerClassName="flex-1" placeholder="Buscar por nº, setor, solicitante ou produto..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
+                    {isAdmin && (
+                        <Select containerClassName="lg:w-56" value={sector} onChange={(e) => setSector(e.target.value)}>
+                            <option value="all">Todos os setores</option>
+                            {sectors.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </Select>
+                    )}
+                </div>
+            </Card>
+
+            {pg.pageItems.length === 0 ? (
+                <Card><EmptyState title="Nenhum pedido encontrado" description="Ajuste os filtros ou a busca." /></Card>
+            ) : (
+                <div className="space-y-4">
+                    {pg.pageItems.map((order) => {
+                        const pending = order.status === OrderStatus.Pending;
+                        const own = order.createdBy?.id === user?.id;
+                        const canEdit = pending && (isAdmin || own);
+                        return (
+                            <Card key={order.id} className={pending ? 'border-l-4 border-l-amber-400' : ''}>
+                                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 p-4 sm:p-5">
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <p className="text-lg font-black text-gray-900">#{shortId(order.id)}</p>
+                                            <Badge variant={statusVariant(order.status)}>{order.status}</Badge>
+                                            {order.itemsUpdatedAt && pending && <Badge variant="info">Itens atualizados</Badge>}
+                                        </div>
+                                        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+                                            <span className="inline-flex items-center gap-1"><IconBuilding className="h-4 w-4 text-gray-400" />{order.sectorId?.name || 'Setor removido'}</span>
+                                            <span className="inline-flex items-center gap-1"><IconClock className="h-4 w-4 text-gray-400" />{dateTimeBR(order.createdAt)}</span>
+                                            {isAdmin && <span>por <b className="text-gray-800">{order.createdBy?.name || '-'}</b></span>}
+                                        </p>
+                                        {order.authorizedAt && <p className="text-xs text-emerald-700">Autorizado em {dateTimeBR(order.authorizedAt)}{order.authorizedBy?.name ? ` por ${order.authorizedBy.name}` : ''}</p>}
+                                        {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
+                                    </div>
+                                    <div className="flex flex-wrap gap-2 md:justify-end">
+                                        {isAdmin && pending && <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setViewing(order)}>Autorizar</Button>}
+                                        {canEdit && <Button variant={isAdmin ? 'outline' : 'primary'} icon={<IconPlus className="h-4 w-4" />} onClick={() => setEditing({ order, adding: true })}>Adicionar itens</Button>}
+                                        {canEdit && <Button variant="outline" icon={<IconEdit className="h-4 w-4" />} onClick={() => setEditing({ order, adding: false })}>Editar</Button>}
+                                        {isAdmin && pending && <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" icon={<IconX className="h-4 w-4" />} onClick={() => setDenying(order)}>Negar</Button>}
+                                        {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
+                                        {!isAdmin && pending && <Button variant="ghost" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Ver</Button>}
+                                    </div>
+                                </div>
+                                <div className="border-t border-gray-100 bg-gray-50/60 px-4 sm:px-5 py-3">
+                                    <ul className="flex flex-wrap gap-2">
+                                        {order.items.map((i, idx) => (
+                                            <li key={idx} className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-sm">
+                                                <span className="max-w-[220px] truncate text-gray-800" title={i.productId?.name}>{i.productId?.name || 'Produto removido'}</span>
+                                                <span className="font-bold text-gray-900">{describeItem(i.productId, i.quantity, (i.unitType || 'pack') as UnitType)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </Card>
+                        );
+                    })}
+                    <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} />
+                </div>
+            )}
+
+            <EditItemsModal order={editing?.order || null} startAdding={!!editing?.adding} onClose={() => setEditing(null)} />
+            {viewing && <ReceiptModal order={viewing} onClose={() => setViewing(null)} />}
+            <Modal isOpen={!!denying} onClose={() => setDenying(null)} size="sm" title="Negar pedido?"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDenying(null)}>Voltar</Button><Button variant="danger" loading={busy} onClick={deny}>Negar pedido</Button></div>}>
+                <p className="text-sm text-gray-600">O pedido <b>#{denying && shortId(denying.id)}</b> de <b>{denying?.sectorId?.name}</b> será marcado como negado. Nenhum estoque será alterado.</p>
+            </Modal>
+        </div>
+    );
+};
+
+export default Orders;

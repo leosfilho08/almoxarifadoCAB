@@ -1,0 +1,73 @@
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import Layout from '../components/Layout';
+import { Spinner } from '../components/ui/Common';
+import type { OrderItem } from '../types';
+
+// Cada tela é carregada sob demanda (primeiro acesso mais rápido)
+const Home = lazy(() => import('./Home'));
+const Products = lazy(() => import('./Products'));
+const Sectors = lazy(() => import('./Sectors'));
+const Orders = lazy(() => import('./Orders'));
+const NewOrder = lazy(() => import('./NewOrder'));
+const Reports = lazy(() => import('./Reports'));
+const Suppliers = lazy(() => import('./Suppliers'));
+const Users = lazy(() => import('./Users'));
+const Settings = lazy(() => import('./Settings'));
+const ProductEntries = lazy(() => import('./ProductEntries'));
+const Labels = lazy(() => import('./Labels'));
+const Patrimonies = lazy(() => import('./Patrimonies'));
+const PatrimonyFichas = lazy(() => import('./PatrimonyFichas'));
+const PatrimonySectors = lazy(() => import('./PatrimonySectors'));
+const PatrimonyLocations = lazy(() => import('./PatrimonyLocations'));
+const PatrimonyResponsibles = lazy(() => import('./PatrimonyResponsibles'));
+const PatrimonyMovements = lazy(() => import('./PatrimonyMovements'));
+
+const VIEW_KEY = 'gap-view';
+const CART_KEY = 'gap-cart';
+
+const Dashboard: React.FC = () => {
+    const [activeView, setActiveView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'home');
+    // Carrinho do "Novo pedido" persiste ao trocar de tela ou recarregar a página
+    const [newOrderCart, setNewOrderCart] = useState<OrderItem[]>(() => {
+        try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
+    });
+    const [newOrderSector, setNewOrderSector] = useState(() => sessionStorage.getItem(`${CART_KEY}-sector`) || '');
+
+    useEffect(() => { sessionStorage.setItem(VIEW_KEY, activeView); }, [activeView]);
+    useEffect(() => { sessionStorage.setItem(CART_KEY, JSON.stringify(newOrderCart)); }, [newOrderCart]);
+    useEffect(() => { sessionStorage.setItem(`${CART_KEY}-sector`, newOrderSector); }, [newOrderSector]);
+
+    const renderView = () => {
+        switch (activeView) {
+            case 'products': return <Products />;
+            case 'labels': return <Labels />;
+            case 'entries': return <ProductEntries />;
+            case 'patrimony': return <Patrimonies />;
+            case 'patrimony-fichas': return <PatrimonyFichas />;
+            case 'patrimony-sectors': return <PatrimonySectors />;
+            case 'patrimony-locations': return <PatrimonyLocations />;
+            case 'patrimony-responsibles': return <PatrimonyResponsibles />;
+            case 'patrimony-movements': return <PatrimonyMovements />;
+            case 'sectors': return <Sectors />;
+            case 'suppliers': return <Suppliers />;
+            case 'users': return <Users />;
+            case 'settings': return <Settings />;
+            case 'new-order':
+                return <NewOrder setActiveView={setActiveView} cart={newOrderCart} setCart={setNewOrderCart} selectedSector={newOrderSector} setSelectedSector={setNewOrderSector} />;
+            case 'reports': return <Reports />;
+            case 'orders': return <Orders setActiveView={setActiveView} />;
+            case 'home':
+            default: return <Home setActiveView={setActiveView} cartCount={newOrderCart.length} />;
+        }
+    };
+
+    return (
+        <Layout activeView={activeView} setActiveView={setActiveView}>
+            <Suspense fallback={<Spinner label="Carregando tela..." className="py-24" />}>
+                <div key={activeView} className="animate-fade-in">{renderView()}</div>
+            </Suspense>
+        </Layout>
+    );
+};
+
+export default Dashboard;

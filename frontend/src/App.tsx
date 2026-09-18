@@ -1,0 +1,74 @@
+import React, { Suspense, lazy } from 'react';
+import { Toaster } from 'react-hot-toast';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { DataProvider, useIsDataLoading } from './context/DataContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
+import Login from './pages/Login';
+import logo from './logo-cab.png';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const PublicLabelView = lazy(() => import('./pages/PublicLabelView'));
+
+const LoadingScreen: React.FC<{ text?: string }> = ({ text = 'Carregando dados...' }) => (
+    <div className="min-h-screen flex items-center justify-center bg-app">
+        <div className="flex flex-col items-center">
+            <img src={logo} alt="" className="h-20 w-auto animate-pulse" />
+            <div className="mt-6 h-1.5 w-40 overflow-hidden rounded-full bg-gray-200">
+                <div className="h-full w-1/2 animate-[slideUp_1s_ease-in-out_infinite] rounded-full bg-primary-500" style={{ animation: 'loadbar 1.1s ease-in-out infinite' }} />
+            </div>
+            <p className="mt-3 text-sm font-semibold text-gray-600">{text}</p>
+            <style>{`@keyframes loadbar{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}`}</style>
+        </div>
+    </div>
+);
+
+const AppContent: React.FC = () => {
+    const { user, isAuthLoading } = useAuth();
+    const isDataLoading = useIsDataLoading();
+    if (isAuthLoading) return <LoadingScreen text="Verificando sessão..." />;
+    if (!user) return <Login />;
+    if (isDataLoading) return <LoadingScreen />;
+    return (
+        <Suspense fallback={<LoadingScreen text="Abrindo..." />}>
+            <Dashboard />
+        </Suspense>
+    );
+};
+
+const ThemedToaster: React.FC = () => {
+    const { isDark } = useTheme();
+    return (
+        <Toaster
+            position="top-right"
+            toastOptions={{
+                duration: 3500,
+                style: isDark
+                    ? { background: '#1b2436', color: '#e5e7eb', border: '1px solid #2d394d' }
+                    : { background: '#ffffff', color: '#111827', border: '1px solid #e5e7eb' },
+            }}
+        />
+    );
+};
+
+const App: React.FC = () => {
+    // Rota pública: QR Code das etiquetas (/public/label/:id) — sem login
+    if (window.location.pathname.startsWith('/public/label/')) {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Carregando etiqueta..." />}><PublicLabelView /></Suspense>
+            </ThemeProvider>
+        );
+    }
+    return (
+        <ThemeProvider>
+            <AuthProvider>
+                <DataProvider>
+                    <AppContent />
+                    <ThemedToaster />
+                </DataProvider>
+            </AuthProvider>
+        </ThemeProvider>
+    );
+};
+
+export default App;
