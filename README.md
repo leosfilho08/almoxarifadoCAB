@@ -294,6 +294,7 @@ Scripts úteis no backend: `npm run backup`, `npm run restore`, `npm run import-
 | Impressão não abre | Libere pop-ups para o endereço do sistema no navegador. |
 | Relatório demora no primeiro acesso | Normal enquanto os índices são criados na primeira inicialização após restaurar. |
 | MongoDB 4.x | Suportado: os relatórios detectam a versão e usam um cálculo alternativo automaticamente. |
+| “O estoque mudou durante a autorização” em pedidos vindos de backup antigo | Corrigido na v3.0.1: os registros antigos não tinham os campos novos. A correção é automática ao iniciar o sistema ou ao restaurar um backup. |
 
 ---
 

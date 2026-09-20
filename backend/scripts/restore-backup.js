@@ -77,7 +77,11 @@ const ask = (q) => new Promise((resolve) => {
         r.errors.forEach((e) => console.log(`     ⚠ ${e}`));
     }
 
+    // Completa campos que não existiam em versões anteriores (ex.: looseQuantity)
+    await require('../config/migrations').normalizeLegacyData();
+
     // Recria os índices após a carga
+    require('fs').readdirSync(path.join(__dirname, '..', 'models')).forEach((f) => require(path.join(__dirname, '..', 'models', f)));
     await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes().catch(() => null)));
     console.log('\nRestauração concluída. Inicie o sistema com "npm start".');
     await mongoose.disconnect();

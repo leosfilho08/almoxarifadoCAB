@@ -8,6 +8,7 @@ const cors = require('cors');
 const compression = require('compression');
 const connectDB = require('./config/db');
 const { seedDatabase } = require('./config/seeder');
+const { normalizeLegacyData } = require('./config/migrations');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -71,6 +72,7 @@ app.use(errorHandler);
 (async () => {
     await connectDB();
     await seedDatabase();
+    await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
 
     // Garante os índices (performance de listagens e relatórios)
     const mongoose = require('mongoose');

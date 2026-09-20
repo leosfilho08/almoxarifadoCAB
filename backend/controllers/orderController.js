@@ -150,8 +150,12 @@ orderController.updateStatus = async (req, res, next) => {
             // 2) Aplica com verificação otimista (compare-and-set); estorna em caso de concorrência
             const applied = [];
             for (const { product, next } of plan) {
+                // Verificação otimista: confere se o estoque continua como foi lido.
+                // Produtos vindos de backups antigos podem NÃO ter o campo looseQuantity —
+                // por isso, quando o esperado é zero, aceita-se também o campo ausente/nulo.
+                const looseEsperado = product.looseQuantity || 0;
                 const result = await Product.updateOne(
-                    { _id: product._id, quantity: product.quantity, looseQuantity: product.looseQuantity || 0 },
+                    { _id: product._id, quantity: product.quantity, looseQuantity: looseEsperado === 0 ? { $in: [0, null] } : looseEsperado },
                     { $set: { quantity: next.quantity, looseQuantity: next.looseQuantity } }
                 );
                 if (result.modifiedCount !== 1 && !(product.quantity === next.quantity && (product.looseQuantity || 0) === next.looseQuantity)) {
@@ -160,12 +164,16 @@ orderController.updateStatus = async (req, res, next) => {
                 }
                 applied.push(product);
             }
-            order.authorizedAt = new Date();
-            order.authorizedBy = req.user.id;
         }
 
-        order.status = status;
-        await order.save();
+        // Atualiza somente os campos do fluxo (evita erro de validação em pedidos
+        // antigos que não possuem todos os campos exigidos pelo modelo atual)
+        const camposStatus = { status };
+        if (status === 'Autorizado') {
+            camposStatus.authorizedAt = new Date();
+            camposStatus.authorizedBy = req.user.id;
+        }
+        await Order.updateOne({ _id: orderId }, { $set: camposStatus });
         res.json(await findPopulated(orderId));
     } catch (error) {
         next(error);
@@ -200,10 +208,9 @@ orderController.updateItems = async (req, res, next) => {
         if (!items.length) return res.status(400).json({ message: 'O pedido deve conter pelo menos um item.' });
         await assertProductsExist(items);
 
-        order.items = items;
-        if (typeof req.body.comments === 'string') order.comments = req.body.comments.trim();
-        order.itemsUpdatedAt = new Date();
-        await order.save();
+        const campos = { items, itemsUpdatedAt: new Date() };
+        if (typeof req.body.comments === 'string') campos.comments = req.body.comments.trim();
+        await Order.updateOne({ _id: order._id }, { $set: campos });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);
@@ -224,9 +231,7 @@ orderController.addItems = async (req, res, next) => {
         await assertProductsExist(newItems);
 
         const current = order.items.map((i) => ({ productId: String(i.productId), quantity: i.quantity, unitType: i.unitType || 'pack' }));
-        order.items = mergeItems([...current, ...newItems]);
-        order.itemsUpdatedAt = new Date();
-        await order.save();
+        await Order.updateOne({ _id: order._id }, { $set: { items: mergeItems([...current, ...newItems]), itemsUpdatedAt: new Date() } });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);

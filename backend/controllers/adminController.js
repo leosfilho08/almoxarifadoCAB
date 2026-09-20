@@ -1,5 +1,6 @@
 const { parseBackupFiles, restoreCollections, exportAll, toEJSONString, COLLECTIONS } = require('../utils/backupRestore');
 const { importPlanilha } = require('../utils/planilhaImport');
+const { normalizeLegacyData } = require('../config/migrations');
 const mongoose = require('mongoose');
 
 /** GET /admin/export — backup completo (todas as coleções, formato Extended JSON). */
@@ -26,6 +27,7 @@ const restoreData = async (req, res, next) => {
         const mode = req.body.mode === 'replace' ? 'replace' : 'merge';
         const { collections, ignored } = parseBackupFiles(files);
         const summary = await restoreCollections(collections, { mode });
+        await normalizeLegacyData(); // completa campos que não existiam em versões anteriores
         res.json({ message: 'Restauração concluída.', mode, summary, ignored });
     } catch (error) {
         next(error);
@@ -37,6 +39,7 @@ const importData = async (req, res, next) => {
     try {
         const { collections } = parseBackupFiles([{ name: 'backup.json', text: JSON.stringify(req.body) }]);
         const summary = await restoreCollections(collections, { mode: 'replace' });
+        await normalizeLegacyData();
         res.json({ message: 'Dados importados com sucesso.', summary });
     } catch (error) {
         next(error);
