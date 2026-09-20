@@ -10,7 +10,7 @@ Sistema web para pedidos de material, controle de estoque, entradas por nota fis
 1. [Novidades da versão 3](#1-novidades-da-versão-3)
 2. [Requisitos](#2-requisitos)
 3. [Estrutura de pastas](#3-estrutura-de-pastas)
-4. [Instalação rápida (Windows)](#4-instalação-rápida-windows)
+4. [Instalação rápida (Windows)](#4-instalação-rápida-windows) · [Instalação no Linux](#4-b-instalação-no-linux-ubuntudebian)
 5. [Restaurar o backup do MongoDB Compass](#5-restaurar-o-backup-do-mongodb-compass)
 6. [Importar a planilha patrimonial (fichas, locais e setores)](#6-importar-a-planilha-patrimonial)
 7. [Acesso pela rede e QR Codes](#7-acesso-pela-rede-e-qr-codes)
@@ -59,6 +59,11 @@ gap-cab/
 ├─ IMPORTAR-PLANILHA.bat     ← importa a planilha patrimonial (1.415 bens)
 ├─ FAZER-BACKUP.bat          ← gera backup em backend/backups
 ├─ ENVIAR-GITHUB.bat         ← envia o projeto para o seu GitHub
+├─ iniciar.sh / restaurar-backup.sh / fazer-backup.sh
+├─ importar-planilha.sh / enviar-github.sh          ← mesmas tarefas no Linux/macOS
+├─ instalar-servico.sh      ← instala como serviço (systemd) no Linux
+├─ agendar-backup.sh        ← agenda backup diário (cron) no Linux
+├─ scripts-linux/_comum.sh  ← funções compartilhadas dos scripts Linux
 ├─ backend/
 │  ├─ .env / .env.example    ← configuração (banco, porta, chave)
 │  ├─ index.js               ← servidor (API em /api + interface compilada)
@@ -90,7 +95,52 @@ gap-cab/
 5. Dê dois cliques em **`INICIAR.bat`** e acesse **http://localhost:4000**.
 6. Login inicial (somente se o banco estiver vazio): **admin / admin** e **operador / 123**. Troque as senhas em *Administração → Usuários*.
 
-Para manter o sistema sempre ligado, é possível usar o **Agendador de Tarefas** do Windows (“Ao iniciar o computador” → `C:\GAP\INICIAR.bat`) ou o `pm2` (`npm i -g pm2 && pm2 start backend/index.js --name gap`).
+Para manter o sistema sempre ligado, use o **Agendador de Tarefas** do Windows (“Ao iniciar o computador” → `C:\GAP\INICIAR.bat`) ou o `pm2` (`npm i -g pm2 && pm2 start backend/index.js --name gap`). No Linux, use o serviço do systemd (seção 4-B).
+
+---
+
+## 4-B. Instalação no Linux (Ubuntu/Debian)
+
+Os mesmos recursos dos arquivos `.bat` existem em scripts `.sh`. Todos aceitam ser executados de qualquer pasta e criam o `backend/.env` automaticamente na primeira vez.
+
+```bash
+# 1. Node.js 22 LTS e MongoDB (exemplo Ubuntu)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+sudo apt-get install -y mongodb-org   # ou siga: https://www.mongodb.com/docs/manual/administration/install-on-linux/
+sudo systemctl enable --now mongod
+
+# 2. Projeto
+unzip GAP-CAB-v3-completo.zip -d /opt && cd /opt/gap-cab
+chmod +x *.sh scripts-linux/*.sh      # só se o zip tiver perdido as permissões
+
+# 3. Restaurar o backup e importar a planilha (antes do primeiro início)
+./restaurar-backup.sh                 # modo interativo (pergunta pasta e modo)
+./restaurar-backup.sh ~/backup-gap --replace --yes   # sem perguntas
+./importar-planilha.sh
+
+# 4. Iniciar
+./iniciar.sh                          # Ctrl+C encerra
+```
+
+Deixar rodando sempre (serviço do systemd, inicia junto com o computador e se recupera de falhas):
+
+```bash
+sudo ./instalar-servico.sh            # opcionalmente: sudo ./instalar-servico.sh usuario
+sudo systemctl status gap-cab         # situação
+sudo systemctl restart gap-cab        # reiniciar
+journalctl -u gap-cab -f              # registros em tempo real
+sudo ufw allow 4000/tcp               # liberar no firewall, se estiver ativo
+```
+
+Backup diário automático às 22h, mantendo os últimos 30 dias:
+
+```bash
+./agendar-backup.sh                   # destino padrão: backend/backups
+./agendar-backup.sh /mnt/backup-gap   # ou outro destino
+crontab -l                            # conferir o agendamento
+```
+
+Os scripts avisam com mensagem clara se faltar o Node.js, se a versão for antiga ou se o MongoDB não estiver respondendo.
 
 ---
 
@@ -210,7 +260,7 @@ O script:
 * une os históricos preservando todos os commits antigos, e o conteúdo do repositório passa a ser o da v3;
 * envia para o ramo principal do repositório (main ou master, detectado automaticamente).
 
-Manualmente (Git Bash, na pasta do projeto):
+No Linux/macOS (ou Git Bash no Windows):
 ```bash
 ./enviar-github.sh
 ```

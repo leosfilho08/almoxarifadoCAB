@@ -35,9 +35,12 @@ const collectFiles = (p) => {
         .filter((f) => /\.(json|ndjson|bson)(\.gz)?$/i.test(f));
 };
 
+// Pergunta no terminal; se não houver entrada (EOF / execução automática), responde "não"
 const ask = (q) => new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(q, (ans) => { rl.close(); resolve(ans); });
+    let answered = false;
+    rl.question(q, (ans) => { answered = true; rl.close(); resolve(ans); });
+    rl.on('close', () => { if (!answered) { console.log('\n(sem resposta — use --yes para confirmar automaticamente)'); resolve(''); } });
 });
 
 (async () => {
