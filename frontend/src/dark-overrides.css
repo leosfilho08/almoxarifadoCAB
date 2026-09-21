@@ -5,7 +5,6 @@
 .dark .bg-amber-50{background-color:rgb(245 158 11 / 0.10)}
 .dark .bg-blue-100{background-color:rgb(59 130 246 / 0.16)}
 .dark .bg-blue-50\/30{background-color:rgb(59 130 246 / 0.05)}
-.dark .bg-blue-50\/50{background-color:rgb(59 130 246 / 0.05)}
 .dark .bg-blue-50{background-color:rgb(59 130 246 / 0.10)}
 .dark .bg-emerald-100{background-color:rgb(16 185 129 / 0.16)}
 .dark .bg-emerald-50{background-color:rgb(16 185 129 / 0.10)}
@@ -49,7 +48,6 @@
 .dark .focus\:ring-amber-100:focus{--tw-ring-color:rgb(245 158 11 / 0.35)}
 .dark .focus\:ring-indigo-100:focus{--tw-ring-color:rgb(99 102 241 / 0.35)}
 .dark .from-primary-50{--tw-gradient-from:rgb(249 115 22 / 0.08) var(--tw-gradient-from-position);--tw-gradient-to:transparent var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
-.dark .group:hover .group-hover\:text-primary-700{color:#fdba74}
 .dark .hover\:bg-amber-100:hover{background-color:rgb(245 158 11 / 0.16)}
 .dark .hover\:bg-blue-50:hover{background-color:rgb(59 130 246 / 0.10)}
 .dark .hover\:bg-blue-50\/30:hover{background-color:rgb(59 130 246 / 0.05)}

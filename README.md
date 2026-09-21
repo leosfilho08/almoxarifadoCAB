@@ -236,6 +236,19 @@ Regras:
 ### Fichas de setor
 *Patrimônio → Fichas de setor*: escolha **Por local** ou **Por setor**, selecione um ou vários, informe o responsável e a gerente (ficam salvos), insira a foto do ambiente (opcional) e imprima. Cada ficha comporta 20 itens por página, com totalização e assinaturas na última página — o mesmo layout da ficha original.
 
+### Produtos em lista
+*Almoxarifado → Produtos e estoque* agora é uma lista (tabela no computador, lista compacta no celular), com nome completo, sem cortes. Filtros: busca, categoria, ordenação e **Estoque: Todos / Com estoque / Baixo / Sem estoque** (os cartões do topo também filtram ao clicar). O botão **Exportar** gera o CSV do que está filtrado.
+
+### Etiquetas (prateleira, produto, placa e patrimônio)
+*Almoxarifado → Etiquetas*, em 3 passos: escolha os itens → ajuste → pré-visualização em tamanho real.
+* **Prateleira:** nome do produto em letras grandes, categoria e quantidade em destaque (ex.: `DETERGENTE NEUTRO · 4 UND`). A quantidade pode ser o **estoque atual**, um valor **definido** item a item ou ficar **em branco** para anotar à mão. Campo **Local** (ex.: Estante 2 · Prateleira B) geral ou por item.
+* **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado.
+* **Placa de categoria:** placa A4 com o nome da categoria para o topo da estante.
+* **Patrimônio:** plaqueta com tombamento, nome e local.
+* Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
+* **Começar na etiqueta nº** reaproveita folhas já usadas; **Calibrar impressora** corrige deslocamentos (fica salvo); **Contorno para recorte** para imprimir em papel comum.
+* O tamanho da letra se ajusta sozinho ao espaço, sem cortar palavras.
+
 ### Tema escuro
 Ícone de lua/sol no topo, ou *menu do usuário → Aparência* (Claro, Escuro, Sistema).
 

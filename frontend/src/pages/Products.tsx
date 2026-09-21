@@ -1,5 +1,12 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { Badge } from '../components/ui/Badge';
+import { Pagination, usePagination } from '../components/ui/Pagination';
+import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../components/ui/Common';
+import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown } from '../components/ui/Icons';
+import { cn } from '../components/ui/cn';
+import { brl, normalize, shortId, round2 } from '../lib/format';
+import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { Role, Product, Category, ProductEntry, Supplier } from '../types';
@@ -491,321 +498,254 @@ const ProductHistoryModal: React.FC<{
     );
 };
 
-const SearchIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-    </svg>
-);
 
-const ClockIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-    </svg>
-);
+type StockFilter = 'all' | 'in' | 'low' | 'out';
+type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
+const LOW_KEY = 'gap-low-stock';
+
+/** Situação do estoque considerando embalagens fechadas + unidades avulsas. */
+const stockStatus = (p: Product, threshold: number): 'out' | 'low' | 'ok' => {
+    const eq = stockEquivalent(p);
+    if (eq <= 0) return 'out';
+    if (eq < threshold) return 'low';
+    return 'ok';
+};
+
+const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
+    status === 'out' ? <Badge variant="danger">Sem estoque</Badge>
+        : status === 'low' ? <Badge variant="warning">Baixo</Badge>
+            : <Badge variant="success">Em estoque</Badge>;
 
 const Products: React.FC = () => {
     const { user } = useAuth();
+    const isAdmin = user?.role === Role.Admin;
     const { products, categories, productEntries, suppliers, productPriceStats, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState('all');
+
+    const [search, setSearch] = useState('');
+    const [category, setCategory] = useState('all');
+    const [stockFilter, setStockFilter] = useState<StockFilter>(() => (sessionStorage.getItem('gap-products-stock') as StockFilter) || 'all');
+    const [sort, setSort] = useState<SortKey>('name');
+    const [perPage, setPerPage] = useState(50);
+    const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
     const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
     const [historyProduct, setHistoryProduct] = useState<Product | undefined>(undefined);
     const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+    const q = useDebounced(normalize(search), 150);
 
-    const filteredAndGroupedProducts = useMemo(() => {
-        const filtered = products.filter(p => {
-            const isActive = (p as any).isActive !== false;
-            const matchesCategory = selectedCategory === 'all' || p.category?.name === selectedCategory;
-            const lowercasedSearch = searchTerm.toLowerCase();
-            const matchesSearch = p.name.toLowerCase().includes(lowercasedSearch) ||
-                                  p.id.toLowerCase().includes(lowercasedSearch);
-            
-            return isActive && matchesCategory && matchesSearch;
-        });
+    useEffect(() => { sessionStorage.setItem('gap-products-stock', stockFilter); }, [stockFilter]);
 
-        return filtered.reduce((acc, product) => {
-            const category = product.category?.name || 'Sem Categoria';
-            if (!acc[category]) {
-                acc[category] = [];
-            }
-            acc[category].push(product);
-            return acc;
-        }, {} as Record<string, Product[]>);
-    }, [products, searchTerm, selectedCategory]);
-    
-    const { totalStockValue, grandTotalValue } = useMemo(() => {
-        let filteredTotal = 0;
-        let grandTotal = 0;
+    // Linhas pré-calculadas (custo médio, valor, situação e texto de busca) — uma única passada
+    const rows = useMemo(() => products
+        .filter((p) => p.isActive !== false)
+        .map((p) => {
+            const avg = productPriceStats.get(p.id)?.averagePrice ?? p.price ?? 0;
+            const eq = stockEquivalent(p);
+            return {
+                p, avg, eq,
+                value: round2(avg * eq),
+                status: stockStatus(p, threshold),
+                categoryName: p.category?.name || 'Sem categoria',
+                text: normalize(`${p.name} ${p.description} ${shortId(p.id)} ${p.id} ${p.category?.name || ''}`),
+            };
+        }), [products, productPriceStats, threshold]);
 
-        // Calcula total filtrado
-        Object.values(filteredAndGroupedProducts)
-            .flat()
-            .forEach((product: Product) => {
-                const avgPrice = productPriceStats.get(product.id)?.averagePrice ?? product.price ?? 0;
-                filteredTotal += avgPrice * stockEquivalent(product);
-            });
+    const byCategory = useMemo(() => rows.filter((r) => category === 'all' || r.p.category?.id === category), [rows, category]);
+    const counts = useMemo(() => ({
+        all: byCategory.length,
+        in: byCategory.filter((r) => r.status !== 'out').length,
+        low: byCategory.filter((r) => r.status === 'low').length,
+        out: byCategory.filter((r) => r.status === 'out').length,
+    }), [byCategory]);
 
-        // Calcula total geral (apenas ativos para condizer com a tela principal)
-        products
-            .filter(p => (p as any).isActive !== false)
-            .forEach((product: Product) => {
-                const avgPrice = productPriceStats.get(product.id)?.averagePrice ?? product.price ?? 0;
-                grandTotal += avgPrice * stockEquivalent(product);
-            });
+    const filtered = useMemo(() => {
+        const list = byCategory.filter((r) =>
+            (stockFilter === 'all' || (stockFilter === 'in' && r.status !== 'out') || (stockFilter === 'low' && r.status === 'low') || (stockFilter === 'out' && r.status === 'out'))
+            && (!q || r.text.includes(q)));
+        const cmp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
+        switch (sort) {
+            case 'stock-asc': return list.sort((a, b) => a.eq - b.eq || cmp(a.p.name, b.p.name));
+            case 'stock-desc': return list.sort((a, b) => b.eq - a.eq || cmp(a.p.name, b.p.name));
+            case 'value-desc': return list.sort((a, b) => b.value - a.value);
+            case 'category': return list.sort((a, b) => cmp(a.categoryName, b.categoryName) || cmp(a.p.name, b.p.name));
+            default: return list.sort((a, b) => cmp(a.p.name, b.p.name));
+        }
+    }, [byCategory, stockFilter, q, sort]);
 
-        return { 
-            totalStockValue: roundToTwo(filteredTotal), 
-            grandTotalValue: roundToTwo(grandTotal) 
-        };
-    }, [filteredAndGroupedProducts, products, productPriceStats]);
+    const totals = useMemo(() => ({
+        filteredValue: round2(filtered.reduce((s, r) => s + r.value, 0)),
+        grandValue: round2(rows.reduce((s, r) => s + r.value, 0)),
+    }), [filtered, rows]);
 
-    // Função auxiliar local (copiada de Reports para consistência)
-    function roundToTwo(num: number) {
-        return +(Math.round(Number(num + "e+2")) + "e-2");
-    }
-
-    const displayedCategories = Object.keys(filteredAndGroupedProducts).sort();
+    const pg = usePagination(filtered, perPage, `${category}|${stockFilter}|${q}|${sort}|${perPage}`);
+    const categoryCounts = useMemo(() => {
+        const m = new Map<string, number>();
+        rows.forEach((r) => r.p.category?.id && m.set(r.p.category.id, (m.get(r.p.category.id) || 0) + 1));
+        return m;
+    }, [rows]);
 
     const handleSave = async (productData: any) => {
-        if ('id' in productData) {
-            await updateProduct(productData);
-        } else {
-            await addProduct(productData);
-        }
+        if ('id' in productData) await updateProduct(productData);
+        else await addProduct(productData);
         setIsModalOpen(false);
         setEditingProduct(undefined);
     };
-    
-    const handleConfirmDelete = async (productId: string) => {
-        await deleteProduct(productId);
-    };
 
-    const openAddModal = () => {
-        setEditingProduct(undefined);
-        setIsModalOpen(true);
-    };
+    const exportCsv = () => downloadCSV('produtos_estoque',
+        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque'],
+        filtered.map((r) => [shortId(r.p.id), r.p.name, r.p.description, r.categoryName, r.p.quantity, r.p.unit,
+            isFractionable(r.p) ? `${r.p.looseQuantity || 0} ${r.p.fractionUnit}` : '',
+            r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', csvNum(r.avg, 4), csvNum(r.value)]),
+        ['', 'TOTAL', '', '', '', '', '', '', '', csvNum(totals.filteredValue)]);
 
-    const openEditModal = (product: Product) => {
-        setEditingProduct(product);
-        setIsModalOpen(true);
-    };
+    const clear = () => { setSearch(''); setCategory('all'); setStockFilter('all'); setSort('name'); };
+    const hasFilters = !!search || category !== 'all' || stockFilter !== 'all';
 
-    const openHistoryModal = (product: Product) => {
-        setHistoryProduct(product);
-        setIsHistoryModalOpen(true);
-    };
-    
-    const allCategoriesForFilter = useMemo(() => ['all', ...categories.map(c => c.name)], [categories]);
+    const Actions: React.FC<{ p: Product }> = ({ p }) => (
+        <div className="flex items-center justify-end gap-0.5">
+            <button onClick={() => { setHistoryProduct(p); setIsHistoryModalOpen(true); }} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Histórico de compras" aria-label={`Histórico de ${p.name}`}><IconClock className="h-4 w-4" /></button>
+            {isAdmin && <button onClick={() => { setEditingProduct(p); setIsModalOpen(true); }} className="rounded-lg p-2 text-gray-400 hover:bg-primary-50 hover:text-primary-700" title="Editar" aria-label={`Editar ${p.name}`}><IconEdit className="h-4 w-4" /></button>}
+            {isAdmin && <button onClick={() => setDeletingProduct(p)} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Excluir" aria-label={`Excluir ${p.name}`}><IconTrash className="h-4 w-4" /></button>}
+        </div>
+    );
+
+    const StockCell: React.FC<{ r: typeof rows[number] }> = ({ r }) => (
+        <div className="text-right leading-tight">
+            <span className={cn('text-base font-black tabular-nums', r.status === 'out' ? 'text-rose-600' : r.status === 'low' ? 'text-amber-600' : 'text-gray-900')}>
+                {r.p.quantity.toLocaleString('pt-BR')}
+            </span>
+            <span className="ml-1 text-xs font-semibold uppercase text-gray-500">{r.p.unit}</span>
+            {isFractionable(r.p) && (
+                <p className="text-[11px] font-semibold text-primary-700">
+                    {r.p.looseQuantity ? `+ ${r.p.looseQuantity} ${r.p.fractionUnit}` : `${perPack(r.p)} ${r.p.fractionUnit}/${r.p.unit}`}
+                </p>
+            )}
+        </div>
+    );
 
     return (
-        <div className="space-y-8 animate-fade-in">
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-                <div>
-                    <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight text-gradient">Produtos em Estoque</h1>
-                    <p className="text-slate-500 mt-2 font-medium">Gerencie seu inventário com precisão e clareza.</p>
-                </div>
-                
-                {user?.role === Role.Admin && (
-                    <div className="flex flex-wrap gap-4">
-                        <div className="bg-white premium-shadow border border-slate-100 rounded-2xl px-6 py-4 flex flex-col items-center justify-center min-w-[220px]">
-                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-1 text-center w-full">
-                                {selectedCategory === 'all' && !searchTerm ? 'Valor Total em Estoque' : 'Valor Total Exibido'}
-                            </p>
-                            <p className="text-2xl font-black text-primary-700">
-                                {totalStockValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                            </p>
-                            {(selectedCategory !== 'all' || searchTerm) && (
-                                <p className="text-[10px] font-bold text-slate-400 mt-1">
-                                    Geral: {grandTotalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                </p>
-                            )}
-                        </div>
-                        <div className="flex flex-col gap-2">
-                             <Button onClick={openAddModal} className="gradient-blue text-white premium-shadow-hover rounded-xl px-6 py-3 font-bold flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" /></svg>
-                                Novo Produto
-                            </Button>
-                            <Button onClick={() => setIsCategoryModalOpen(true)} variant="secondary" className="bg-slate-100 text-slate-600 hover:bg-slate-200 border-0 rounded-xl px-6 py-2 transition-all duration-300 font-bold text-sm">Gerir Categorias</Button>
-                        </div>
-                    </div>
-                )}
+        <div className="space-y-5">
+            <PageHeader title="Produtos em estoque" subtitle="Consulte, filtre e mantenha o inventário do almoxarifado." icon={<IconBox />}
+                actions={isAdmin && <>
+                    <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>Categorias</Button>
+                    <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditingProduct(undefined); setIsModalOpen(true); }}>Novo produto</Button>
+                </>} />
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <StatCard title="Valor em estoque" value={brl(hasFilters ? totals.filteredValue : totals.grandValue)} description={hasFilters ? `Filtro atual · total geral ${brl(totals.grandValue)}` : 'Custo médio ponderado'} icon={<IconBox />} />
+                <StatCard title="Com estoque" value={counts.in} description="Produtos disponíveis" icon={<IconArrowUp />} tone="emerald" onClick={() => setStockFilter('in')} />
+                <StatCard title="Estoque baixo" value={counts.low} description={`Abaixo de ${threshold}`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
+                <StatCard title="Sem estoque" value={counts.out} description="Zerados" icon={<IconArrowDown />} tone="rose" onClick={() => setStockFilter('out')} />
             </div>
 
-            <Card className="p-6 premium-shadow border-0 rounded-3xl bg-white/80 backdrop-blur-md">
-                <div className="flex flex-col md:flex-row gap-6 items-center">
-                    <div className="relative flex-grow w-full md:w-auto">
-                        <Input 
-                            placeholder="Pesquisar por nome, descrição ou referência..."
-                            value={searchTerm}
-                            onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full !py-4 pl-12 bg-slate-50/50 border-slate-200 rounded-2xl focus:ring-2 focus:ring-primary-500 transition-all text-slate-700 placeholder:text-slate-400 font-medium"
-                            icon={<SearchIcon />}
-                        />
-                    </div>
-                    
-                    <div className="hidden md:flex gap-2 overflow-x-auto pb-1 max-w-full">
-                        {allCategoriesForFilter.map(cat => (
-                            <button
-                                key={cat}
-                                onClick={() => setSelectedCategory(cat)}
-                                className={`whitespace-nowrap px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-300 ${
-                                    selectedCategory === cat
-                                    ? 'bg-primary-600 text-white shadow-lg shadow-blue-200'
-                                    : 'text-slate-500 hover:bg-slate-100 bg-transparent'
-                                }`}
-                            >
-                                {cat === 'all' ? 'Todos' : cat}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="md:hidden w-full">
-                        <Select value={selectedCategory} onChange={e => setSelectedCategory(e.target.value)} className="rounded-2xl border-slate-200 py-3 px-4 font-bold text-slate-700">
-                            {allCategoriesForFilter.map(cat => (
-                                <option key={cat} value={cat}>{cat === 'all' ? 'Todas as Categorias' : cat}</option>
-                            ))}
-                        </Select>
+            <Card className="p-4 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    <Input containerClassName="md:col-span-6" placeholder="Buscar por nome, descrição ou referência..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar produto" />
+                    <Select containerClassName="md:col-span-3" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoria">
+                        <option value="all">Todas as categorias ({rows.length})</option>
+                        {[...categories].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((c) => <option key={c.id} value={c.id}>{c.name} ({categoryCounts.get(c.id) || 0})</option>)}
+                    </Select>
+                    <Select containerClassName="md:col-span-3" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Ordenação">
+                        <option value="name">Ordenar: nome (A–Z)</option>
+                        <option value="category">Ordenar: categoria</option>
+                        <option value="stock-asc">Ordenar: menor estoque</option>
+                        <option value="stock-desc">Ordenar: maior estoque</option>
+                        <option value="value-desc">Ordenar: maior valor</option>
+                    </Select>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Estoque:</span>
+                    <Segmented value={stockFilter} onChange={setStockFilter} className="overflow-x-auto" options={[
+                        { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-60">{counts.all}</span></> },
+                        { value: 'in', label: <>Com estoque <span className="ml-1 text-xs opacity-60">{counts.in}</span></> },
+                        { value: 'low', label: <>Baixo <span className="ml-1 text-xs opacity-60">{counts.low}</span></> },
+                        { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs opacity-60">{counts.out}</span></> },
+                    ]} />
+                    <div className="flex items-center gap-3 sm:ml-auto">
+                        {hasFilters && <button onClick={clear} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
+                        <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={exportCsv} disabled={!filtered.length}>Exportar</Button>
                     </div>
                 </div>
             </Card>
-            <div className="space-y-12">
-                {displayedCategories.length > 0 ? (
-                    displayedCategories.map(category => (
-                        <div key={category} className="animate-slide-up">
-                            <div className="flex items-center gap-4 mb-6">
-                                <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">{category}</h2>
-                                <div className="h-px w-full bg-gradient-to-r from-gray-200 to-transparent"></div>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                                {filteredAndGroupedProducts[category].map(product => {
-                                    const avgPrice = productPriceStats.get(product.id)?.averagePrice ?? product.price ?? 0;
-                                    const isLowStock = product.quantity <= 5; // Limiar simples para exemplo
-                                    const isOutOffStock = product.quantity === 0 && !(isFractionable(product) && (product.looseQuantity || 0) > 0);
 
-                                    return (
-                                        <Card key={product.id} className={`group flex flex-col premium-shadow premium-shadow-hover transition-all duration-300 border-0 overflow-hidden rounded-2xl ${isOutOffStock ? 'opacity-80' : ''}`}>
-                                            <div className="p-6 flex-grow space-y-4">
-                                                <div className="flex justify-between items-start">
-                                                    <div>
-                                                        <h3 className="font-bold text-xl text-gray-900 group-hover:text-primary-700 transition-colors duration-300 line-clamp-1" title={product.name}>{product.name}</h3>
-                                                        <p className="text-gray-500 text-xs font-medium uppercase tracking-wider mt-1">REF: {product.id.slice(-6).toUpperCase()}</p>
-                                                    </div>
-                                                    {isOutOffStock ? (
-                                                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 uppercase tracking-tighter animate-pulse">Sem Estoque</span>
-                                                    ) : isLowStock && (
-                                                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 uppercase tracking-tighter">Estoque Baixo</span>
-                                                    )}
-                                                </div>
-                                                
-                                                <p className="text-gray-600 text-sm line-clamp-2 min-h-[40px] italic">{product.description}</p>
-                                                
-                                                <div className="pt-2 flex items-end justify-between border-t border-gray-100">
-                                                    <div className="space-y-1">
-                                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Quantidade</p>
-                                                        <div className="flex items-baseline gap-1">
-                                                            <span className={`text-4xl font-extrabold tracking-tight ${isOutOffStock ? 'text-red-600' : isLowStock ? 'text-amber-600' : 'text-primary-700'}`}>{product.quantity}</span>
-                                                            <span className="text-sm font-medium text-gray-500 uppercase">{product.unit || 'unid.'}</span>
-                                                        </div>
-                                                        {isFractionable(product) && (
-                                                            <p className="text-xs font-semibold text-primary-700">
-                                                                {product.looseQuantity ? `+ ${product.looseQuantity} ${product.fractionUnit} avulsas · ` : ''}{perPack(product)} {product.fractionUnit}/{product.unit}
-                                                            </p>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div className="p-5 bg-gradient-to-tr from-gray-50 to-white border-t border-gray-50 flex flex-col gap-3">
-                                                {user?.role === Role.Admin && (
-                                                    <div className="grid grid-cols-2 gap-4">
-                                                        <div className="bg-white/60 backdrop-blur-sm p-3 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                                                            <p className="text-[9px] text-gray-400 font-bold uppercase mb-1">Custo Médio</p>
-                                                            <p className="text-sm font-bold text-primary-600">{avgPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}</p>
-                                                        </div>
-                                                        <div className="bg-white/60 backdrop-blur-sm p-3 rounded-xl border border-gray-100 flex flex-col items-center justify-center">
-                                                            <p className="text-[9px] text-gray-400 font-bold uppercase mb-1">Total em Estoque</p>
-                                                            <p className="text-sm font-bold text-gray-900">{(avgPrice * stockEquivalent(product)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 })}</p>
-                                                        </div>
-                                                    </div>
-                                                )}
-                                                
-                                                {user?.role === Role.Admin && (
-                                                    <div className="flex items-center justify-end gap-2 mt-2">
-                                                        <Button 
-                                                            variant="secondary" 
-                                                            className="p-2.5 rounded-xl hover:bg-white hover:text-primary-700 transition-all duration-300" 
-                                                            onClick={() => openHistoryModal(product)}
-                                                            title="Ver Histórico"
-                                                        >
-                                                            <ClockIcon />
-                                                        </Button>
-                                                        <Button 
-                                                            variant="secondary" 
-                                                            className="px-4 py-2 text-xs font-bold rounded-xl hover:bg-white hover:text-primary-700 transition-all duration-300 flex-grow" 
-                                                            onClick={() => openEditModal(product)}
-                                                        >
-                                                            Editar
-                                                        </Button>
-                                                        <Button 
-                                                            variant="danger" 
-                                                            className="p-2.5 rounded-xl transition-all duration-300" 
-                                                            onClick={() => setDeletingProduct(product)}
-                                                            title="Excluir"
-                                                        >
-                                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                            </svg>
-                                                        </Button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </Card>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    ))
+            <Card>
+                {filtered.length === 0 ? (
+                    <EmptyState title="Nenhum produto encontrado" description="Ajuste a busca ou os filtros." action={hasFilters ? <Button variant="outline" onClick={clear}>Limpar filtros</Button> : undefined} />
                 ) : (
-                    <div className="text-center py-12">
-                        <p className="text-gray-500">Nenhum produto encontrado para os filtros selecionados.</p>
-                    </div>
+                    <>
+                        {/* Desktop / tablet: tabela */}
+                        <div className="hidden md:block overflow-x-auto">
+                            <table className="table-base">
+                                <thead>
+                                    <tr>
+                                        <th>Produto</th>
+                                        <th className="w-44">Categoria</th>
+                                        <th className="w-36 !text-right">Estoque</th>
+                                        <th className="w-32">Situação</th>
+                                        <th className="w-32 !text-right whitespace-nowrap">Custo médio</th>
+                                        <th className="w-32 !text-right">Valor total</th>
+                                        <th className="w-28 !text-right">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {pg.pageItems.map((r) => (
+                                        <tr key={r.p.id} className={cn(r.status === 'out' && 'opacity-80')}>
+                                            <td className="!py-2.5">
+                                                <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
+                                                <p className="text-xs text-gray-500 break-words">
+                                                    <span className="font-mono">REF {shortId(r.p.id)}</span>
+                                                    {r.p.description && r.p.description !== r.p.name && <> · {r.p.description}</>}
+                                                </p>
+                                            </td>
+                                            <td className="text-sm text-gray-600">{r.categoryName}</td>
+                                            <td><StockCell r={r} /></td>
+                                            <td><StatusBadge status={r.status} /></td>
+                                            <td className="text-right tabular-nums text-gray-700">{brl(r.avg)}</td>
+                                            <td className="text-right tabular-nums font-semibold text-gray-900">{brl(r.value)}</td>
+                                            <td><Actions p={r.p} /></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Celular: lista compacta */}
+                        <ul className="md:hidden divide-y divide-gray-100">
+                            {pg.pageItems.map((r) => (
+                                <li key={r.p.id} className="flex items-start gap-3 px-4 py-3">
+                                    <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', r.status === 'out' ? 'bg-rose-500' : r.status === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
+                                        <p className="text-xs text-gray-500">{r.categoryName} · {brl(r.avg)} · <span className="font-mono">{shortId(r.p.id)}</span></p>
+                                        <div className="mt-1"><Actions p={r.p} /></div>
+                                    </div>
+                                    <StockCell r={r} />
+                                </li>
+                            ))}
+                        </ul>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-gray-100 px-4">
+                            <label className="flex items-center gap-2 pt-3 sm:pt-0 text-xs text-gray-500">
+                                Itens por página
+                                <select className="field !w-auto !py-1" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
+                                    {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n}</option>)}
+                                </select>
+                            </label>
+                            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} />
+                            {pg.totalPages <= 1 && <p className="py-3 text-sm text-gray-500">{filtered.length} produto(s)</p>}
+                        </div>
+                    </>
                 )}
-            </div>
+            </Card>
 
-            <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar Produto' : 'Adicionar Produto'}>
-                <ProductForm 
-                    product={editingProduct}
-                    categories={categories}
-                    onSave={handleSave}
-                    onCancel={() => setIsModalOpen(false)}
-                />
+            <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
+                {isModalOpen && <ProductForm product={editingProduct} categories={categories} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
-            
-            <CategoryManagerModal
-                isOpen={isCategoryModalOpen}
-                onClose={() => setIsCategoryModalOpen(false)}
-                categories={categories}
-                addCategory={addCategory}
-                updateCategory={updateCategory}
-                deleteCategory={deleteCategory}
-            />
-            
-            <ProductHistoryModal
-                product={historyProduct}
-                isOpen={isHistoryModalOpen}
-                onClose={() => setIsHistoryModalOpen(false)}
-                productEntries={productEntries}
-                suppliers={suppliers}
-            />
-
-            <DeleteConfirmationModal
-                product={deletingProduct}
-                onClose={() => setDeletingProduct(null)}
-                onConfirm={handleConfirmDelete}
-            />
+            <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
+            <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />
+            <DeleteConfirmationModal product={deletingProduct} onClose={() => setDeletingProduct(null)} onConfirm={async (id) => { await deleteProduct(id); }} />
         </div>
     );
 };
