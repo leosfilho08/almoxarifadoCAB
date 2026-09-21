@@ -3,6 +3,21 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 
 const router = express.Router();
+const { getPublicUrl, listLanAddresses } = require('../utils/network');
+
+/**
+ * GET /public/config — endereço que os outros equipamentos usam para acessar o sistema.
+ * A tela de etiquetas usa este endereço nos QR Codes (nunca "localhost").
+ */
+router.get('/config', (req, res) => {
+    const { url, source } = getPublicUrl();
+    const port = Number(process.env.PORT) || 4000;
+    res.json({
+        publicUrl: url,
+        source, // 'env' = definido no .env | 'auto' = detectado | 'none'
+        candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `http://${a.address}${port === 80 ? '' : `:${port}`}` })),
+    });
+});
 
 /**
  * Rota pública para visualizar detalhes da etiqueta.

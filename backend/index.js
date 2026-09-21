@@ -78,8 +78,14 @@ app.use(errorHandler);
     const mongoose = require('mongoose');
     await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes().catch((e) => console.warn(`  Aviso ao criar índices de ${m.modelName}: ${e.message}`))));
 
+    const { getPublicUrl } = require('./utils/network');
     const onListen = (port) => () => {
         console.log(`✔ Servidor GAP rodando em http://localhost:${port}${hasFrontend ? '' : ' (somente API)'}`);
+        if (port === PORT) {
+            const pub = getPublicUrl();
+            if (pub.url) console.log(`  Acesso pela rede e QR Codes: ${pub.url}${pub.source === 'env' ? ' (PUBLIC_URL do .env)' : ' (IP detectado automaticamente)'}`);
+            else console.log('  Aviso: não foi possível detectar o IP da rede. Defina PUBLIC_URL no .env para os QR Codes.');
+        }
     };
     app.listen(PORT, '0.0.0.0', onListen(PORT));
     if (WEB_PORT && WEB_PORT !== PORT) app.listen(WEB_PORT, '0.0.0.0', onListen(WEB_PORT));

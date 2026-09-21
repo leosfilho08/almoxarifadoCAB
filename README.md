@@ -213,6 +213,18 @@ Regras:
 * A interface usa `/api` no mesmo endereço — não há mais IP fixo no código.
 * `WEB_PORT=3000` faz o sistema responder também na porta 3000, mantendo válidos os QR Codes de etiquetas antigas.
 
+### Endereço dos QR Codes (nunca “localhost”)
+O QR Code é lido por outros aparelhos, então precisa conter o **IP do servidor na rede**, e não `localhost`. O sistema resolve isso sozinho:
+1. Se `PUBLIC_URL` estiver definido no `backend/.env`, ele é usado (recomendado com IP fixo):
+   ```env
+   PUBLIC_URL=http://192.168.1.43:4000
+   ```
+2. Se não, o servidor **detecta o IP da rede** automaticamente e o mostra ao iniciar:
+   `Acesso pela rede e QR Codes: http://192.168.1.43:4000`
+3. Na tela **Etiquetas**, uma faixa mostra para onde o QR vai apontar (verde = ok, vermelha = localhost). Em **Alterar**, dá para escolher um dos IPs detectados ou digitar outro (fica salvo no navegador).
+
+Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiquetas impressas continuam funcionando sempre.
+
 ---
 
 ## 8. Como usar os novos recursos

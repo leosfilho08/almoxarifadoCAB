@@ -12,6 +12,9 @@ import { cn } from '../components/ui/cn';
 import { normalize, shortId, refId, refName, brl } from '../lib/format';
 import { stockEquivalent, isFractionable } from '../lib/units';
 import { qrDataUrl } from '../lib/qr';
+import { useQrBaseUrl, isLocalUrl } from '../lib/publicUrl';
+import { Modal } from '../components/ui/Modal';
+import { IconAlert, IconCheck, IconEdit } from '../components/ui/Icons';
 import { LABEL_FORMATS, LabelData, LabelFormat, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
 
 type Mode = 'shelf' | 'product' | 'plate' | 'patrimony';
@@ -49,6 +52,9 @@ const Labels: React.FC = () => {
     const previewRef = useRef<HTMLDivElement>(null);
     const [zoom, setZoom] = useState(0.5);
     const q = useDebounced(normalize(search), 150);
+    const qrBase = useQrBaseUrl();
+    const [qrModal, setQrModal] = useState(false);
+    const [qrDraft, setQrDraft] = useState('');
 
     const format = LABEL_FORMATS.find((f) => f.id === formatId) || LABEL_FORMATS[0];
     const offset = calib[format.id] || { top: 0, left: 0 };
@@ -107,7 +113,7 @@ const Labels: React.FC = () => {
         let alive = true;
         const build = async () => {
             setBuilding(true);
-            const origin = window.location.origin;
+            const origin = qrBase.base; // nunca "localhost": ver lib/publicUrl.ts
             const out: LabelData[] = [];
             const sectorName = sectors.find((s) => s.id === sectorId)?.name;
             for (const item of picked) {
@@ -147,7 +153,7 @@ const Labels: React.FC = () => {
         };
         const t = setTimeout(build, 120);
         return () => { alive = false; clearTimeout(t); };
-    }, [picked, mode, opts, qtyMode, shelfLocation, orderId, sectorId, productById, patById, categoryList, categories, products, sectors]);
+    }, [picked, mode, opts, qtyMode, shelfLocation, orderId, sectorId, productById, patById, categoryList, categories, products, sectors, qrBase.base]);
 
     const renderOpts = { format, offsetTop: offset.top, offsetLeft: offset.left, startAt, outline: opts.outline, showLogo: opts.logo };
     const result = useMemo(() => renderLabelPages(labels, renderOpts), [labels, format, offset.top, offset.left, startAt, opts.outline, opts.logo]); // eslint-disable-line
@@ -166,8 +172,10 @@ const Labels: React.FC = () => {
         return () => ro.disconnect();
     }, [format.pageW]);
 
+    const usesQrLink = opts.qr && (mode === 'product' || mode === 'shelf');
     const print = () => {
         if (!labels.length) { toast.error('Selecione ao menos um item.'); return; }
+        if (usesQrLink && qrBase.isLocal && !window.confirm(`O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\n\nOutros aparelhos não conseguirão abrir. Deseja imprimir mesmo assim?`)) return;
         printLabels(result.html, format);
     };
 
@@ -197,6 +205,17 @@ const Labels: React.FC = () => {
                     { value: 'patrimony', label: <span className="inline-flex items-center gap-1.5"><IconBuilding className="h-4 w-4" />Patrimônio</span> },
                 ]} />
                 <p className="mt-3 text-sm text-gray-600">{modeInfo[mode].desc}</p>
+                {usesQrLink && (
+                    <div className={cn('mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm',
+                        qrBase.isLocal ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
+                        {qrBase.isLocal ? <IconAlert className="h-4 w-4" /> : <IconCheck className="h-4 w-4" />}
+                        <span>O QR Code abrirá: <b className="font-mono">{qrBase.base}</b>
+                            <span className="ml-1 text-xs opacity-80">({qrBase.source === 'manual' ? 'definido por você' : qrBase.source === 'env' ? 'PUBLIC_URL do servidor' : qrBase.source === 'browser' ? 'endereço atual' : qrBase.source === 'auto' ? 'IP detectado do servidor' : 'somente este computador'})</span>
+                        </span>
+                        {qrBase.isLocal && <span className="text-xs">Outros aparelhos não conseguirão abrir. Defina o IP do servidor.</span>}
+                        <button onClick={() => { setQrDraft(qrBase.base); setQrModal(true); }} className="ml-auto inline-flex items-center gap-1 text-xs font-bold underline-offset-2 hover:underline"><IconEdit className="h-3.5 w-3.5" />Alterar</button>
+                    </div>
+                )}
             </Card>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -360,6 +379,41 @@ const Labels: React.FC = () => {
                     )}
                 </Card>
             </div>
+
+            <Modal isOpen={qrModal} onClose={() => setQrModal(false)} size="md" title="Endereço do QR Code"
+                subtitle="Endereço que celulares e outros computadores usam para acessar o sistema"
+                footer={<div className="flex flex-wrap justify-between gap-2">
+                    <Button variant="ghost" onClick={() => { qrBase.setOverride(''); setQrModal(false); toast.success('Voltou para o endereço automático.'); }}>Usar automático</Button>
+                    <div className="flex gap-2">
+                        <Button variant="secondary" onClick={() => setQrModal(false)}>Cancelar</Button>
+                        <Button onClick={() => {
+                            if (!/^https?:\/\/[^\s/]+/i.test(qrDraft.trim())) { toast.error('Informe um endereço como http://192.168.1.43:4000'); return; }
+                            qrBase.setOverride(qrDraft); setQrModal(false); toast.success('Endereço salvo neste navegador.');
+                        }}>Salvar</Button>
+                    </div>
+                </div>}>
+                <div className="space-y-4 text-sm">
+                    <Input label="Endereço" value={qrDraft} onChange={(e) => setQrDraft(e.target.value)} placeholder="http://192.168.1.43:4000" className="font-mono" />
+                    {qrBase.candidates.length > 0 && (
+                        <div>
+                            <p className="field-label">Endereços detectados neste servidor</p>
+                            <div className="flex flex-wrap gap-2">
+                                {qrBase.candidates.map((c) => (
+                                    <button key={c.url} onClick={() => setQrDraft(c.url)} className={cn('rounded-lg border px-3 py-1.5 font-mono text-xs', qrDraft === c.url ? 'border-primary-500 bg-primary-50 text-primary-700' : 'border-gray-200 hover:border-primary-300')}>
+                                        {c.url} <span className="font-sans text-gray-500">({c.interface})</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    {qrDraft && isLocalUrl(qrDraft) && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">“localhost” só funciona no próprio servidor. Use o IP da máquina na rede.</p>}
+                    <div className="rounded-lg bg-gray-50 p-3 text-gray-600">
+                        <p><b>Como descobrir o IP do servidor:</b> no Windows, abra o Prompt e digite <code className="rounded bg-gray-200 px-1">ipconfig</code> (linha “Endereço IPv4”); no Linux, <code className="rounded bg-gray-200 px-1">hostname -I</code>. O sistema também mostra o endereço ao iniciar.</p>
+                        <p className="mt-2">Para fixar para todos os computadores, defina <code className="rounded bg-gray-200 px-1">PUBLIC_URL=http://IP:4000</code> no arquivo <code className="rounded bg-gray-200 px-1">backend/.env</code>. Recomenda-se IP fixo (reserva no roteador/DHCP).</p>
+                        {qrDraft && <p className="mt-2">Teste: abra <a className="font-mono text-primary-700 underline" href={`${qrDraft.replace(/\/+$/, '')}/public/label/${products[0]?.id || ''}`} target="_blank" rel="noreferrer">{qrDraft.replace(/\/+$/, '')}/public/label/…</a> no celular.</p>}
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 };
