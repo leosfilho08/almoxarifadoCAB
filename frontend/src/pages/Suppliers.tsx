@@ -1,5 +1,9 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
+import { useDebounced } from '../components/ui/Common';
+import { IconSearch } from '../components/ui/Icons';
+import { normalize } from '../lib/format';
 import { useData } from '../context/DataContext';
 import type { Supplier } from '../types';
 import { Card } from '../components/ui/Card';
@@ -215,6 +219,19 @@ const Suppliers: React.FC = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingSupplier, setEditingSupplier] = useState<Supplier | undefined>(undefined);
     const [deletingSupplier, setDeletingSupplier] = useState<Supplier | null>(null);
+    const [search, setSearch] = useState('');
+    const q = useDebounced(normalize(search), 200);
+    const [perPage, setPerPage] = usePerPage('suppliers', 25);
+
+    // Ordem alfabética + busca por nome, CNPJ (com ou sem pontuação), contato, telefone ou e-mail
+    const sortedSuppliers = useMemo(() => {
+        const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+        return suppliers.filter((s) => s.isActive !== false).map((s) => ({
+            s, text: normalize(`${s.name} ${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.contactPerson} ${s.phone} ${s.email}`),
+        })).sort((a, b) => collator.compare(a.s.name, b.s.name));
+    }, [suppliers]);
+    const filteredSuppliers = useMemo(() => sortedSuppliers.filter((x) => !q || q.split(/\s+/).every((w) => x.text.includes(w))).map((x) => x.s), [sortedSuppliers, q]);
+    const pg = usePagination(filteredSuppliers, perPage, `${q}|${perPage}`);
 
     const handleSave = async (supplierData: Omit<Supplier, 'id'> | Supplier) => {
         if ('id' in supplierData) {
@@ -242,7 +259,7 @@ const Suppliers: React.FC = () => {
 
     return (
         <div className="space-y-6">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
                 <h1 className="text-2xl font-bold text-gray-800">Fornecedores</h1>
                 <Button onClick={openAddModal} className="shadow-lg shadow-blue-200">
                     <span className="flex items-center gap-2">
@@ -251,6 +268,12 @@ const Suppliers: React.FC = () => {
                     </span>
                 </Button>
             </div>
+
+            <Card className="p-3 sm:p-4 space-y-3">
+                <Input placeholder="Buscar por nome, CNPJ, contato, telefone ou e-mail..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar fornecedor" />
+                <PageBar page={pg.page} totalPages={pg.totalPages} perPage={pg.perPage} total={pg.total} onPageChange={pg.setPage} label="fornecedores" />
+                {!filteredSuppliers.length && <p className="py-6 text-center text-sm text-gray-500">Nenhum fornecedor encontrado.</p>}
+            </Card>
 
             {/* Desktop Table View */}
             <div className="hidden lg:block">
@@ -265,7 +288,7 @@ const Suppliers: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-50">
-                            {suppliers.map(supplier => (
+                            {pg.pageItems.map(supplier => (
                                 <tr key={supplier.id} className="hover:bg-blue-50/40 transition-colors group">
                                     <td className="px-4 py-4">
                                         <div className="text-sm font-bold text-gray-800 truncate" title={supplier.name}>{supplier.name}</div>
@@ -308,12 +331,12 @@ const Suppliers: React.FC = () => {
             </div>
 
             {/* Mobile/Tablet View */}
-            <div className="lg:hidden space-y-4">
-                {suppliers.map(supplier => (
+            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pg.pageItems.map(supplier => (
                     <Card key={supplier.id} className="p-4 relative">
                         <div className="flex justify-between items-start mb-4">
                             <div>
-                                <h3 className="font-bold text-gray-900">{supplier.name}</h3>
+                                <h3 className="font-bold text-gray-900 break-words">{supplier.name}</h3>
                                 <p className="text-[10px] text-gray-400 font-mono">{supplier.cnpj || 'Sem CNPJ'}</p>
                             </div>
                             <div className="flex gap-1">
@@ -335,6 +358,8 @@ const Suppliers: React.FC = () => {
                     </Card>
                 ))}
             </div>
+
+            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} onPerPageChange={setPerPage} perPageOptions={[25, 50, 100]} />
 
             <Modal 
                 isOpen={isModalOpen} 

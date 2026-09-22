@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
 import { parseProductEntryXML } from '../lib/api';
 import { SupplierPicker } from '../components/SupplierPicker';
-import { Pagination, usePagination } from '../components/ui/Pagination';
+import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
+import { useDebounced } from '../components/ui/Common';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -1228,7 +1229,10 @@ const ProductEntries: React.FC = () => {
         [...productEntries].sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime()),
     [productEntries]);
 
+    // A busca só é aplicada depois que a digitação pausa (não trava ao digitar)
+    const debouncedSearch = useDebounced(searchTerm, 250);
     const filteredEntries = useMemo(() => {
+        const searchTerm = debouncedSearch;
         return sortedEntries.filter(entry => {
             const entryTime = new Date(entry.issueDate).setHours(0,0,0,0);
             const start = startDate ? new Date(startDate).setHours(0,0,0,0) : null;
@@ -1249,7 +1253,7 @@ const ProductEntries: React.FC = () => {
             
             return matchesSearch && matchesStartDate && matchesEndDate && matchesSupplier;
         });
-    }, [sortedEntries, searchTerm, startDate, endDate, filterSupplierId, suppliers]);
+    }, [sortedEntries, debouncedSearch, startDate, endDate, filterSupplierId]);
     
     const clearFilters = () => {
         setSearchTerm('');
@@ -1259,7 +1263,9 @@ const ProductEntries: React.FC = () => {
     };
 
     // Paginação: 20 notas por vez (a lista fica leve mesmo com centenas de registros)
-    const pg = usePagination(filteredEntries, 20, `${searchTerm}|${filterSupplierId}|${startDate}|${endDate}`);
+    const [entriesPerPage, setEntriesPerPage] = usePerPage('entries', 20);
+    const pg = usePagination(filteredEntries, entriesPerPage, `${debouncedSearch}|${filterSupplierId}|${startDate}|${endDate}|${entriesPerPage}`);
+    const goToPage = (n: number) => { pg.setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
     // Renderização do Formulário em Modo Tela Cheia
     if (viewMode === 'form') {
@@ -1343,17 +1349,17 @@ const ProductEntries: React.FC = () => {
                 {/* Área de Filtros */}
                 <div className="p-3 sm:p-4 bg-gray-50 border-b border-gray-100">
                     <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-gray-600">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-gray-600 whitespace-nowrap">
                             <FilterIcon />
-                            Filtros de Busca
+                            Filtros
                             {hasActiveFilters && (
-                                <span className="bg-primary-100 text-primary-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                                <span className="bg-primary-100 text-primary-700 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
                                     {[searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length} ativo(s)
                                 </span>
                             )}
                         </div>
                         {hasActiveFilters && (
-                            <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-semibold transition-colors">
+                            <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-semibold transition-colors whitespace-nowrap">
                                 <XMarkIcon /> Limpar tudo
                             </button>
                         )}
@@ -1387,6 +1393,8 @@ const ProductEntries: React.FC = () => {
                 </div>
             </Card>
             
+            <div className="px-1"><PageBar page={pg.page} totalPages={pg.totalPages} perPage={pg.perPage} total={pg.total} onPageChange={goToPage} label="notas" /></div>
+
             {/* Tabela (telas grandes) */}
             <div className="hidden lg:block">
                 <Card>
@@ -1640,7 +1648,7 @@ const ProductEntries: React.FC = () => {
                 )}
             </div>
 
-            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={(n) => { pg.setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} itemsPerPage={pg.perPage} totalItems={pg.total} />
+            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={goToPage} itemsPerPage={pg.perPage} totalItems={pg.total} onPerPageChange={setEntriesPerPage} />
 
             <DeleteEntryConfirmationModal
                 entry={deletingEntry}

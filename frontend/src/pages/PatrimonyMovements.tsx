@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import toast from 'react-hot-toast';
+import { Pagination, usePagination, usePerPage } from '../components/ui/Pagination';
 
 const PatrimonyMovements: React.FC = () => {
     const { user } = useAuth();
@@ -13,8 +14,12 @@ const PatrimonyMovements: React.FC = () => {
     const [filterStatus, setFilterStatus] = useState<MovementStatus | 'all'>('all');
 
     const filteredMovements = useMemo(() => {
-        return patrimonyMovements.filter(m => filterStatus === 'all' || m.status === filterStatus);
+        return patrimonyMovements
+            .filter(m => filterStatus === 'all' || m.status === filterStatus)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }, [patrimonyMovements, filterStatus]);
+    const [perPage, setPerPage] = usePerPage('movements', 20);
+    const pg = usePagination(filteredMovements, perPage, `${filterStatus}|${perPage}`);
 
     const handleAction = async (id: string, status: MovementStatus) => {
         try {
@@ -72,7 +77,7 @@ const PatrimonyMovements: React.FC = () => {
 
             <div className="grid grid-cols-1 gap-4">
                 {filteredMovements.length > 0 ? (
-                    filteredMovements.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(m => (
+                    pg.pageItems.map(m => (
                         <Card key={m.id} className="border-0 shadow-sm hover:shadow-md transition-all rounded-2xl overflow-hidden p-0">
                             <div className="flex flex-col md:flex-row">
                                 <div className="p-5 flex-grow">
@@ -153,6 +158,7 @@ const PatrimonyMovements: React.FC = () => {
                     </Card>
                 )}
             </div>
+            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} onPerPageChange={setPerPage} />
         </div>
     );
 };
