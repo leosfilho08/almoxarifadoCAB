@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
 import { parseProductEntryXML } from '../lib/api';
 import { SupplierPicker } from '../components/SupplierPicker';
+import { Pagination, usePagination } from '../components/ui/Pagination';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -686,13 +687,13 @@ const ProductEntryForm: React.FC<{
 
                     {/* Coluna 2 e 3: Itens e Totais (Step 2) */}
                     <div className="xl:col-span-8 flex flex-col h-full bg-white rounded-xl border border-gray-100 shadow-sm">
-                        <div className="p-6 flex-grow space-y-6">
-                             <div className="flex justify-between items-center pb-2">
+                        <div className="p-4 sm:p-6 flex-grow space-y-5 sm:space-y-6">
+                             <div className="flex flex-wrap justify-between items-center gap-3 pb-2">
                                 <div className="flex items-center space-x-3">
                                     <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold shadow-inner">2</div>
                                     <h3 className="text-lg font-bold text-gray-800">Adicionar Itens</h3>
                                 </div>
-                                <div className="flex space-x-2">
+                                <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
                                     <span className="hidden lg:flex items-center text-[10px] font-extrabold text-gray-500 uppercase tracking-tight mr-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">
                                         {availableProducts.length} produtos disponíveis
                                     </span>
@@ -706,9 +707,9 @@ const ProductEntryForm: React.FC<{
                             </div>
                             
                             {/* Formulário de Adição Rápida de Item */}
-                             <div className="bg-slate-50 p-5 rounded-2xl border border-gray-200 shadow-sm">
-                                <div className="flex flex-col md:flex-row items-end gap-4">
-                                    <div className="flex-grow w-full">
+                             <div className="bg-slate-50 p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm">
+                                <div className="grid grid-cols-2 md:flex md:flex-row md:items-end gap-3 md:gap-4">
+                                    <div className="col-span-2 md:flex-grow md:w-full min-w-0">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Buscar Produto</label>
                                         <SearchSelect
                                             ref={productSelectRef}
@@ -720,7 +721,7 @@ const ProductEntryForm: React.FC<{
                                             options={productOptions}
                                         />
                                     </div>
-                                    <div className="w-full md:w-32">
+                                    <div className="md:w-32 md:shrink-0">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Quantidade</label>
                                         <Input 
                                             type="number" 
@@ -731,8 +732,8 @@ const ProductEntryForm: React.FC<{
                                             className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11" 
                                         />
                                     </div>
-                                    <div className="w-full md:w-40">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Custo Unitário (R$)</label>
+                                    <div className="md:w-40 md:shrink-0">
+                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1 whitespace-nowrap"><span className="md:hidden">Custo unit. (R$)</span><span className="hidden md:inline">Custo Unitário (R$)</span></label>
                                         <Input 
                                             type="number" 
                                             min="0" 
@@ -747,7 +748,7 @@ const ProductEntryForm: React.FC<{
                                         type="button" 
                                         onClick={handleAddItem} 
                                         disabled={!currentItemId || availableProducts.length === 0} 
-                                        className={`h-11 px-8 font-extrabold shadow-md transition-all active:scale-95 whitespace-nowrap flex-shrink-0 flex items-center justify-center ${
+                                        className={`col-span-2 w-full md:w-auto h-11 px-8 font-extrabold shadow-md transition-all active:scale-95 whitespace-nowrap flex-shrink-0 flex items-center justify-center ${
                                             !currentItemId ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-primary-600 text-white hover:bg-primary-700 border-transparent'
                                         }`}
                                     >
@@ -1257,6 +1258,9 @@ const ProductEntries: React.FC = () => {
         setFilterSupplierId('');
     };
 
+    // Paginação: 20 notas por vez (a lista fica leve mesmo com centenas de registros)
+    const pg = usePagination(filteredEntries, 20, `${searchTerm}|${filterSupplierId}|${startDate}|${endDate}`);
+
     // Renderização do Formulário em Modo Tela Cheia
     if (viewMode === 'form') {
         return (
@@ -1283,21 +1287,21 @@ const ProductEntries: React.FC = () => {
         <div className="space-y-6">
             {/* Header Card */}
             <Card className="overflow-hidden border-0 shadow-xl rounded-3xl">
-                <div className="bg-white px-8 py-7 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b border-slate-100">
-                    <div className="flex items-center gap-4">
-                        <div className="bg-primary-600 text-white hover:bg-primary-700 rounded-2xl p-3 shadow-lg text-white">
+                <div className="bg-white px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4 border-b border-slate-100">
+                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                        <div className="shrink-0 bg-primary-600 text-white rounded-2xl p-2.5 sm:p-3 shadow-lg">
                             <PackageIcon />
                         </div>
                         <div>
-                            <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-none">Entradas de Materiais</h1>
-                            <p className="text-slate-400 text-sm font-bold uppercase tracking-widest mt-2 flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-tight">Entradas de materiais</h1>
+                            <p className="text-slate-400 text-xs sm:text-sm font-bold uppercase tracking-wider mt-1 flex flex-wrap items-center gap-x-2">
                                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                                 {filteredEntries.length} {filteredEntries.length === 1 ? 'registro' : 'registros'}
                                 {hasActiveFilters && <span className="ml-2 text-indigo-600">com filtros ativos</span>}
                             </p>
                         </div>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
                         <input
                             type="file"
                             ref={fileInputRef}
@@ -1308,13 +1312,13 @@ const ProductEntries: React.FC = () => {
                         <Button 
                             onClick={() => fileInputRef.current?.click()} 
                             disabled={isImporting}
-                            className="w-full sm:w-auto bg-orange-100 !text-orange-700 hover:bg-orange-200 border-0 rounded-2xl px-8 py-6 transform transition-all active:scale-95 shadow-md"
+                            className="w-full lg:w-auto bg-orange-100 !text-orange-700 hover:bg-orange-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
                         >
                             <div className="flex flex-col items-center">
-                                <span className="text-[10px] font-black opacity-70 uppercase tracking-tighter">
+                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">
                                     {isImporting ? 'Processando...' : 'Importação Digital'}
                                 </span>
-                                <span className="text-sm font-black italic flex items-center gap-2">
+                                <span className="text-sm font-black flex items-center gap-1.5 whitespace-nowrap">
                                     {isImporting ? (
                                         <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-400 border-t-slate-800"></div>
                                     ) : (
@@ -1322,22 +1326,22 @@ const ProductEntries: React.FC = () => {
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                                         </svg>
                                     )}
-                                    IMPORTAR XML
+                                    {isImporting ? 'Processando...' : 'Importar XML'}
                                 </span>
                             </div>
                         </Button>
 
-                        <Button onClick={openAddForm} className="w-full sm:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-lg hover:shadow-indigo-200/50 border-0 rounded-2xl px-8 py-6 transform transition-all active:scale-95">
+                        <Button onClick={openAddForm} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
                             <div className="flex flex-col items-center">
-                                <span className="text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar Nova</span>
-                                <span className="text-sm font-black italic">ENTRADA MANUAL</span>
+                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar nova</span>
+                                <span className="text-sm font-black whitespace-nowrap">+ Entrada manual</span>
                             </div>
                         </Button>
                     </div>
                 </div>
 
                 {/* Área de Filtros */}
-                <div className="p-4 bg-gray-50 border-b border-gray-100">
+                <div className="p-3 sm:p-4 bg-gray-50 border-b border-gray-100">
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2 text-sm font-semibold text-gray-600">
                             <FilterIcon />
@@ -1354,8 +1358,9 @@ const ProductEntries: React.FC = () => {
                             </button>
                         )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <Input
+                            containerClassName="col-span-2 md:col-span-1"
                             label="Pesquisar"
                             placeholder="Buscar por nota ou fornecedor..."
                             value={searchTerm}
@@ -1363,7 +1368,7 @@ const ProductEntries: React.FC = () => {
                             className="bg-white"
                             icon={<SearchIcon />}
                         />
-                        <SupplierPicker value={filterSupplierId} onChange={setFilterSupplierId} allowAll />
+                        <div className="col-span-2 md:col-span-1"><SupplierPicker value={filterSupplierId} onChange={setFilterSupplierId} allowAll /></div>
                         <Input
                             type="date"
                             label="Data Inicial"
@@ -1382,8 +1387,8 @@ const ProductEntries: React.FC = () => {
                 </div>
             </Card>
             
-            {/* Desktop Table View */}
-            <div className="hidden md:block">
+            {/* Tabela (telas grandes) */}
+            <div className="hidden lg:block">
                 <Card>
                     <div className="overflow-x-auto">
                         <table className="min-w-full">
@@ -1399,7 +1404,7 @@ const ProductEntries: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
-                                {filteredEntries.map((entry, idx) => {
+                                {pg.pageItems.map((entry, idx) => {
                                     const isExpanded = expandedEntryId === entry.id;
                                     const associatedOrders = isExpanded ? getAssociatedOrders(entry) : [];
                                     const displayTotal = entry.totalValue !== undefined
@@ -1532,9 +1537,9 @@ const ProductEntries: React.FC = () => {
                 </Card>
             </div>
             
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
-                {filteredEntries.length > 0 ? filteredEntries.map(entry => {
+            {/* Cartões (celular: 1 coluna · tablet: 2 colunas) */}
+            <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredEntries.length > 0 ? pg.pageItems.map(entry => {
                     const isExpanded = expandedEntryId === entry.id;
                     const associatedOrders = isExpanded ? getAssociatedOrders(entry) : [];
                     const displayTotal = entry.totalValue !== undefined
@@ -1543,7 +1548,7 @@ const ProductEntries: React.FC = () => {
                     const totalQty = entry.items.reduce((acc, item) => acc + item.quantity, 0);
 
                     return (
-                        <Card key={entry.id} className="overflow-hidden">
+                        <Card key={entry.id} className={`overflow-hidden ${isExpanded ? 'md:col-span-2' : ''}`}>
                             {/* Card Header */}
                             <div className="p-4">
                                 <div className="flex justify-between items-start gap-3">
@@ -1557,9 +1562,9 @@ const ProductEntries: React.FC = () => {
                                                 {displayTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-primary-400 inline-block"></span>
-                                            {getSupplierName(entry.supplierId)}
+                                        <p className="text-sm text-gray-600 mt-1 flex items-start gap-1.5 break-words">
+                                            <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-primary-400 inline-block"></span>
+                                            <span className="min-w-0">{getSupplierName(entry.supplierId)}</span>
                                         </p>
                                     </div>
                                     <button
@@ -1571,20 +1576,20 @@ const ProductEntries: React.FC = () => {
                                         <ChevronDownIcon isOpen={isExpanded} />
                                     </button>
                                 </div>
-                                <div className="mt-3 flex items-center gap-4 text-xs text-gray-500">
+                                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                     <span>📅 {new Date(entry.issueDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>
                                     <span>📦 {totalQty} unid. / {entry.items.length} produto(s)</span>
                                 </div>
-                                <div className="mt-3 pt-3 border-t border-gray-100 flex justify-end gap-2">
+                                <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
                                     <button
                                         onClick={() => openEditForm(entry)}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg hover:border-primary-300 hover:text-primary-700 transition-colors"
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg hover:border-primary-300 hover:text-primary-700 transition-colors"
                                     >
                                         <EditIcon /> Editar
                                     </button>
                                     <button
                                         onClick={() => setDeletingEntry(entry)}
-                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
                                     >
                                         <TrashIcon className="h-4 w-4" /> Excluir
                                     </button>
@@ -1629,11 +1634,13 @@ const ProductEntries: React.FC = () => {
                         </Card>
                     );
                 }) : (
-                    <Card className="p-6 text-center text-gray-400">
+                    <Card className="p-6 text-center text-gray-400 md:col-span-2">
                         <p className="font-medium">Nenhuma entrada encontrada para os filtros selecionados.</p>
                     </Card>
                 )}
             </div>
+
+            <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={(n) => { pg.setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} itemsPerPage={pg.perPage} totalItems={pg.total} />
 
             <DeleteEntryConfirmationModal
                 entry={deletingEntry}
