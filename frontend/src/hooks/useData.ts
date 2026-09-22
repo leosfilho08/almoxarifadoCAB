@@ -95,7 +95,9 @@ export type UseDataReturnType = DataState & {
     updateOrderItems: (orderId: string, items: OrderItem[], comments?: string) => Promise<void>;
     addOrderItems: (orderId: string, items: OrderItem[]) => Promise<void>;
     deleteOrder: (orderId: string) => Promise<void>;
-    addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<void>;
+    addOrderReturn: (orderId: string, items: OrderItem[], reason: string) => Promise<void>;
+    removeOrderReturn: (orderId: string, returnId: string) => Promise<void>;
+    addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<Supplier>;
     updateSupplier: (supplier: Supplier) => Promise<void>;
     deleteSupplier: (supplierId: string) => Promise<void>;
     addCategory: (category: Omit<Category, 'id'>) => Promise<void>;
@@ -245,8 +247,10 @@ export const useData = (): UseDataReturnType => {
             updateOrderItems: (id: string, items: OrderItem[], comments?: string) => v(mutate(() => api.updateOrderItems(id, items, comments), ['orders'])),
             addOrderItems: (id: string, items: OrderItem[]) => v(mutate(() => api.addOrderItems(id, items), ['orders'])),
             deleteOrder: (id: string) => v(mutate(() => api.deleteDocument('orders', id), ['orders'])),
+            addOrderReturn: (id: string, items: OrderItem[], reason: string) => v(mutate(() => api.addOrderReturn(id, items, reason), ['orders', 'products'])),
+            removeOrderReturn: (id: string, returnId: string) => v(mutate(() => api.removeOrderReturn(id, returnId), ['orders', 'products'])),
 
-            addSupplier: (s: any) => v(mutate(() => api.addDocument('suppliers', s), ['suppliers'])),
+            addSupplier: (s: any) => mutate(() => api.addDocument<Supplier>('suppliers', s), ['suppliers']).then((r: any) => ({ ...r, id: r?.id || r?._id })),
             updateSupplier: (s: any) => v(mutate(() => api.updateDocument('suppliers', s), ['suppliers', 'productEntries'])),
             deleteSupplier: (id: string) => v(mutate(() => api.deleteDocument('suppliers', id), ['suppliers'])),
 

@@ -51,9 +51,9 @@ const ALIASES = {
 
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
-    'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy',
+    'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 
@@ -95,9 +95,10 @@ const fixDoc = (doc, isRoot = true) => {
     const out = {};
     for (const [k, v] of Object.entries(doc)) {
         if (k === '__v') continue;
-        if (k === 'id' && isRoot) continue;
+        if (k === 'id' && (isRoot || (HEX24.test(String(v)) && !doc._id))) continue;
         out[k] = fixValue(k, v);
     }
+    if (!isRoot && !out._id && doc.id && HEX24.test(String(doc.id))) out._id = new ObjectId(String(doc.id)); // subdocumentos (ex.: devoluções)
     if (isRoot) {
         if (!out._id && doc.id && HEX24.test(String(doc.id))) out._id = new ObjectId(String(doc.id));
         else if (typeof out._id === 'string' && HEX24.test(out._id)) out._id = new ObjectId(out._id);

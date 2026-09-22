@@ -13,6 +13,9 @@ import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/ui/Common';
 import { IconClipboard, IconPlus, IconEdit, IconPrint, IconCheck, IconX, IconSearch, IconCart, IconClock, IconBuilding } from '../components/ui/Icons';
 import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
+import { ReturnModal } from '../components/orders/ReturnModal';
+import { returnStatus } from '../lib/returns';
+import { IconRefresh } from '../components/ui/Icons';
 import { brl, dateTimeBR, shortId, normalize } from '../lib/format';
 import { describeItem, unitPrice, toPackQty } from '../lib/units';
 import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
@@ -133,6 +136,9 @@ const printReceipt = (order: Order, operatorName: string) => {
         </div>
         ${order.comments ? `<p><b>Observações:</b> ${escapeHtml(order.comments)}</p>` : ''}
         ${htmlTable(['Produto', 'Qtd.', 'Unidade', 'Preço unit.', 'Total'], rows, { align: ['l', 'r', 'c', 'r', 'r'], footer: ['', '', '', 'Valor estimado', brl(total)] })}
+        ${(order.returns || []).length ? `<h2>Devoluções ao almoxarifado</h2>${htmlTable(['Data', 'Produto', 'Quantidade devolvida', 'Motivo', 'Recebido por'],
+            (order.returns || []).flatMap((r) => r.items.map((i) => [dateTimeBR(r.returnedAt), (i.productId as any)?.name || 'Produto removido', describeItem(i.productId, i.quantity, (i.unitType || 'pack') as UnitType), r.reason || '-', r.registeredBy?.name || '-'])),
+            { align: ['l', 'l', 'r', 'l', 'l'] })}` : ''}
         <div class="sign"><div>Solicitante (recebido por)</div><div>Almoxarifado (entregue por: ${escapeHtml(operatorName)})</div><div>Gerente Administrativa e Financeira</div></div>`,
     });
 };
@@ -210,6 +216,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
     const [editing, setEditing] = useState<{ order: Order; adding: boolean } | null>(null);
     const [viewing, setViewing] = useState<Order | null>(null);
     const [denying, setDenying] = useState<Order | null>(null);
+    const [returning, setReturning] = useState<Order | null>(null);
+    const [undoing, setUndoing] = useState<{ order: Order; returnId: string } | null>(null);
+    const { removeOrderReturn } = useData();
     const [busy, setBusy] = useState(false);
     const q = useDebounced(normalize(search), 200);
 
@@ -277,6 +286,8 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             <p className="text-lg font-black text-gray-900">#{shortId(order.id)}</p>
                                             <Badge variant={statusVariant(order.status)}>{order.status}</Badge>
                                             {order.itemsUpdatedAt && pending && <Badge variant="info">Itens atualizados</Badge>}
+                                            {returnStatus(order) === 'partial' && <Badge variant="info">Devolução parcial</Badge>}
+                                            {returnStatus(order) === 'total' && <Badge variant="indigo">Devolvido</Badge>}
                                         </div>
                                         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
                                             <span className="inline-flex items-center gap-1"><IconBuilding className="h-4 w-4 text-gray-400" />{order.sectorId?.name || 'Setor removido'}</span>
@@ -291,6 +302,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         {canEdit && <Button variant={isAdmin ? 'outline' : 'primary'} icon={<IconPlus className="h-4 w-4" />} onClick={() => setEditing({ order, adding: true })}>Adicionar itens</Button>}
                                         {canEdit && <Button variant="outline" icon={<IconEdit className="h-4 w-4" />} onClick={() => setEditing({ order, adding: false })}>Editar</Button>}
                                         {isAdmin && pending && <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" icon={<IconX className="h-4 w-4" />} onClick={() => setDenying(order)}>Negar</Button>}
+                                        {isAdmin && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
+                                            <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
+                                        )}
                                         {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
                                         {!isAdmin && pending && <Button variant="ghost" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Ver</Button>}
                                     </div>
@@ -305,6 +319,24 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         ))}
                                     </ul>
                                 </div>
+                                {(order.returns || []).length > 0 && (
+                                    <div className="border-t border-gray-100 px-4 sm:px-5 py-3 space-y-1.5">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Devoluções ao almoxarifado</p>
+                                        {(order.returns || []).map((r) => (
+                                            <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                                                <span className="text-xs text-gray-500">{dateTimeBR(r.returnedAt)}</span>
+                                                {r.items.map((i, k) => (
+                                                    <span key={k} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                                                        ↩ {describeItem(i.productId, i.quantity, (i.unitType || 'pack') as UnitType)} <span className="text-emerald-700/80">{(i.productId as any)?.name}</span>
+                                                    </span>
+                                                ))}
+                                                {r.reason && <span className="text-xs italic text-gray-500">“{r.reason}”</span>}
+                                                {r.registeredBy?.name && <span className="text-xs text-gray-500">por {r.registeredBy.name}</span>}
+                                                {isAdmin && <button onClick={() => setUndoing({ order, returnId: r.id })} className="ml-auto text-xs font-semibold text-gray-500 hover:text-red-600">Estornar</button>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </Card>
                         );
                     })}
@@ -314,6 +346,16 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
 
             <EditItemsModal order={editing?.order || null} startAdding={!!editing?.adding} onClose={() => setEditing(null)} />
             {viewing && <ReceiptModal order={viewing} onClose={() => setViewing(null)} />}
+            {returning && <ReturnModal order={returning} onClose={() => setReturning(null)} />}
+            <Modal isOpen={!!undoing} onClose={() => setUndoing(null)} size="sm" title="Estornar devolução?"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setUndoing(null)}>Voltar</Button>
+                    <Button variant="danger" loading={busy} onClick={async () => {
+                        if (!undoing) return;
+                        setBusy(true);
+                        try { await removeOrderReturn(undoing.order.id, undoing.returnId); toast.success('Devolução estornada. O estoque foi ajustado.'); setUndoing(null); } finally { setBusy(false); }
+                    }}>Estornar</Button></div>}>
+                <p className="text-sm text-gray-600">Use apenas se a devolução foi lançada por engano. As quantidades serão <b>retiradas novamente do estoque</b>.</p>
+            </Modal>
             <Modal isOpen={!!denying} onClose={() => setDenying(null)} size="sm" title="Negar pedido?"
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDenying(null)}>Voltar</Button><Button variant="danger" loading={busy} onClick={deny}>Negar pedido</Button></div>}>
                 <p className="text-sm text-gray-600">O pedido <b>#{denying && shortId(denying.id)}</b> de <b>{denying?.sectorId?.name}</b> será marcado como negado. Nenhum estoque será alterado.</p>

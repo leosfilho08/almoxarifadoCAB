@@ -10,6 +10,8 @@ const ORDER_POPULATE = [
     { path: 'createdBy', select: 'name username role' },
     { path: 'authorizedBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
+    { path: 'returns.items.productId', select: 'name unit price fractionUnit unitsPerPack' },
+    { path: 'returns.registeredBy', select: 'name username' },
 ];
 
 const orderController = createGenericController(Order, ORDER_POPULATE);
@@ -232,6 +234,150 @@ orderController.addItems = async (req, res, next) => {
 
         const current = order.items.map((i) => ({ productId: String(i.productId), quantity: i.quantity, unitType: i.unitType || 'pack' }));
         await Order.updateOne({ _id: order._id }, { $set: { items: mergeItems([...current, ...newItems]), itemsUpdatedAt: new Date() } });
+        res.json(await findPopulated(order._id));
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+/* ───────────────────────────── DEVOLUÇÕES ─────────────────────────────
+ * Todas as quantidades são comparadas em "unidades básicas":
+ *   item inteiro (pack)  → quantidade × unidades por embalagem
+ *   item fracionado      → quantidade
+ * Assim é possível devolver 28 copos de uma caixa com 48 que foi retirada inteira
+ * (desde que o produto tenha a retirada fracionada configurada).
+ */
+const { perPack } = require('../utils/stock');
+const toUnits = (item, product) => (item.unitType === 'fraction' ? item.quantity : item.quantity * perPack(product));
+
+/** Saldo que ainda pode ser devolvido, por produto (em unidades básicas). */
+const returnableByProduct = (order, productsById) => {
+    const map = new Map();
+    for (const it of order.items || []) {
+        const id = String(it.productId);
+        const p = productsById.get(id);
+        map.set(id, (map.get(id) || 0) + toUnits(it, p));
+    }
+    for (const r of order.returns || []) {
+        for (const it of r.items || []) {
+            const id = String(it.productId);
+            const p = productsById.get(id);
+            map.set(id, (map.get(id) || 0) - toUnits(it, p));
+        }
+    }
+    return map;
+};
+
+const describeUnits = (units, p) => {
+    if (!p) return `${units}`;
+    const size = perPack(p);
+    if (size <= 1) return `${units} ${p.unit}`;
+    const whole = Math.floor(units / size);
+    const rest = units % size;
+    return [whole ? `${whole} ${p.unit}` : '', rest ? `${rest} ${p.fractionUnit}` : ''].filter(Boolean).join(' + ') || `0 ${p.unit}`;
+};
+
+/** POST /orders/:id/returns — registra a devolução e devolve as quantidades ao estoque (admin). */
+orderController.addReturn = async (req, res, next) => {
+    try {
+        const order = await Order.findById(req.params.id).lean();
+        if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
+        if (order.status !== 'Autorizado') {
+            return res.status(400).json({ message: 'Só é possível devolver itens de pedidos autorizados (que já saíram do estoque).' });
+        }
+
+        const items = mergeItems(req.body.items || []);
+        if (!items.length) return res.status(400).json({ message: 'Informe ao menos um item para devolver.' });
+
+        const ids = [...new Set([...order.items.map((i) => String(i.productId)), ...items.map((i) => String(i.productId))])];
+        const products = await Product.find({ _id: { $in: ids } }).select('name unit quantity fractionUnit unitsPerPack looseQuantity').lean();
+        const byId = new Map(products.map((p) => [String(p._id), p]));
+        const available = returnableByProduct(order, byId);
+
+        // Validação: produto pertence ao pedido, unidade permitida e quantidade dentro do saldo
+        const requested = new Map();
+        for (const it of items) {
+            const id = String(it.productId);
+            const p = byId.get(id);
+            if (!p) return res.status(400).json({ message: 'Produto não encontrado no cadastro.' });
+            if (!available.has(id)) return res.status(400).json({ message: `${p.name} não faz parte deste pedido.` });
+            if (it.unitType === 'fraction' && !isFractionable(p)) {
+                return res.status(400).json({ message: `${p.name} não tem retirada fracionada configurada: devolva em ${p.unit} inteiras ou configure a fração no cadastro do produto.` });
+            }
+            requested.set(id, (requested.get(id) || 0) + toUnits(it, p));
+        }
+        for (const [id, units] of requested) {
+            const saldo = available.get(id) || 0;
+            if (units > saldo) {
+                const p = byId.get(id);
+                return res.status(400).json({ message: `${p.name}: devolução maior que o retirado. Máximo para devolver: ${describeUnits(Math.max(0, saldo), p)}.` });
+            }
+        }
+
+        // 1) Registra a devolução com verificação otimista (evita duas devoluções simultâneas do mesmo saldo)
+        const currentCount = (order.returns || []).length;
+        const entry = { _id: new (require('mongoose').Types.ObjectId)(), items, reason: (req.body.reason || '').trim(), returnedAt: new Date(), registeredBy: req.user.id };
+        const pushed = await Order.updateOne(
+            { _id: order._id, $or: [{ returns: { $size: currentCount } }, ...(currentCount === 0 ? [{ returns: { $exists: false } }] : [])] },
+            { $push: { returns: entry } }
+        );
+        if (pushed.modifiedCount !== 1) {
+            return res.status(409).json({ message: 'O pedido foi alterado por outra pessoa. Atualize a tela e tente novamente.' });
+        }
+
+        // 2) Devolve ao estoque: inteiros voltam como embalagens fechadas; frações, como unidades avulsas
+        await Product.bulkWrite(items.map((it) => ({
+            updateOne: {
+                filter: { _id: it.productId },
+                update: { $inc: it.unitType === 'fraction' ? { looseQuantity: it.quantity } : { quantity: it.quantity } },
+            },
+        })));
+
+        res.status(201).json(await findPopulated(order._id));
+    } catch (error) {
+        next(error);
+    }
+};
+
+/** DELETE /orders/:id/returns/:returnId — estorna uma devolução lançada por engano (admin). */
+orderController.removeReturn = async (req, res, next) => {
+    try {
+        const order = await Order.findById(req.params.id).lean();
+        if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
+        const ret = (order.returns || []).find((r) => String(r._id) === String(req.params.returnId));
+        if (!ret) return res.status(404).json({ message: 'Devolução não encontrada.' });
+
+        // Retira novamente do estoque (mesma regra da autorização: avulsas primeiro)
+        const byProduct = new Map();
+        for (const it of ret.items) {
+            const id = String(it.productId);
+            if (!byProduct.has(id)) byProduct.set(id, []);
+            byProduct.get(id).push({ quantity: it.quantity, unitType: it.unitType || 'pack' });
+        }
+        const products = await Product.find({ _id: { $in: [...byProduct.keys()] } }).select('name unit quantity fractionUnit unitsPerPack looseQuantity').lean();
+        const plan = [];
+        for (const p of products) {
+            const sim = simulateWithdrawal(p, byProduct.get(String(p._id)));
+            if (!sim.ok) return res.status(400).json({ message: `Não é possível estornar: o item já foi usado em outro pedido (${sim.reason}).` });
+            plan.push({ p, next: sim });
+        }
+        const applied = [];
+        for (const { p, next } of plan) {
+            const loose = p.looseQuantity || 0;
+            const r = await Product.updateOne(
+                { _id: p._id, quantity: p.quantity, looseQuantity: loose === 0 ? { $in: [0, null] } : loose },
+                { $set: { quantity: next.quantity, looseQuantity: next.looseQuantity } }
+            );
+            if (r.modifiedCount !== 1 && !(p.quantity === next.quantity && loose === next.looseQuantity)) {
+                await Promise.all(applied.map((a) => Product.updateOne({ _id: a._id }, { $set: { quantity: a.quantity, looseQuantity: a.looseQuantity || 0 } })));
+                return res.status(409).json({ message: 'O estoque mudou durante a operação. Atualize a tela e tente novamente.' });
+            }
+            applied.push(p);
+        }
+        // Remove o registro regravando a lista (compatível com qualquer versão do MongoDB)
+        const remaining = (order.returns || []).filter((r) => String(r._id) !== String(ret._id));
+        await Order.updateOne({ _id: order._id }, { $set: { returns: remaining } });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);

@@ -37,7 +37,16 @@ const updateOrderStatusSchema = Joi.object({
     }),
 });
 
+const orderReturnSchema = Joi.object({
+    items: Joi.array().items(orderItemSchema).min(1).required().messages({
+        'array.min': 'Informe ao menos um item para devolver.',
+        'any.required': 'A lista de itens é obrigatória.',
+    }),
+    reason: Joi.string().allow('').max(500).optional(),
+});
+
 module.exports = {
+    orderReturnSchema,
     createOrderSchema,
     updateOrderItemsSchema,
     addOrderItemsSchema,

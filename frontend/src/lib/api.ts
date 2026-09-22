@@ -71,6 +71,12 @@ export const updateOrderItems = (orderId: string, items: OrderItem[], comments?:
 /** Adiciona itens a um pedido PENDENTE (quantidades somadas se o produto já existir). */
 export const addOrderItems = (orderId: string, items: OrderItem[]): Promise<void> =>
     apiFetch(`/orders/${orderId}/items`, { method: 'POST', body: JSON.stringify({ items }) });
+/** Registra devolução de itens de um pedido autorizado (admin). */
+export const addOrderReturn = (orderId: string, items: OrderItem[], reason: string): Promise<any> =>
+    apiFetch(`/orders/${orderId}/returns`, { method: 'POST', body: JSON.stringify({ items, reason }) });
+/** Estorna (desfaz) uma devolução lançada por engano (admin). */
+export const removeOrderReturn = (orderId: string, returnId: string): Promise<any> =>
+    apiFetch(`/orders/${orderId}/returns/${returnId}`, { method: 'DELETE' });
 export const addProductEntry = (entry: any): Promise<any> =>
     apiFetch('/productEntries', { method: 'POST', body: JSON.stringify(entry) });
 export const deleteCategory = (categoryId: string): Promise<null> => apiFetch(`/categories/${categoryId}`, { method: 'DELETE' });
@@ -82,7 +88,8 @@ export interface StockMovementReport {
     topExits: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; ordersCount: number; sectorsCount: number; topSector: string; lastExit: string }[];
     topReplenished: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; replenishments: number; suppliers: string[]; invoices: string[]; lastEntry: string; averagePrice: number; minPrice: number; maxPrice: number }[];
     daily: { date: string; exits: number; entries: number }[];
-    totals: { exitQuantity: number; exitValue: number; exitOrders: number; exitProducts: number; entryQuantity: number; entryValue: number; entryProducts: number; entryDocuments: number };
+    returns?: { orderId: string; date: string; productId: string; productName: string; unit: string; unitLabel: string; quantity: number; unitType: string; packQuantity: number; sectorName: string; reason: string; unitCost: number; unitsPerPack: number; totalValue: number }[];
+    totals: { exitQuantity: number; exitValue: number; exitOrders: number; exitProducts: number; returnQuantity?: number; returnValue?: number; returnCount?: number; entryQuantity: number; entryValue: number; entryProducts: number; entryDocuments: number };
 }
 export const getStockMovementReport = (start: Date, end: Date): Promise<StockMovementReport> =>
     apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);

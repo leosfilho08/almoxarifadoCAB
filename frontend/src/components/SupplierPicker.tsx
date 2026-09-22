@@ -1,0 +1,113 @@
+import React, { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useData } from '../context/DataContext';
+import { SearchSelect } from './ui/SearchSelect';
+import { Modal } from './ui/Modal';
+import { Input } from './ui/Input';
+import { Button } from './ui/Button';
+import { IconPlus } from './ui/Icons';
+import { dateBR } from '../lib/format';
+
+const fmtCnpj = (v?: string) => {
+    const d = (v || '').replace(/\D/g, '');
+    return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : v || '';
+};
+
+interface Props {
+    value: string;
+    onChange: (id: string) => void;
+    label?: string;
+    required?: boolean;
+    disabled?: boolean;
+    /** Mostra a opção "Todos os fornecedores" (para filtros) */
+    allowAll?: boolean;
+    /** Permite cadastrar um fornecedor novo sem sair da tela */
+    allowCreate?: boolean;
+}
+
+/**
+ * Seletor de fornecedores: ordem alfabética, busca por nome, CNPJ, contato, telefone ou e-mail,
+ * usados recentemente no topo, número de notas e data da última compra.
+ */
+export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, allowCreate }) => {
+    const { suppliers, productEntries, addSupplier } = useData();
+    const [creating, setCreating] = useState<null | { name: string; cnpj: string; contactPerson: string; phone: string; email: string }>(null);
+    const [saving, setSaving] = useState(false);
+
+    const stats = useMemo(() => {
+        const m = new Map<string, { count: number; last: number }>();
+        for (const e of productEntries) {
+            const id = e.supplierId?.id;
+            if (!id) continue;
+            const cur = m.get(id) || { count: 0, last: 0 };
+            cur.count++;
+            cur.last = Math.max(cur.last, new Date(e.issueDate).getTime());
+            m.set(id, cur);
+        }
+        return m;
+    }, [productEntries]);
+
+    const options = useMemo(() => suppliers.filter((s) => s.isActive !== false).map((s) => {
+        const st = stats.get(s.id);
+        const cnpj = fmtCnpj(s.cnpj);
+        return {
+            value: s.id,
+            label: s.name,
+            description: [cnpj && `CNPJ ${cnpj}`, s.contactPerson, s.phone].filter(Boolean).join(' · '),
+            meta: st ? `${st.count} NF · ${dateBR(new Date(st.last))}` : 'sem notas',
+            keywords: `${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.email || ''}`,
+        };
+    }), [suppliers, stats]);
+
+    const recent = useMemo(() => [...stats.entries()].sort((a, b) => b[1].last - a[1].last).slice(0, 5).map(([id]) => id), [stats]);
+
+    const save = async () => {
+        if (!creating) return;
+        const { name, contactPerson, phone, email } = creating;
+        if (!name.trim() || !contactPerson.trim() || !phone.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) {
+            toast.error('Preencha nome, contato, telefone e um e-mail válido.');
+            return;
+        }
+        const dup = suppliers.find((s) => s.name.trim().toLowerCase() === name.trim().toLowerCase()
+            || (creating.cnpj && s.cnpj && s.cnpj.replace(/\D/g, '') === creating.cnpj.replace(/\D/g, '')));
+        if (dup) { toast.error(`Já existe um fornecedor com esse nome/CNPJ: ${dup.name}`); onChange(dup.id); setCreating(null); return; }
+        setSaving(true);
+        try {
+            const created = await addSupplier({ ...creating, name: name.trim().toUpperCase(), email: email.trim() } as any);
+            if (created?.id) onChange(created.id);
+            toast.success('Fornecedor cadastrado e selecionado.');
+            setCreating(null);
+        } catch { /* toast já exibido */ } finally { setSaving(false); }
+    };
+
+    return (
+        <>
+            <SearchSelect
+                label={label} required={required} disabled={disabled}
+                value={value} onChange={onChange} options={options} recent={recent}
+                placeholder={allowAll ? 'Todos os fornecedores' : 'Selecione um fornecedor'}
+                searchPlaceholder="Buscar por nome, CNPJ, contato ou e-mail..."
+                clearLabel={allowAll ? 'Todos os fornecedores' : undefined}
+                emptyText="Nenhum fornecedor encontrado."
+                footer={allowCreate ? (close, term) => (
+                    <button type="button" onClick={() => { close(); setCreating({ name: term.toUpperCase(), cnpj: /^\d[\d./-]+$/.test(term) ? term : '', contactPerson: '', phone: '', email: '' }); }}
+                        className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+                        <IconPlus className="h-4 w-4" /> Cadastrar novo fornecedor{term ? ` “${term}”` : ''}
+                    </button>
+                ) : undefined}
+            />
+            <Modal isOpen={!!creating} onClose={() => setCreating(null)} size="md" title="Novo fornecedor" subtitle="Cadastro rápido — pode ser completado depois em Fornecedores"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setCreating(null)} disabled={saving}>Cancelar</Button><Button onClick={save} loading={saving}>Cadastrar e selecionar</Button></div>}>
+                {creating && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input label="Razão social / nome *" containerClassName="sm:col-span-2" value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} autoFocus />
+                        <Input label="CNPJ" value={creating.cnpj} onChange={(e) => setCreating({ ...creating, cnpj: e.target.value })} placeholder="00.000.000/0000-00" />
+                        <Input label="Pessoa de contato *" value={creating.contactPerson} onChange={(e) => setCreating({ ...creating, contactPerson: e.target.value })} />
+                        <Input label="Telefone *" value={creating.phone} onChange={(e) => setCreating({ ...creating, phone: e.target.value })} placeholder="(81) 99999-9999" />
+                        <Input label="E-mail *" type="email" value={creating.email} onChange={(e) => setCreating({ ...creating, email: e.target.value })} />
+                    </div>
+                )}
+            </Modal>
+        </>
+    );
+};

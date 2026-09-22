@@ -4,6 +4,8 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
 import { parseProductEntryXML } from '../lib/api';
+import { SupplierPicker } from '../components/SupplierPicker';
+import { SearchSelect } from '../components/ui/SearchSelect';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -428,7 +430,7 @@ const ProductEntryForm: React.FC<{
     const [isBulkAddModalOpen, setIsBulkAddModalOpen] = useState(false);
     
     // Refs para gerenciamento de foco na adição rápida
-    const productSelectRef = useRef<HTMLSelectElement>(null);
+    const productSelectRef = useRef<any>(null);
 
     useEffect(() => {
         if (entry) {
@@ -458,8 +460,16 @@ const ProductEntryForm: React.FC<{
                 .filter(i => i.productId)
                 .map(i => i.productId.id)
         );
-        return products.filter(p => !itemIds.has(p.id));
+        return products.filter(p => p.isActive !== false && !itemIds.has(p.id));
     }, [products, items]);
+    // Opções do seletor com busca: nome, categoria, estoque e último preço
+    const productOptions = useMemo(() => availableProducts.map((p: Product) => ({
+        value: p.id,
+        label: p.name,
+        description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`,
+        meta: p.price ? `últ. ${Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : undefined,
+        keywords: p.description,
+    })), [availableProducts]);
 
     // Calcular totais
     const subtotal = useMemo(() => {
@@ -658,10 +668,7 @@ const ProductEntryForm: React.FC<{
                         <div className="space-y-5 bg-gray-50/50 p-6 rounded-xl border border-gray-100 shadow-sm">
                             <Input label="Número da Nota Fiscal" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
-                            <Select label="Fornecedor" value={supplierId} onChange={e => setSupplierId(e.target.value)} required disabled={isSaving}>
-                                <option value="" disabled>Selecione um fornecedor</option>
-                                {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </Select>
+                            <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate />
                             <Input label="Observações (Opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
                             
                             <div className="pt-4 border-t border-gray-200 mt-4 text-sm space-y-3">
@@ -703,15 +710,15 @@ const ProductEntryForm: React.FC<{
                                 <div className="flex flex-col md:flex-row items-end gap-4">
                                     <div className="flex-grow w-full">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Buscar Produto</label>
-                                        <Select 
+                                        <SearchSelect
                                             ref={productSelectRef}
-                                            value={currentItemId} 
-                                            onChange={e => handleProductSelect(e.target.value)} 
-                                            className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11"
-                                        >
-                                            <option value="" disabled>Selecione ou digite para buscar...</option>
-                                            {availableProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                        </Select>
+                                            value={currentItemId}
+                                            onChange={handleProductSelect}
+                                            placeholder="Selecione ou digite para buscar..."
+                                            searchPlaceholder="Buscar produto por nome, descrição ou categoria..."
+                                            emptyText="Nenhum produto encontrado. Use “Cadastrar Novo”."
+                                            options={productOptions}
+                                        />
                                     </div>
                                     <div className="w-full md:w-32">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Quantidade</label>
@@ -1356,15 +1363,7 @@ const ProductEntries: React.FC = () => {
                             className="bg-white"
                             icon={<SearchIcon />}
                         />
-                        <Select
-                            label="Fornecedor"
-                            value={filterSupplierId}
-                            onChange={e => setFilterSupplierId(e.target.value)}
-                            className="bg-white"
-                        >
-                            <option value="">Todos os Fornecedores</option>
-                            {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </Select>
+                        <SupplierPicker value={filterSupplierId} onChange={setFilterSupplierId} allowAll />
                         <Input
                             type="date"
                             label="Data Inicial"

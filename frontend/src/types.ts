@@ -40,6 +40,7 @@ export interface Supplier {
     contactPerson: string;
     phone: string;
     email: string;
+    isActive?: boolean;
 }
 
 export enum OrderStatus {
@@ -71,6 +72,16 @@ export interface Order {
     authorizedAt?: Date;
     authorizedBy?: User;
     itemsUpdatedAt?: Date;
+    returns?: OrderReturn[];
+}
+
+/** Devolução de itens de um pedido autorizado (volta ao estoque). */
+export interface OrderReturn {
+    id: string;
+    items: { productId: Product; quantity: number; unitType?: UnitType }[];
+    reason?: string;
+    returnedAt: Date;
+    registeredBy?: User;
 }
 
 export interface Category {

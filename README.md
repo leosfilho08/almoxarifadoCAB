@@ -248,6 +248,22 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 ### Fichas de setor
 *Patrimônio → Fichas de setor*: escolha **Por local** ou **Por setor**, selecione um ou vários, informe o responsável e a gerente (ficam salvos), insira a foto do ambiente (opcional) e imprima. Cada ficha comporta 20 itens por página, com totalização e assinaturas na última página — o mesmo layout da ficha original.
 
+### Devolução de pedidos (total ou parcial)
+Quando parte do material retirado não é usado e volta ao almoxarifado:
+1. *Pedidos → Autorizados* → botão **Devolução** no pedido.
+2. A janela mostra, por produto, o **retirado**, o **já devolvido** e o que **ainda pode voltar**. Informe a quantidade (ou clique em **Tudo**) e o motivo.
+3. Ao confirmar, a quantidade **volta ao estoque** na hora e fica disponível para novos pedidos.
+
+Regras (validadas no servidor):
+* Só pedidos **autorizados** (que já saíram do estoque) aceitam devolução; somente o administrador registra.
+* Não é possível devolver mais do que foi retirado (somando devoluções anteriores).
+* **Parte de uma embalagem** (ex.: 28 copos de 1 caixa com 48) exige a *retirada fracionada* configurada no produto; os 28 copos voltam como unidades avulsas (`9 Caixa + 28 Copo`). Sem a fração, a devolução é em unidades inteiras.
+* **Estornar** desfaz uma devolução lançada por engano (bloqueado se o item já foi usado em outro pedido).
+* Relatórios mostram as devoluções em verde e calculam a **saída líquida**; o comprovante do pedido lista as devoluções. Tudo fica gravado no próprio pedido, portanto **entra nos backups** normalmente.
+
+### Busca de fornecedores e produtos na nota fiscal
+Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
+
 ### Produtos em lista
 *Almoxarifado → Produtos e estoque* agora é uma lista (tabela no computador, lista compacta no celular), com nome completo, sem cortes. Filtros: busca, categoria, ordenação e **Estoque: Todos / Com estoque / Baixo / Sem estoque** (os cartões do topo também filtram ao clicar). O botão **Exportar** gera o CSV do que está filtrado.
 

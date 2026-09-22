@@ -37,31 +37,43 @@ const MovementReport: React.FC = () => {
     }, [range]);
     useEffect(() => { load(); }, [load]);
 
+    // Saídas e devoluções na mesma lista (devolução aparece em verde, com quantidade negativa)
+    const movementRows = useMemo(() => {
+        if (!data) return [] as any[];
+        const rows = [...data.exits.map((e: any) => ({ ...e, movement: 'exit' })), ...(data.returns || []).map((r) => ({ ...r, movement: 'return' }))];
+        return rows.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }, [data]);
+    const netValue = data ? (data.totals.exitValue - (data.totals.returnValue || 0)) : 0;
+
     const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})`;
-    const maxDaily = Math.max(1, ...(data?.daily || []).map((d) => Math.max(d.exits, d.entries)));
+    const maxDaily = Math.max(1, ...(data?.daily || []).map((d: any) => Math.max(d.exits, d.entries, d.returns || 0)));
 
     const exportRows = () => {
         if (!data) return null;
-        if (view === 'exits') return {
-            title: 'Saídas de produtos',
-            headers: ['Data', 'Pedido', 'Setor', 'Solicitante', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
-            align: ['l', 'l', 'l', 'l', 'l', 'r', 'c', 'r', 'r'],
-            rows: data.exits.map((e: any) => [dateBR(e.date), `#${shortId(e.orderId)}`, e.sectorName, e.requesterName, e.productName, e.quantity, e.unitLabel || e.unit,
-                e.unitType === 'fraction' ? brl(e.unitCost / (e.unitsPerPack || 1), 4) : brl(e.unitCost), brl(e.totalValue)]),
-            csv: data.exits.map((e: any) => [dateBR(e.date), shortId(e.orderId), e.sectorName, e.requesterName, e.productName, e.quantity, e.unitLabel || e.unit,
-                csvNum(e.unitType === 'fraction' ? e.unitCost / (e.unitsPerPack || 1) : e.unitCost, 4), csvNum(e.totalValue)]),
-            footer: ['', '', '', '', 'TOTAL', '', '', '', brl(data.totals.exitValue)],
-            csvFooter: ['', '', '', '', 'TOTAL', '', '', '', csvNum(data.totals.exitValue)],
-        };
+        if (view === 'exits') {
+            const sign = (e: any) => (e.movement === 'return' ? -1 : 1);
+            const unitCost = (e: any) => (e.unitType === 'fraction' ? e.unitCost / (e.unitsPerPack || 1) : e.unitCost);
+            return {
+                title: 'Saídas e devoluções de produtos',
+                headers: ['Data', 'Movimento', 'Pedido', 'Setor', 'Solicitante / motivo', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
+                align: ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'c', 'r', 'r'],
+                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : 'Saída', `#${shortId(e.orderId)}`, e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
+                    sign(e) * e.quantity, e.unitLabel || e.unit, brl(unitCost(e), 4), brl(sign(e) * e.totalValue)]),
+                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : 'Saída', shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
+                    sign(e) * e.quantity, e.unitLabel || e.unit, csvNum(unitCost(e), 4), csvNum(sign(e) * e.totalValue)]),
+                footer: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', brl(netValue)],
+                csvFooter: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', csvNum(netValue)],
+            };
+        }
         if (view === 'top-exits') return {
-            title: 'Produtos com mais saída',
-            headers: ['#', 'Produto', 'Saída (equiv.)', 'Unidade', 'Retiradas parciais', 'Pedidos', 'Setores', 'Maior consumidor', 'Estoque atual', 'Valor R$'],
-            align: ['c', 'l', 'r', 'c', 'r', 'r', 'r', 'l', 'r', 'r'],
-            rows: data.topExits.map((t: any, i) => [i + 1, t.productName, fmtQty(t.totalQuantity), t.unit, t.fractionQuantity ? `${t.fractionQuantity} ${t.fractionUnit}` : '-', t.ordersCount, t.sectorsCount, t.topSector,
+            title: 'Produtos com mais saída (líquida de devoluções)',
+            headers: ['#', 'Produto', 'Saída', 'Devolvido', 'Saída líquida', 'Unidade', 'Pedidos', 'Maior consumidor', 'Estoque atual', 'Valor líquido R$'],
+            align: ['c', 'l', 'r', 'r', 'r', 'c', 'r', 'l', 'r', 'r'],
+            rows: data.topExits.map((t: any, i) => [i + 1, t.productName, fmtQty(t.grossQuantity ?? t.totalQuantity), t.returnedQuantity ? fmtQty(t.returnedQuantity) : '-', fmtQty(t.totalQuantity), t.unit, t.ordersCount, t.topSector,
                 `${t.currentStock}${t.looseQuantity ? ` + ${t.looseQuantity} ${t.fractionUnit}` : ''}`, brl(t.totalValue)]),
-            csv: data.topExits.map((t: any, i) => [i + 1, t.productName, csvNum(t.totalQuantity, 3), t.unit, t.fractionQuantity || 0, t.ordersCount, t.sectorsCount, t.topSector, t.currentStock, csvNum(t.totalValue)]),
-            footer: ['', 'TOTAL', fmtQty(data.totals.exitQuantity), '', '', data.totals.exitOrders, '', '', '', brl(data.totals.exitValue)],
-            csvFooter: ['', 'TOTAL', csvNum(data.totals.exitQuantity, 3), '', '', data.totals.exitOrders, '', '', '', csvNum(data.totals.exitValue)],
+            csv: data.topExits.map((t: any, i) => [i + 1, t.productName, csvNum(t.grossQuantity ?? t.totalQuantity, 3), csvNum(t.returnedQuantity || 0, 3), csvNum(t.totalQuantity, 3), t.unit, t.ordersCount, t.topSector, t.currentStock, csvNum(t.totalValue)]),
+            footer: ['', 'TOTAL', fmtQty(data.totals.exitQuantity), fmtQty(data.totals.returnQuantity || 0), fmtQty(data.totals.exitQuantity - (data.totals.returnQuantity || 0)), '', data.totals.exitOrders, '', '', brl(netValue)],
+            csvFooter: ['', 'TOTAL', csvNum(data.totals.exitQuantity, 3), csvNum(data.totals.returnQuantity || 0, 3), csvNum(data.totals.exitQuantity - (data.totals.returnQuantity || 0), 3), '', data.totals.exitOrders, '', '', csvNum(netValue)],
         };
         return {
             title: 'Produtos que mais sofreram reposição',
@@ -79,6 +91,7 @@ const MovementReport: React.FC = () => {
         const t = data.totals;
         const kpis = `<div class="kpis"><div class="kpi"><small>Itens retirados (equiv.)</small><strong>${fmtQty(t.exitQuantity)}</strong></div>
           <div class="kpi"><small>Pedidos atendidos</small><strong>${t.exitOrders}</strong></div><div class="kpi"><small>Valor das saídas</small><strong>${brl(t.exitValue)}</strong></div>
+          <div class="kpi"><small>Devoluções</small><strong>${fmtQty(t.returnQuantity || 0)} (${brl(t.returnValue || 0)})</strong></div>
           <div class="kpi"><small>Itens repostos</small><strong>${fmtQty(t.entryQuantity)}</strong></div><div class="kpi"><small>Valor das reposições</small><strong>${brl(t.entryValue)}</strong></div></div>`;
         printReport(r.title, subtitle, r.headers, r.rows, { align: r.align, footer: r.footer, before: kpis });
     };
@@ -112,21 +125,22 @@ const MovementReport: React.FC = () => {
             {loading && !data ? <Spinner label="Processando relatório no servidor..." /> : data && (
                 <>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={`${data.totals.exitProducts} produto(s)`} icon={<IconArrowDown />} tone="rose" />
-                        <StatCard title="Pedidos atendidos" value={data.totals.exitOrders} description={brl(data.totals.exitValue)} icon={<IconClipboard />} tone="amber" />
+                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={`${data.totals.exitOrders} pedido(s) · ${data.totals.exitProducts} produto(s)`} icon={<IconArrowDown />} tone="rose" />
+                        <StatCard title="Devoluções" value={fmtQty(data.totals.returnQuantity || 0)} description={`${data.totals.returnCount || 0} lançamento(s) · ${brl(data.totals.returnValue || 0)} · líquido ${brl(netValue)}`} icon={<IconClipboard />} tone="sky" />
                         <StatCard title="Reposições" value={fmtQty(data.totals.entryQuantity)} description={`${data.totals.entryDocuments} nota(s) fiscal(is)`} icon={<IconArrowUp />} tone="emerald" />
                         <StatCard title="Valor reposto" value={brl(data.totals.entryValue)} description={`${data.totals.entryProducts} produto(s)`} icon={<IconBox />} tone="sky" />
                     </div>
 
                     {data.daily.length > 0 && (
                         <Card>
-                            <CardHeader title="Movimento diário" subtitle="Barras: saídas (laranja) e reposições (verde)" />
+                            <CardHeader title="Movimento diário" subtitle="Barras: saídas (laranja), devoluções (azul) e reposições (verde)" />
                             <div className="flex items-end gap-1.5 overflow-x-auto px-5 pb-4 pt-6 h-48">
-                                {data.daily.map((d) => (
-                                    <div key={d.date} className="flex min-w-[28px] flex-1 flex-col items-center gap-1" title={`${d.date.split('-').reverse().join('/')}: saídas ${fmtQty(d.exits)} · reposições ${fmtQty(d.entries)}`}>
+                                {data.daily.map((d: any) => (
+                                    <div key={d.date} className="flex min-w-[34px] flex-1 flex-col items-center gap-1" title={`${d.date.split('-').reverse().join('/')}: saídas ${fmtQty(d.exits)} · devoluções ${fmtQty(d.returns || 0)} · reposições ${fmtQty(d.entries)}`}>
                                         <div className="flex h-28 w-full items-end justify-center gap-0.5">
-                                            <div className="w-1/2 max-w-[14px] rounded-t bg-primary-500" style={{ height: `${(d.exits / maxDaily) * 100}%` }} />
-                                            <div className="w-1/2 max-w-[14px] rounded-t bg-emerald-500" style={{ height: `${(d.entries / maxDaily) * 100}%` }} />
+                                            <div className="w-1/3 max-w-[12px] rounded-t bg-primary-500" style={{ height: `${(d.exits / maxDaily) * 100}%` }} />
+                                            <div className="w-1/3 max-w-[12px] rounded-t bg-sky-500" style={{ height: `${((d.returns || 0) / maxDaily) * 100}%` }} />
+                                            <div className="w-1/3 max-w-[12px] rounded-t bg-emerald-500" style={{ height: `${(d.entries / maxDaily) * 100}%` }} />
                                         </div>
                                         <span className="text-[10px] text-gray-500">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
                                     </div>
@@ -138,37 +152,41 @@ const MovementReport: React.FC = () => {
                     <Card>
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
                             <Segmented value={view} onChange={setView} options={[
-                                { value: 'exits', label: `Saídas (${data.exits.length})` },
+                                { value: 'exits', label: `Saídas e devoluções (${movementRows.length})` },
                                 { value: 'top-exits', label: 'Mais saída' },
                                 { value: 'top-replenished', label: 'Mais reposição' },
                             ]} />
                             {loading && <span className="text-xs text-gray-500">Atualizando...</span>}
                         </div>
                         <div className="overflow-x-auto max-h-[60vh]">
-                            {view === 'exits' && (data.exits.length ? (
+                            {view === 'exits' && (movementRows.length ? (
                                 <table className="table-base">
                                     <thead className="sticky top-0"><tr><th>Data</th><th>Pedido</th><th>Setor</th><th>Produto</th><th className="!text-right">Qtd.</th><th className="!text-right">Total</th></tr></thead>
-                                    <tbody>{data.exits.map((e: any, i) => (
-                                        <tr key={i}>
+                                    <tbody>{movementRows.map((e: any, i) => {
+                                        const ret = e.movement === 'return';
+                                        return (
+                                        <tr key={i} className={ret ? 'bg-emerald-50/60' : ''}>
                                             <td className="whitespace-nowrap">{dateBR(e.date)}</td><td>#{shortId(e.orderId)}</td>
-                                            <td>{e.sectorName}<p className="text-xs text-gray-500">{e.requesterName}</p></td>
-                                            <td className="font-medium text-gray-900">{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">retirada parcial ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
-                                            <td className="text-right font-bold whitespace-nowrap">{e.quantity} {e.unitLabel || e.unit}</td>
-                                            <td className="text-right">{brl(e.totalValue)}</td>
-                                        </tr>))}
+                                            <td>{e.sectorName}<p className="text-xs text-gray-500">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : e.requesterName}</p></td>
+                                            <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
+                                            <td className={`text-right font-bold whitespace-nowrap ${ret ? 'text-emerald-700' : ''}`}>{ret ? '−' : ''}{e.quantity} {e.unitLabel || e.unit}</td>
+                                            <td className={`text-right ${ret ? 'text-emerald-700' : ''}`}>{ret ? '−' : ''}{brl(e.totalValue)}</td>
+                                        </tr>); })}
                                     </tbody>
                                 </table>) : <EmptyState title="Nenhuma saída no período" description="Somente pedidos autorizados contam como saída." />)}
 
                             {view === 'top-exits' && (data.topExits.length ? (
                                 <table className="table-base">
-                                    <thead className="sticky top-0"><tr><th>#</th><th>Produto</th><th className="!text-right">Saída</th><th className="!text-right">Pedidos</th><th>Maior consumidor</th><th className="!text-right">Estoque</th><th className="!text-right">Valor</th></tr></thead>
+                                    <thead className="sticky top-0"><tr><th>#</th><th>Produto</th><th className="!text-right">Saída líquida</th><th className="!text-right">Pedidos</th><th>Maior consumidor</th><th className="!text-right">Estoque</th><th className="!text-right">Valor</th></tr></thead>
                                     <tbody>{data.topExits.map((t: any, i) => (
                                         <tr key={t.productId}>
                                             <td className="font-black text-gray-400">{i + 1}</td>
                                             <td className="font-medium text-gray-900">{t.productName}
                                                 <div className="mt-1 h-1.5 w-full max-w-[220px] rounded-full bg-gray-100"><div className="h-1.5 rounded-full bg-primary-500" style={{ width: `${(t.totalQuantity / data.topExits[0].totalQuantity) * 100}%` }} /></div>
                                             </td>
-                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {t.unit}{t.fractionQuantity ? <p className="text-xs font-normal text-primary-700">inclui {t.fractionQuantity} {t.fractionUnit}</p> : null}</td>
+                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {t.unit}
+                                                {t.returnedQuantity ? <p className="text-xs font-normal text-emerald-700">saiu {fmtQty(t.grossQuantity)} · voltou {fmtQty(t.returnedQuantity)}</p> : null}
+                                                {t.fractionQuantity ? <p className="text-xs font-normal text-primary-700">inclui {t.fractionQuantity} {t.fractionUnit}</p> : null}</td>
                                             <td className="text-right">{t.ordersCount}</td><td>{t.topSector}</td>
                                             <td className="text-right whitespace-nowrap">{t.currentStock}{t.looseQuantity ? ` + ${t.looseQuantity} ${t.fractionUnit}` : ''}</td>
                                             <td className="text-right">{brl(t.totalValue)}</td>
@@ -230,6 +248,17 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 if (!exits.has(id)) exits.set(id, []);
                 exits.get(id)!.push({ date: d, qty: toPackQty(p, i.quantity, ut), raw: i.quantity, unitType: ut, doc: `PED #${shortId(o.id)}`, who: o.sectorId?.name || 'N/D', sectorId: refId(o.sectorId) });
             }
+            // Devoluções entram como saída negativa (o material voltou ao estoque)
+            for (const r of o.returns || []) {
+                const rd = new Date(r.returnedAt);
+                for (const i of r.items) {
+                    const id = refId(i.productId); if (!id) continue;
+                    const p = productById.get(id) || (i.productId as Product);
+                    const ut = (i.unitType || 'pack') as UnitType;
+                    if (!exits.has(id)) exits.set(id, []);
+                    exits.get(id)!.push({ date: rd, qty: -toPackQty(p, i.quantity, ut), raw: -i.quantity, unitType: ut, doc: `DEV #${shortId(o.id)}`, who: o.sectorId?.name || 'N/D', sectorId: refId(o.sectorId) });
+                }
+            }
         }
         return { entries, exits };
     };
@@ -283,13 +312,15 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
             let balance = ent.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0) - ex.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0);
             const moves = [
                 ...ent.filter((x) => x.date >= start && x.date <= end).map((x) => ({ ...x, type: 'ENTRADA', in: x.qty, out: 0, label: '' })),
-                ...ex.filter((x) => x.date >= start && x.date <= end).map((x) => ({ ...x, price: 0, type: 'SAÍDA', in: 0, out: x.qty, label: x.unitType === 'fraction' ? `${x.raw} ${p.fractionUnit}` : '' })),
+                ...ex.filter((x) => x.date >= start && x.date <= end).map((x) => x.qty < 0
+                    ? ({ ...x, price: 0, type: 'DEVOLUÇÃO', in: -x.qty, out: 0, label: x.unitType === 'fraction' ? `${-x.raw} ${p.fractionUnit}` : '' })
+                    : ({ ...x, price: 0, type: 'SAÍDA', in: 0, out: x.qty, label: x.unitType === 'fraction' ? `${x.raw} ${p.fractionUnit}` : '' })),
             ].sort((a, b) => a.date.getTime() - b.date.getTime());
             const headers = ['Data', 'Tipo', 'Documento', 'Origem/Destino', 'Entrada', 'Preço NF', 'Saída', 'Saldo'];
             const rows: (string | number)[][] = [[dateBR(start), 'SALDO INICIAL', '-', 'Abertura', '-', '-', '-', fmtQty(balance)]];
             for (const m of moves) {
                 balance += m.in - m.out;
-                rows.push([dateBR(m.date), m.type, m.doc, m.who, m.in ? fmtQty(m.in) : '-', m.price ? brl(m.price, 4) : '-', m.out ? `${fmtQty(m.out)}${m.label ? ` (${m.label})` : ''}` : '-', fmtQty(balance)]);
+                rows.push([dateBR(m.date), m.type, m.doc, m.who, m.in ? `${fmtQty(m.in)}${m.type === 'DEVOLUÇÃO' && m.label ? ` (${m.label})` : ''}` : '-', m.price ? brl(m.price, 4) : '-', m.out ? `${fmtQty(m.out)}${m.label ? ` (${m.label})` : ''}` : '-', fmtQty(balance)]);
             }
             if (format === 'pdf') printReport(`Ficha Kardex — ${p.name}`, `${period} · unidade: ${p.unit}`, headers, rows, { align: ['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r'] });
             else downloadCSV(`kardex_${shortId(p.id)}`, headers, rows);
@@ -318,6 +349,22 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                     a.value = round2(a.value + round2(packQ * (avg.get(id) || p?.price || 0)));
                 }
                 agg.set(sid, a);
+            }
+            for (const o of orders) {
+                if (o.status !== OrderStatus.Authorized) continue;
+                for (const r of o.returns || []) {
+                    const d = new Date(r.returnedAt);
+                    if (d < start || d > end) continue;
+                    const a = agg.get(refId(o.sectorId));
+                    if (!a) continue;
+                    for (const i of r.items) {
+                        const id = refId(i.productId);
+                        const p = productById.get(id);
+                        const packQ = toPackQty(p, i.quantity, (i.unitType || 'pack') as UnitType);
+                        a.items -= i.quantity;
+                        a.value = round2(a.value - round2(packQ * (avg.get(id) || p?.price || 0)));
+                    }
+                }
             }
             const rows = sectors.map((s) => ({ s, a: agg.get(s.id) })).filter((x) => x.a).sort((x, y) => y.a!.value - x.a!.value);
             const total = rows.reduce((t, x) => round2(t + x.a!.value), 0);

@@ -57,11 +57,19 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
             for (const i of o.items) {
                 if (!i.productId) continue;
                 const cur = acc.get(i.productId.id) || { label: i.productId.name, value: 0 };
-                cur.value += i.quantity;
+                cur.value += i.unitType === 'fraction' ? i.quantity / (i.productId.unitsPerPack || 1) : i.quantity;
                 acc.set(i.productId.id, cur);
             }
         }
-        return Array.from(acc.values()).sort((a, b) => b.value - a.value).slice(0, 6);
+        // desconta devoluções (material que voltou ao estoque)
+        for (const o of orders) for (const r of o.returns || []) {
+            if (new Date(r.returnedAt).getTime() < since) continue;
+            for (const i of r.items) {
+                const id = (i.productId as any)?.id; const cur = id && acc.get(id);
+                if (cur) cur.value -= (i.unitType === 'fraction' ? i.quantity / ((i.productId as any)?.unitsPerPack || 1) : i.quantity);
+            }
+        }
+        return Array.from(acc.values()).map((x) => ({ ...x, value: Math.round(x.value * 100) / 100 })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 6);
     }, [orders]);
 
     const priceVariations = useMemo(() => {
