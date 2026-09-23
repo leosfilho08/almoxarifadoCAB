@@ -144,7 +144,8 @@ const Labels: React.FC = () => {
                 } else {
                     const p = patById.get(item.id);
                     if (!p) continue;
-                    const qr = opts.qr ? await qrDataUrl(`CAB PATRIMÔNIO ${p.tagNumber} | ${p.name} | ${refName(p.location, '')}`, 220) : undefined;
+                    // Link para a página pública do bem (pelo nº da etiqueta: continua válido mesmo após restaurar backup ou reimportar)
+                    const qr = opts.qr ? await qrDataUrl(`${origin}/public/patrimonio/${encodeURIComponent(p.tagNumber)}`, 220) : undefined;
                     d = { kind: 'patrimony', title: p.name, code: p.tagNumber, location: opts.category ? refName(p.location, '') : undefined, qr };
                 }
                 if (d) for (let i = 0; i < copies; i++) out.push(d);
@@ -172,7 +173,7 @@ const Labels: React.FC = () => {
         return () => ro.disconnect();
     }, [format.pageW]);
 
-    const usesQrLink = opts.qr && (mode === 'product' || mode === 'shelf');
+    const usesQrLink = opts.qr && (mode === 'product' || mode === 'shelf' || mode === 'patrimony');
     const print = () => {
         if (!labels.length) { toast.error('Selecione ao menos um item.'); return; }
         if (usesQrLink && qrBase.isLocal && !window.confirm(`O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\n\nOutros aparelhos não conseguirão abrir. Deseja imprimir mesmo assim?`)) return;
@@ -189,7 +190,7 @@ const Labels: React.FC = () => {
         shelf: { title: 'Prateleira', desc: 'Nome do produto em letras grandes, categoria e quantidade (ex.: DETERGENTE NEUTRO · 4 UND) para fixar na prateleira.' },
         product: { title: 'Produto (QR Code)', desc: 'Identificação do item com QR Code — ao ler, abre a ficha pública do produto (e do pedido, se escolhido).' },
         plate: { title: 'Placa de categoria', desc: 'Placa grande com o nome da categoria para o topo da estante (ex.: LIMPEZA · Estante 3).' },
-        patrimony: { title: 'Patrimônio', desc: 'Plaqueta com o número de tombamento, nome do bem e local.' },
+        patrimony: { title: 'Patrimônio', desc: 'Plaqueta com o número de tombamento, nome do bem e local. O QR Code abre a ficha pública do bem (local, setor, responsável e situação).' },
     };
 
     return (

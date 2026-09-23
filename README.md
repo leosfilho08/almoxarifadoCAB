@@ -272,7 +272,7 @@ Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora
 * **Prateleira:** nome do produto em letras grandes, categoria e quantidade em destaque (ex.: `DETERGENTE NEUTRO · 4 UND`). A quantidade pode ser o **estoque atual**, um valor **definido** item a item ou ficar **em branco** para anotar à mão. Campo **Local** (ex.: Estante 2 · Prateleira B) geral ou por item.
 * **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado.
 * **Placa de categoria:** placa A4 com o nome da categoria para o topo da estante.
-* **Patrimônio:** plaqueta com tombamento, nome e local.
+* **Patrimônio:** plaqueta com tombamento, nome e local. O QR Code abre a **ficha pública do bem** (`/public/patrimonio/<tombamento>`) com setor, local, responsável, classificação contábil, nota fiscal, data de aquisição e últimas movimentações — sem login e sem exibir valores financeiros.
 * Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
 * **Começar na etiqueta nº** reaproveita folhas já usadas; **Calibrar impressora** corrige deslocamentos (fica salvo); **Contorno para recorte** para imprimir em papel comum.
 * O tamanho da letra se ajusta sozinho ao espaço, sem cortar palavras.

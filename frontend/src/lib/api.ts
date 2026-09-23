@@ -140,3 +140,16 @@ export const getPublicLabel = (productId: string, orderId?: string | null) =>
         if (!r.ok) throw new Error(data.message || 'Etiqueta não encontrada.');
         return data;
     });
+
+export interface PublicPatrimony {
+    patrimony: { id: string; tagNumber: string; name: string; description: string; status: string; quantity: number; classification: string; invoiceNumber: string;
+        acquisitionDate: string | null; sectorName: string; locationName: string; responsibleName: string; notes: string; updatedAt?: string | null };
+    movements: { id: string; status: string; createdAt: string; from: string; to: string; reason: string }[];
+}
+/** Dados públicos de um bem (QR Code da plaqueta). Aceita ID ou número da etiqueta. */
+export const getPublicPatrimony = (key: string): Promise<PublicPatrimony> =>
+    fetch(`${BASE_URL}/public/patrimony/${encodeURIComponent(key)}`).then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.message || 'Bem patrimonial não encontrado.');
+        return data;
+    });

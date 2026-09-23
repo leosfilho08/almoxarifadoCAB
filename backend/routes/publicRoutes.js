@@ -1,6 +1,8 @@
 const express = require('express');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
+const Patrimony = require('../models/Patrimony');
+const PatrimonyMovement = require('../models/PatrimonyMovement');
 
 const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
@@ -17,6 +19,64 @@ router.get('/config', (req, res) => {
         source, // 'env' = definido no .env | 'auto' = detectado | 'none'
         candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `http://${a.address}${port === 80 ? '' : `:${port}`}` })),
     });
+});
+
+/**
+ * GET /public/patrimony/:tag — ficha pública de um bem patrimonial (QR Code da plaqueta).
+ * Aceita o número de tombamento (etiqueta) ou o id interno.
+ * Não expõe valores financeiros: a plaqueta pode ser lida por qualquer pessoa.
+ */
+router.get('/patrimony/:tag', async (req, res, next) => {
+    try {
+        const raw = decodeURIComponent(String(req.params.tag || '')).trim();
+        if (!raw) return res.status(404).json({ message: 'Etiqueta inválida.' });
+
+        const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const filter = /^[a-f0-9]{24}$/i.test(raw)
+            ? { $or: [{ _id: raw }, { tagNumber: raw }] }
+            : { tagNumber: new RegExp(`^${escaped}$`, 'i') };
+
+        const bem = await Patrimony.findOne(filter)
+            .populate('sector', 'name')
+            .populate('location', 'name')
+            .populate('responsible', 'name email phone')
+            .lean();
+
+        if (!bem) return res.status(404).json({ message: 'Bem patrimonial não encontrado.' });
+
+        // Últimas movimentações autorizadas (histórico simples do bem)
+        const movimentacoes = await PatrimonyMovement.find({ patrimonyId: bem._id })
+            .sort({ createdAt: -1 }).limit(5)
+            .populate('originSector', 'name').populate('destinationSector', 'name').lean();
+
+        res.json({
+            patrimony: {
+                id: String(bem._id),
+                tagNumber: bem.tagNumber,
+                name: bem.name,
+                description: bem.description,
+                classification: bem.classification || '',
+                status: bem.status,
+                quantity: bem.quantity,
+                acquisitionDate: bem.acquisitionDate,
+                invoiceNumber: bem.invoiceNumber || '',
+                sectorName: bem.sector?.name || 'Não informado',
+                locationName: bem.location?.name || 'Não informado',
+                responsibleName: bem.responsible?.name || 'Não informado',
+                notes: bem.notes || '',
+            },
+            movements: movimentacoes.map((m) => ({
+                id: String(m._id),
+                status: m.status,
+                createdAt: m.createdAt,
+                from: m.originSector?.name || '-',
+                to: m.destinationSector?.name || '-',
+                reason: m.reason || '',
+            })),
+        });
+    } catch (error) {
+        next(error);
+    }
 });
 
 /**
@@ -75,6 +135,60 @@ router.get('/label/:productId', async (req, res, next) => {
             order: orderInfo
         });
 
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * GET /public/patrimony/:key — dados PÚBLICOS de um bem patrimonial (QR Code da plaqueta).
+ * :key pode ser o ID do bem ou o número da etiqueta (tombamento).
+ * Não expõe valor, e-mail ou telefone: a página abre sem login para qualquer aparelho da rede.
+ */
+router.get('/patrimony/:key', async (req, res, next) => {
+    try {
+        const Patrimony = require('../models/Patrimony');
+        const PatrimonyMovement = require('../models/PatrimonyMovement');
+        const key = String(req.params.key || '').trim();
+        const populate = [
+            { path: 'sector', select: 'name' },
+            { path: 'location', select: 'name' },
+            { path: 'responsible', select: 'name' },
+        ];
+        let bem = null;
+        if (/^[a-f0-9]{24}$/i.test(key)) bem = await Patrimony.findById(key).populate(populate).lean();
+        if (!bem) bem = await Patrimony.findOne({ tagNumber: key }).populate(populate).lean();
+        if (!bem) return res.status(404).json({ message: 'Bem patrimonial não encontrado. A etiqueta pode ter sido substituída.' });
+
+        const movimentos = await PatrimonyMovement.find({ patrimonyId: bem._id, status: 'Autorizado' })
+            .sort({ createdAt: -1 }).limit(5)
+            .populate([{ path: 'originSector', select: 'name' }, { path: 'destinationSector', select: 'name' }])
+            .lean();
+
+        res.json({
+            patrimony: {
+                id: String(bem._id),
+                tagNumber: bem.tagNumber,
+                name: bem.name,
+                description: bem.description && bem.description !== bem.name ? bem.description : '',
+                status: bem.status,
+                quantity: bem.quantity || 1,
+                classification: bem.classification || '',
+                invoiceNumber: bem.invoiceNumber || '',
+                acquisitionDate: bem.acquisitionDate || null,
+                sectorName: bem.sector ? bem.sector.name : '',
+                locationName: bem.location ? bem.location.name : '',
+                responsibleName: bem.responsible ? bem.responsible.name : '',
+                notes: bem.status === 'Baixado' ? (bem.notes || '') : '',
+                updatedAt: bem.updatedAt || null,
+            },
+            movements: movimentos.map((m) => ({
+                date: m.createdAt,
+                from: m.originSector ? m.originSector.name : '',
+                to: m.destinationSector ? m.destinationSector.name : '',
+                reason: m.reason || '',
+            })),
+        });
     } catch (error) {
         next(error);
     }

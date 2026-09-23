@@ -8,6 +8,7 @@ import logo from './logo-cab.png';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PublicLabelView = lazy(() => import('./pages/PublicLabelView'));
+const PublicPatrimonyView = lazy(() => import('./pages/PublicPatrimonyView'));
 
 const LoadingScreen: React.FC<{ text?: string }> = ({ text = 'Carregando dados...' }) => (
     <div className="min-h-screen flex items-center justify-center bg-app">
@@ -51,7 +52,15 @@ const ThemedToaster: React.FC = () => {
 };
 
 const App: React.FC = () => {
-    // Rota pública: QR Code das etiquetas (/public/label/:id) — sem login
+    // Rota pública: QR Code da plaqueta de patrimônio (/public/patrimonio/:tombamento) — sem login
+    if (window.location.pathname.startsWith('/public/patrimonio/')) {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Carregando bem patrimonial..." />}><PublicPatrimonyView /></Suspense>
+            </ThemeProvider>
+        );
+    }
+    // Rota pública: QR Code das etiquetas de produto (/public/label/:id) — sem login
     if (window.location.pathname.startsWith('/public/label/')) {
         return (
             <ThemeProvider>
