@@ -8,6 +8,7 @@ const productSchema = new mongoose.Schema({
     unit: { type: String, required: true },
     price: { type: Number, min: 0, default: 0 },
     // Retirada fracionada (ex.: unit "Pacote", fractionUnit "Folha", unitsPerPack 50)
+    barcode: { type: String, trim: true, default: '' }, // EAN/GTIN — permite lançar com leitor de código de barras
     fractionUnit: { type: String, trim: true, default: '' },
     unitsPerPack: { type: Number, min: 1, default: 1 },
     looseQuantity: { type: Number, min: 0, default: 0 }, // frações avulsas de embalagens abertas
@@ -17,5 +18,6 @@ const productSchema = new mongoose.Schema({
 productSchema.index({ name: 'text', description: 'text' });
 productSchema.index({ name: 1 });
 productSchema.index({ category: 1 });
+productSchema.index({ barcode: 1 });
 
 module.exports = mongoose.model('Product', productSchema);

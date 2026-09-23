@@ -17,6 +17,8 @@ router.route('/')
 
 router.post('/parse-xml', upload.single('file'), xmlImportController.parseXML);
 router.post('/finalize-import', xmlImportController.finalizeImport);
+router.post('/parse-key', xmlImportController.parseAccessKey);           // chave de acesso do cupom
+router.get('/by-barcode/:code', xmlImportController.findByBarcode);      // leitor de código de barras
 
 router.route('/:id')
     .get(productEntryController.getById)

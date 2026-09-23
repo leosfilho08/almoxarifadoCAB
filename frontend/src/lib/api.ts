@@ -130,6 +130,20 @@ export const parseProductEntryXML = (file: File): Promise<any> => {
     formData.append('file', file);
     return apiFetch('/productEntries/parse-xml', { method: 'POST', body: formData });
 };
+export interface AccessKeyInfo {
+    ok: boolean; key: string; state: string; documentType: 'NF-e' | 'NFC-e' | 'Cupom';
+    model: string; series: string; number: string; cnpj: string; cnpjFormatted: string; issueMonth: string;
+    supplier: { id: string; name: string; tradeName: string } | null;
+    duplicate: { id: string; invoiceNumber: string; issueDate: string } | null;
+}
+/** Lê a chave de acesso do cupom/NF-e (digitada ou colada do link do QR Code). */
+export const parseAccessKey = (key: string): Promise<AccessKeyInfo> =>
+    apiFetch('/productEntries/parse-key', { method: 'POST', body: JSON.stringify({ key }) });
+
+/** Busca um produto pelo código de barras (leitor). */
+export const findProductByBarcode = (code: string): Promise<any> =>
+    apiFetch(`/productEntries/by-barcode/${encodeURIComponent(code)}`);
+
 export const finalizeProductEntryImport = (data: any): Promise<any> =>
     apiFetch('/productEntries/finalize-import', { method: 'POST', body: JSON.stringify(data) });
 

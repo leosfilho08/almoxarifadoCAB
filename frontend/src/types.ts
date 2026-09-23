@@ -20,6 +20,8 @@ export interface Product {
     unit: string;
     price?: number;
     isActive?: boolean;
+    /** Código de barras (EAN/GTIN) — permite lançar com leitor */
+    barcode?: string;
     /** Retirada fracionada: unidade menor (ex.: "Folha") */
     fractionUnit?: string;
     /** Quantas frações há em 1 unidade de estoque (ex.: 50 folhas por pacote) */
@@ -35,7 +37,8 @@ export interface Sector {
 
 export interface Supplier {
     id: string;
-    name: string;
+    name: string;          // razão social
+    tradeName?: string;    // nome fantasia
     cnpj?: string;
     contactPerson: string;
     phone: string;
@@ -119,6 +122,8 @@ export interface ProductEntry {
     notes?: string;
     discount?: number;
     totalValue?: number;
+    documentType?: 'NF-e' | 'NFC-e' | 'Cupom' | 'Manual';
+    accessKey?: string;
     createdAt: Date;
     registeredByUserId?: User; // Será populado
 }

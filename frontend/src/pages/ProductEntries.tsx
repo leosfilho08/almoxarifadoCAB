@@ -5,6 +5,9 @@ import { useAuth } from '../context/AuthContext';
 import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
 import { parseProductEntryXML } from '../lib/api';
 import { SupplierPicker } from '../components/SupplierPicker';
+import toast from 'react-hot-toast';
+import { FiscalCouponBox } from '../components/FiscalCouponBox';
+import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced } from '../components/ui/Common';
 import { SearchSelect } from '../components/ui/SearchSelect';
@@ -426,6 +429,11 @@ const ProductEntryForm: React.FC<{
     const [items, setItems] = useState<ProductEntryItem[]>([]);
     const [discount, setDiscount] = useState(0);
     const [isSaving, setIsSaving] = useState(false);
+    // Documento fiscal de origem (cupom/NF-e lidos pela chave de acesso)
+    const [accessKey, setAccessKey] = useState('');
+    const [documentType, setDocumentType] = useState<'NF-e' | 'NFC-e' | 'Cupom' | 'Manual'>('Manual');
+    const [documentTotal, setDocumentTotal] = useState<number | ''>('');   // total impresso no cupom (conferência)
+    const [barcode, setBarcode] = useState('');
     
     // Controle de "Páginas" do formulário
     const [showNewProductForm, setShowNewProductForm] = useState(false);
@@ -442,6 +450,9 @@ const ProductEntryForm: React.FC<{
             setNotes(entry.notes || '');
             setItems(entry.items);
             setDiscount(entry.discount || 0);
+            setAccessKey((entry as any).accessKey || '');
+            setDocumentType((entry as any).documentType || 'Manual');
+            setDocumentTotal((entry as any).totalValue ?? '');
         } else {
             setInvoiceNumber('');
             setSupplierId('');
@@ -449,6 +460,9 @@ const ProductEntryForm: React.FC<{
             setNotes('');
             setItems([]);
             setDiscount(0);
+            setAccessKey('');
+            setDocumentType('Manual');
+            setDocumentTotal('');
         }
     }, [entry]);
 
@@ -470,7 +484,7 @@ const ProductEntryForm: React.FC<{
         label: p.name,
         description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`,
         meta: p.price ? `últ. ${Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : undefined,
-        keywords: p.description,
+        keywords: `${p.description} ${p.barcode || ''}`,
     })), [availableProducts]);
 
     // Calcular totais
@@ -576,7 +590,9 @@ const ProductEntryForm: React.FC<{
                 items: itemsWithIds, 
                 notes,
                 discount,
-                totalValue
+                totalValue,
+                accessKey,
+                documentType,
             };
             
             const entryData = entry 
@@ -659,6 +675,22 @@ const ProductEntryForm: React.FC<{
                     </div>
                 </div>
 
+                <div className="mb-6">
+<FiscalCouponBox
+                        disabled={isSaving}
+                        accessKey={accessKey}
+                        onApply={(info, dia) => {
+                            setAccessKey(info.key);
+                            setDocumentType(info.documentType);
+                            setInvoiceNumber(info.number);
+                            setIssueDate(dia);
+                            if (info.supplier) setSupplierId(info.supplier.id);
+                            else toast.error(`Fornecedor com CNPJ ${info.cnpjFormatted} não cadastrado — use “Cadastrar novo fornecedor”.`, { duration: 7000 });
+                        }}
+                        onClear={() => { setAccessKey(''); setDocumentType('Manual'); }}
+                    />
+                </div>
+
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
                     {/* Coluna 1: Dados da Nota (Step 1) */}
                     <div className="xl:col-span-4 space-y-6">
@@ -668,10 +700,22 @@ const ProductEntryForm: React.FC<{
                         </div>
                         
                         <div className="space-y-5 bg-gray-50/50 p-6 rounded-xl border border-gray-100 shadow-sm">
-                            <Input label="Número da Nota Fiscal" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
+
+                            <Input label="Número da Nota Fiscal / Cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
                             <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate />
+                            <div>
+                                <Input label="Total impresso no documento (conferência)" type="number" step="0.01" min="0" value={documentTotal}
+                                    onChange={e => setDocumentTotal(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving} placeholder="Opcional — ex.: 128,40" />
+                                {documentTotal !== '' && items.length > 0 && (() => {
+                                    const diff = Math.round((totalValue - Number(documentTotal)) * 100) / 100;
+                                    return Math.abs(diff) < 0.01
+                                        ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-700">✔ Confere com os itens lançados</p>
+                                        : <p className="mt-1 text-xs font-bold text-amber-700">Diferença de {Math.abs(diff).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} {diff > 0 ? '(itens acima do documento)' : '(faltam itens ou valores)'}</p>;
+                                })()}
+                            </div>
                             <Input label="Observações (Opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
+                            {accessKey && <p className="break-all rounded-lg bg-gray-50 px-3 py-2 text-[11px] text-gray-500">Chave {documentType}: <span className="font-mono">{accessKey}</span></p>}
                             
                             <div className="pt-4 border-t border-gray-200 mt-4 text-sm space-y-3">
                                 <div className="flex justify-between text-gray-600">
@@ -709,6 +753,31 @@ const ProductEntryForm: React.FC<{
                             
                             {/* Formulário de Adição Rápida de Item */}
                              <div className="bg-slate-50 p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm">
+                                <div className="mb-3 flex items-center gap-2">
+                                    <input
+                                        value={barcode}
+                                        onChange={e => setBarcode(e.target.value)}
+                                        onKeyDown={async e => {
+                                            if (e.key !== 'Enter') return;
+                                            e.preventDefault();
+                                            const code = barcode.trim();
+                                            if (!code) return;
+                                            try {
+                                                const prod = await findProductByBarcode(code);
+                                                handleProductSelect(prod.id);
+                                                setBarcode('');
+                                                toast.success(`${prod.name} selecionado — informe a quantidade.`);
+                                            } catch (err: any) {
+                                                toast.error(err.message || 'Produto não encontrado pelo código de barras.');
+                                            }
+                                        }}
+                                        placeholder="Leitor de código de barras: bipe aqui (ou digite o EAN e tecle Enter)"
+                                        className="field font-mono text-sm"
+                                        inputMode="numeric"
+                                        aria-label="Código de barras"
+                                        disabled={isSaving}
+                                    />
+                                </div>
                                 <div className="grid grid-cols-2 md:flex md:flex-row md:items-end gap-3 md:gap-4">
                                     <div className="col-span-2 md:flex-grow md:w-full min-w-0">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Buscar Produto</label>

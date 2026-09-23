@@ -31,7 +31,7 @@ interface Props {
  */
 export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, allowCreate }) => {
     const { suppliers, productEntries, addSupplier } = useData();
-    const [creating, setCreating] = useState<null | { name: string; cnpj: string; contactPerson: string; phone: string; email: string }>(null);
+    const [creating, setCreating] = useState<null | { name: string; tradeName: string; cnpj: string; contactPerson: string; phone: string; email: string }>(null);
     const [saving, setSaving] = useState(false);
 
     const stats = useMemo(() => {
@@ -52,10 +52,10 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
         const cnpj = fmtCnpj(s.cnpj);
         return {
             value: s.id,
-            label: s.name,
-            description: [cnpj && `CNPJ ${cnpj}`, s.contactPerson, s.phone].filter(Boolean).join(' · '),
+            label: s.tradeName || s.name,
+            description: [s.tradeName ? s.name : '', cnpj && `CNPJ ${cnpj}`, s.contactPerson].filter(Boolean).join(' · '),
             meta: st ? `${st.count} NF · ${dateBR(new Date(st.last))}` : 'sem notas',
-            keywords: `${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.email || ''}`,
+            keywords: `${s.tradeName || ''} ${s.name} ${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.email || ''} ${s.phone || ''}`,
         };
     }), [suppliers, stats]);
 
@@ -90,7 +90,7 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
                 clearLabel={allowAll ? 'Todos os fornecedores' : undefined}
                 emptyText="Nenhum fornecedor encontrado."
                 footer={allowCreate ? (close, term) => (
-                    <button type="button" onClick={() => { close(); setCreating({ name: term.toUpperCase(), cnpj: /^\d[\d./-]+$/.test(term) ? term : '', contactPerson: '', phone: '', email: '' }); }}
+                    <button type="button" onClick={() => { close(); setCreating({ name: term.toUpperCase(), tradeName: '', cnpj: /^\d[\d./-]+$/.test(term) ? term : '', contactPerson: '', phone: '', email: '' }); }}
                         className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50">
                         <IconPlus className="h-4 w-4" /> Cadastrar novo fornecedor{term ? ` “${term}”` : ''}
                     </button>
@@ -101,6 +101,7 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
                 {creating && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Razão social / nome *" containerClassName="sm:col-span-2" value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} autoFocus />
+                        <Input label="Nome fantasia" containerClassName="sm:col-span-2" value={creating.tradeName} onChange={(e) => setCreating({ ...creating, tradeName: e.target.value })} placeholder="Como a empresa é conhecida" />
                         <Input label="CNPJ" value={creating.cnpj} onChange={(e) => setCreating({ ...creating, cnpj: e.target.value })} placeholder="00.000.000/0000-00" />
                         <Input label="Pessoa de contato *" value={creating.contactPerson} onChange={(e) => setCreating({ ...creating, contactPerson: e.target.value })} />
                         <Input label="Telefone *" value={creating.phone} onChange={(e) => setCreating({ ...creating, phone: e.target.value })} placeholder="(81) 99999-9999" />

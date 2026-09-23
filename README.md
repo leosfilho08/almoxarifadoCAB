@@ -261,8 +261,20 @@ Regras (validadas no servidor):
 * **Estornar** desfaz uma devolução lançada por engano (bloqueado se o item já foi usado em outro pedido).
 * Relatórios mostram as devoluções em verde e calculam a **saída líquida**; o comprovante do pedido lista as devoluções. Tudo fica gravado no próprio pedido, portanto **entra nos backups** normalmente.
 
+### Lançamento rápido de cupom fiscal (NFC-e) e NF-e
+Na tela *Entradas → nova entrada*, o quadro **“Cupom fiscal / NF-e — preencher pela chave”** evita digitação:
+1. **Cole o link do QR Code**, **digite os 44 dígitos** da chave impressa no rodapé do cupom ou use **Foto do QR** (tira/escolhe uma foto e o sistema lê o código — funciona sem HTTPS, ao contrário da câmera ao vivo).
+2. O sistema confere o dígito verificador e preenche **fornecedor (pelo CNPJ)**, **número**, **série** e **mês** do documento. O dia é confirmado por você.
+3. Se a mesma chave já tiver sido lançada, aparece o aviso **“já existe um lançamento com esta chave”** — evita duplicar o estoque.
+4. A chave e o tipo (NF-e / NFC-e) ficam gravados na entrada.
+
+Outros ganhos de velocidade:
+* **Leitor de código de barras:** bipe o EAN no campo do topo de “Adicionar itens” e o produto é selecionado (cadastre o EAN no produto em *Produtos → Código de barras*). O XML também grava o EAN automaticamente.
+* **Conferência do total:** informe o valor impresso no documento e o sistema mostra na hora se bate com os itens lançados, ou a diferença.
+* **Importação de XML:** continua sendo o caminho mais completo (traz também os itens) e aceita NF-e (modelo 55) e NFC-e (modelo 65).
+
 ### Busca de fornecedores e produtos na nota fiscal
-Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
+Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **nome fantasia**, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
 
 ### Produtos em lista
 *Almoxarifado → Produtos e estoque* agora é uma lista (tabela no computador, lista compacta no celular), com nome completo, sem cortes. Filtros: busca, categoria, ordenação e **Estoque: Todos / Com estoque / Baixo / Sem estoque** (os cartões do topo também filtram ao clicar). O botão **Exportar** gera o CSV do que está filtrado.

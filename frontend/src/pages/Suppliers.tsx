@@ -30,6 +30,7 @@ const IconID = () => (
 
 const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supplier, 'id'> | Supplier) => Promise<void>; onCancel: () => void; }> = ({ supplier, onSave, onCancel }) => {
     const [name, setName] = useState(supplier?.name || '');
+    const [tradeName, setTradeName] = useState(supplier?.tradeName || '');
     const [cnpj, setCnpj] = useState(supplier?.cnpj || '');
     const [contactPerson, setContactPerson] = useState(supplier?.contactPerson || '');
     const [phone, setPhone] = useState(supplier?.phone || '');
@@ -40,7 +41,8 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
         e.preventDefault();
         setIsSaving(true);
         try {
-            const supplierData = { name, cnpj, contactPerson, phone, email };
+            const supplierData = { name,
+            tradeName, cnpj, contactPerson, phone, email };
             await onSave(supplier ? { ...supplier, ...supplierData } : supplierData);
         } finally {
             setIsSaving(false);
@@ -62,6 +64,16 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
                             required 
                             disabled={isSaving} 
                             placeholder="Ex: Papelaria Modelo Ltda"
+                        />
+                    </div>
+                    <div className="md:col-span-2">
+                        <Input
+                            label="Nome Fantasia"
+                            value={tradeName}
+                            onChange={e => setTradeName(e.target.value)}
+                            disabled={isSaving}
+                            placeholder="Ex: Papelaria Modelo (nome pelo qual é conhecida)"
+                            hint="Aparece nas listas e na busca; é preenchido automaticamente ao importar NF-e ou cupom fiscal."
                         />
                     </div>
                     <Input 
@@ -270,7 +282,7 @@ const Suppliers: React.FC = () => {
             </div>
 
             <Card className="p-3 sm:p-4 space-y-3">
-                <Input placeholder="Buscar por nome, CNPJ, contato, telefone ou e-mail..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar fornecedor" />
+                <Input placeholder="Buscar por nome, fantasia, CNPJ, contato ou e-mail..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar fornecedor" />
                 <PageBar page={pg.page} totalPages={pg.totalPages} perPage={pg.perPage} total={pg.total} onPageChange={pg.setPage} label="fornecedores" />
                 {!filteredSuppliers.length && <p className="py-6 text-center text-sm text-gray-500">Nenhum fornecedor encontrado.</p>}
             </Card>
@@ -291,7 +303,8 @@ const Suppliers: React.FC = () => {
                             {pg.pageItems.map(supplier => (
                                 <tr key={supplier.id} className="hover:bg-blue-50/40 transition-colors group">
                                     <td className="px-4 py-4">
-                                        <div className="text-sm font-bold text-gray-800 truncate" title={supplier.name}>{supplier.name}</div>
+                                        <div className="text-sm font-bold text-gray-800 truncate" title={supplier.name}>{supplier.tradeName || supplier.name}</div>
+                                        {supplier.tradeName && <div className="text-xs text-gray-500 truncate" title={supplier.name}>{supplier.name}</div>}
                                         <div className="text-[10px] text-gray-400 font-mono mt-0.5">{supplier.cnpj || 'CNPJ não informado'}</div>
                                     </td>
                                     <td className="px-4 py-4">
@@ -336,7 +349,8 @@ const Suppliers: React.FC = () => {
                     <Card key={supplier.id} className="p-4 relative">
                         <div className="flex justify-between items-start mb-4">
                             <div>
-                                <h3 className="font-bold text-gray-900 break-words">{supplier.name}</h3>
+                                <h3 className="font-bold text-gray-900 break-words">{supplier.tradeName || supplier.name}</h3>
+                                {supplier.tradeName && <p className="text-xs text-gray-500 break-words">{supplier.name}</p>}
                                 <p className="text-[10px] text-gray-400 font-mono">{supplier.cnpj || 'Sem CNPJ'}</p>
                             </div>
                             <div className="flex gap-1">

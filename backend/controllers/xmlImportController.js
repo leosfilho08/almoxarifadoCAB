@@ -4,6 +4,10 @@ const Supplier = require('../models/Supplier');
 const Category = require('../models/Category');
 const ProductEntry = require('../models/ProductEntry');
 const mongoose = require('mongoose');
+const { parseKey, extractKey } = require('../utils/fiscalKey');
+
+const onlyDigits = (v) => String(v || '').replace(/\D/g, '');
+const normalizeName = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const xmlImportController = {
     /**
@@ -22,10 +26,12 @@ const xmlImportController = {
             });
             const jsonObj = parser.parse(xmlData);
 
-            // NFe can be inside nfeProc or root NFe
-            const nfe = jsonObj.nfeProc ? jsonObj.nfeProc.NFe : jsonObj.NFe;
+            // Aceita NF-e (modelo 55) e NFC-e / cupom fiscal eletrônico (modelo 65),
+            // com ou sem o envelope de processamento (nfeProc)
+            const nfeRaw = jsonObj.nfeProc?.NFe || jsonObj.NFe || jsonObj.nfeProc?.NFCe || jsonObj.NFCe;
+            const nfe = Array.isArray(nfeRaw) ? nfeRaw[0] : nfeRaw;
             if (!nfe || !nfe.infNFe) {
-                return res.status(400).json({ message: 'Arquivo XML inválido ou não é uma NF-e reconhecida.' });
+                return res.status(400).json({ message: 'Arquivo XML inválido: não é uma NF-e nem um cupom fiscal eletrônico (NFC-e).' });
             }
 
             const infNFe = nfe.infNFe;
@@ -33,22 +39,39 @@ const xmlImportController = {
             const emit = infNFe.emit;
             const det = Array.isArray(infNFe.det) ? infNFe.det : [infNFe.det];
 
-            // 1. Extração de Dados da Nota
+            const total = infNFe.total?.ICMSTot || {};
+            const accessKey = extractKey(infNFe['@_Id']) || '';
+            const documentType = String(ide.mod) === '65' ? 'NFC-e' : 'NF-e';
+
+            // 1. Extração de Dados da Nota / Cupom
             const invoiceData = {
                 number: ide.nNF.toString(),
                 issueDate: ide.dhEmi || ide.dEmi,
+                documentType,
+                accessKey,
+                series: ide.serie != null ? String(ide.serie) : '',
+                totalValue: parseFloat(total.vNF) || undefined,
+                discount: parseFloat(total.vDesc) || 0,
+                freight: parseFloat(total.vFrete) || 0,
             };
 
             // 2. Extração e Match de Fornecedor
             const supplierInfo = {
-                cnpj: emit.CNPJ,
+                cnpj: onlyDigits(emit.CNPJ) || String(emit.CNPJ || ''),
+                tradeName: emit.xFant ? String(emit.xFant).trim() : '',
                 name: emit.xNome,
                 contactPerson: 'NF-e Import', // Default
                 phone: emit.enderEmit?.fone || 'N/A',
                 email: 'import@nfe.com' // Placeholder
             };
 
-            let matchedSupplier = await Supplier.findOne({ cnpj: supplierInfo.cnpj });
+            // Compara o CNPJ só pelos dígitos (o cadastro pode ter pontuação)
+            const cnpjDigits = supplierInfo.cnpj;
+            let matchedSupplier = cnpjDigits
+                ? (await Supplier.find({}).select('name tradeName cnpj').lean())
+                    .find((f) => onlyDigits(f.cnpj) === cnpjDigits)
+                : null;
+            if (matchedSupplier) matchedSupplier = { _id: matchedSupplier._id, name: matchedSupplier.name };
             
             // 3. Extração e Match de Produtos
             const items = [];
@@ -68,14 +91,15 @@ const xmlImportController = {
                 };
 
                 // Tenta encontrar o produto por EAN ou Nome
+                // Procura: 1) código de barras  2) nome exato  3) nome sem acentos/maiúsculas
                 let matchedProduct = null;
-                if (itemData.ean) {
-                    // Nota: O model Product atual não tem campo EAN explícito, 
-                    // vamos buscar por nome ou descrição se não tivermos EAN no banco.
-                    // Idealmente adicionaríamos EAN ao Product futuramente.
-                    matchedProduct = await Product.findOne({ isActive: true, $or: [{ name: itemData.name }, { description: { $regex: itemData.ean, $options: 'i' } }] });
-                } else {
-                    matchedProduct = await Product.findOne({ isActive: true, name: itemData.name });
+                if (itemData.ean) matchedProduct = await Product.findOne({ isActive: { $ne: false }, barcode: itemData.ean });
+                if (!matchedProduct) matchedProduct = await Product.findOne({ isActive: { $ne: false }, name: itemData.name });
+                if (!matchedProduct) {
+                    const alvo = normalizeName(itemData.name);
+                    const todos = await Product.find({ isActive: { $ne: false } }).select('name').lean();
+                    const achado = todos.find((p) => normalizeName(p.name) === alvo);
+                    if (achado) matchedProduct = await Product.findById(achado._id);
                 }
 
                 if (matchedProduct) {
@@ -85,6 +109,10 @@ const xmlImportController = {
                         matchedProductName: matchedProduct.name,
                         status: 'matched'
                     });
+                    // Guarda o código de barras no produto (facilita lançar por leitor depois)
+                    if (itemData.ean && !matchedProduct.barcode) {
+                        await Product.updateOne({ _id: matchedProduct._id }, { $set: { barcode: itemData.ean } });
+                    }
                 } else {
                     // Produto não encontrado - Inconsistência
                     items.push({
@@ -97,8 +125,14 @@ const xmlImportController = {
                 }
             }
 
+            // Documento já lançado? (evita entrada duplicada)
+            const duplicate = accessKey
+                ? await ProductEntry.findOne({ accessKey }).select('_id invoiceNumber').lean()
+                : (matchedSupplier ? await ProductEntry.findOne({ invoiceNumber: invoiceData.number, supplierId: matchedSupplier._id }).select('_id').lean() : null);
+
             res.json({
                 invoice: invoiceData,
+                duplicate: duplicate ? { id: String(duplicate._id) } : null,
                 supplier: {
                     info: supplierInfo,
                     matchedId: matchedSupplier ? matchedSupplier._id : null,
@@ -126,8 +160,16 @@ const xmlImportController = {
             // 1. Fornecedor
             let supplierId = supplier.id;
             if (!supplierId && supplier.data) {
-                const newSupplier = await Supplier.create(supplier.data);
+                const newSupplier = await Supplier.create({
+                    ...supplier.data,
+                    contactPerson: supplier.data.contactPerson || 'Importado do documento fiscal',
+                    phone: supplier.data.phone || 'N/A',
+                    email: supplier.data.email || 'sem-email@cab.local',
+                });
                 supplierId = newSupplier._id;
+            } else if (supplierId && supplier.data?.tradeName) {
+                // Completa o nome fantasia se ainda não estiver cadastrado
+                await Supplier.updateOne({ _id: supplierId, $or: [{ tradeName: '' }, { tradeName: { $exists: false } }] }, { $set: { tradeName: supplier.data.tradeName } });
             }
 
             // 2. Produtos e Itens da Entrada
@@ -135,18 +177,21 @@ const xmlImportController = {
             for (const item of items) {
                 let productId = item.productId;
                 if (!productId && item.newProduct) {
-                    // Cria novo produto
+                    // Cria novo produto (guardando o código de barras do documento fiscal)
                     const productData = {
                         name: item.newProduct.name,
-                        description: item.newProduct.description || 'Importado via NF-e',
+                        description: item.newProduct.description || item.newProduct.name,
                         category: item.newProduct.categoryId,
                         unit: item.newProduct.unit || 'UN',
                         price: item.price,
+                        barcode: item.newProduct.barcode || item.ean || '',
                         quantity: 0, // Inicia em zero, o bulk incrementa
                         isActive: true
                     };
                     const newProd = await Product.create(productData);
                     productId = newProd._id;
+                } else if (productId && item.ean) {
+                    await Product.updateOne({ _id: productId, $or: [{ barcode: '' }, { barcode: { $exists: false } }] }, { $set: { barcode: item.ean } });
                 }
                 
                 entryItems.push({
@@ -162,8 +207,11 @@ const xmlImportController = {
                 supplierId,
                 issueDate: new Date(invoice.issueDate),
                 items: entryItems,
-                notes: notes || 'Importação Digital de NF-e',
+                notes: notes || `Importado de ${invoice.documentType || 'documento fiscal'}`,
                 discount: discount || 0,
+                documentType: invoice.documentType || 'NF-e',
+                accessKey: invoice.accessKey || '',
+                totalValue: invoice.totalValue,
                 registeredByUserId: req.user.id
             };
 
@@ -204,5 +252,42 @@ async function suggestCategoryByNCM(ncm) {
     const category = await Category.findOne({ $or: [{ name: /Almoxarifado/i }, { name: /Geral/i }] });
     return category ? { id: category._id, name: category.name } : null;
 }
+
+/**
+ * POST /productEntries/parse-key — lê a chave de acesso (digitada ou colada do QR do cupom)
+ * e devolve fornecedor, número, série e tipo do documento para preencher o formulário.
+ */
+xmlImportController.parseAccessKey = async (req, res, next) => {
+    try {
+        const parsed = parseKey(req.body?.key || req.body?.url || '');
+        if (!parsed.ok) return res.status(400).json({ message: parsed.message });
+
+        const fornecedores = await Supplier.find({}).select('name tradeName cnpj isActive').lean();
+        const encontrado = fornecedores.find((f) => onlyDigits(f.cnpj) === parsed.cnpj);
+        const jaLancado = await ProductEntry.findOne({ accessKey: parsed.key }).select('_id invoiceNumber issueDate').lean();
+
+        res.json({
+            ...parsed,
+            supplier: encontrado ? { id: String(encontrado._id), name: encontrado.name, tradeName: encontrado.tradeName || '' } : null,
+            duplicate: jaLancado ? { id: String(jaLancado._id), invoiceNumber: jaLancado.invoiceNumber, issueDate: jaLancado.issueDate } : null,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/** GET /productEntries/by-barcode/:code — produto pelo código de barras (leitor). */
+xmlImportController.findByBarcode = async (req, res, next) => {
+    try {
+        const code = onlyDigits(req.params.code);
+        if (!code) return res.status(400).json({ message: 'Código inválido.' });
+        const produto = await Product.findOne({ barcode: code, isActive: { $ne: false } })
+            .select('name description unit price quantity barcode category').populate('category', 'name').lean();
+        if (!produto) return res.status(404).json({ message: 'Nenhum produto cadastrado com este código de barras.' });
+        res.json({ ...produto, id: String(produto._id), _id: undefined });
+    } catch (error) {
+        next(error);
+    }
+};
 
 module.exports = xmlImportController;

@@ -26,6 +26,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
     const [quantity, setQuantity] = useState(product?.quantity || 0);
     const [unit, setUnit] = useState(product?.unit || 'Unidade');
     const [price, setPrice] = useState(product?.price || 0);
+    const [barcode, setBarcode] = useState(product?.barcode || '');
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
     const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
     const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
@@ -48,6 +49,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                 quantity, 
                 unit, 
                 price,
+                barcode: barcode.replace(/\D/g, ''),
                 // Retirada fracionada (ex.: pacote com 50 folhas)
                 fractionUnit: allowFraction ? fractionUnit.trim() : '',
                 unitsPerPack: allowFraction ? Math.max(2, Math.floor(unitsPerPack) || 2) : 1,
@@ -146,6 +148,9 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                     </div>
                 </div>
             </div>
+
+            <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
+                placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
 
             <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 space-y-4">
                 <label className="flex items-start gap-3 cursor-pointer select-none">
@@ -548,7 +553,7 @@ const Products: React.FC = () => {
                 value: round2(avg * eq),
                 status: stockStatus(p, threshold),
                 categoryName: p.category?.name || 'Sem categoria',
-                text: normalize(`${p.name} ${p.description} ${shortId(p.id)} ${p.id} ${p.category?.name || ''}`),
+                text: normalize(`${p.name} ${p.description} ${shortId(p.id)} ${p.id} ${p.category?.name || ''} ${p.barcode || ''}`),
             };
         }), [products, productPriceStats, threshold]);
 
@@ -642,7 +647,7 @@ const Products: React.FC = () => {
 
             <Card className="p-4 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    <Input containerClassName="md:col-span-6" placeholder="Buscar por nome, descrição ou referência..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar produto" />
+                    <Input containerClassName="md:col-span-6" placeholder="Buscar por nome, descrição, referência ou código de barras..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar produto" />
                     <Select containerClassName="md:col-span-3" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoria">
                         <option value="all">Todas as categorias ({rows.length})</option>
                         {[...categories].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((c) => <option key={c.id} value={c.id}>{c.name} ({categoryCounts.get(c.id) || 0})</option>)}
