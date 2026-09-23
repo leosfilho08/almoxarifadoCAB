@@ -265,8 +265,11 @@ Regras (validadas no servidor):
 Na tela *Entradas → nova entrada*, o quadro **“Cupom fiscal / NF-e — preencher pela chave”** evita digitação:
 1. **Cole o link do QR Code**, **digite os 44 dígitos** da chave impressa no rodapé do cupom ou use **Foto do QR** (tira/escolhe uma foto e o sistema lê o código — funciona sem HTTPS, ao contrário da câmera ao vivo).
 2. O sistema confere o dígito verificador e preenche **fornecedor (pelo CNPJ)**, **número**, **série** e **mês** do documento. O dia é confirmado por você.
-3. Se a mesma chave já tiver sido lançada, aparece o aviso **“já existe um lançamento com esta chave”** — evita duplicar o estoque.
-4. A chave e o tipo (NF-e / NFC-e) ficam gravados na entrada.
+3. **Fornecedor novo:** se o CNPJ ainda não estiver cadastrado, o sistema consulta a base pública da Receita (BrasilAPI) e abre o cadastro **já preenchido** com razão social, nome fantasia, telefone, e-mail, atividade e endereço — basta informar a pessoa de contato e salvar; o fornecedor já fica selecionado na nota. Sem internet no servidor, o cadastro abre com o CNPJ preenchido e uma mensagem explicando (nada trava). Desligue com `CNPJ_LOOKUP=false` no `.env`.
+4. Se a mesma chave já tiver sido lançada, aparece o aviso **“já existe um lançamento com esta chave”** — evita duplicar o estoque.
+5. A chave e o tipo (NF-e / NFC-e) ficam gravados na entrada.
+
+> **Por que os itens não vêm junto?** A chave de acesso identifica o documento (UF, mês, CNPJ, modelo, série e número), mas **não contém os produtos**. O detalhe item a item só sai do XML, cujo download na SEFAZ exige **certificado digital** da empresa. Com o XML em mãos, use **Importar XML**: ele traz fornecedor, itens, quantidades, preços e EAN de uma vez.
 
 Outros ganhos de velocidade:
 * **Leitor de código de barras:** bipe o EAN no campo do topo de “Adicionar itens” e o produto é selecionado (cadastre o EAN no produto em *Produtos → Código de barras*). O XML também grava o EAN automaticamente.

@@ -130,6 +130,14 @@ export const parseProductEntryXML = (file: File): Promise<any> => {
     formData.append('file', file);
     return apiFetch('/productEntries/parse-xml', { method: 'POST', body: formData });
 };
+export interface CnpjLookup {
+    found: boolean; cnpj: string; message?: string;
+    existing?: { id: string; name: string; tradeName: string };
+    name?: string; tradeName?: string; phone?: string; email?: string; address?: string; city?: string; state?: string; status?: string; activity?: string;
+}
+/** Dados públicos do CNPJ (Receita, via BrasilAPI) para pré-preencher o cadastro do fornecedor. */
+export const lookupCnpj = (cnpj: string): Promise<CnpjLookup> => apiFetch(`/suppliers/lookup-cnpj/${encodeURIComponent(cnpj)}`);
+
 export interface AccessKeyInfo {
     ok: boolean; key: string; state: string; documentType: 'NF-e' | 'NFC-e' | 'Cupom';
     model: string; series: string; number: string; cnpj: string; cnpjFormatted: string; issueMonth: string;

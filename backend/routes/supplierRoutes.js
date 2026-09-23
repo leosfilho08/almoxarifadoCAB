@@ -6,6 +6,27 @@ const { supplierSchema } = require('../validators/supplierValidator');
 
 const router = express.Router();
 
+const { lookupCnpj } = require('../utils/cnpjLookup');
+
+/**
+ * GET /suppliers/lookup-cnpj/:cnpj — dados públicos do CNPJ para pré-preencher o cadastro.
+ * Se já existir fornecedor com esse CNPJ, devolve o cadastro existente (evita duplicar).
+ */
+router.get('/lookup-cnpj/:cnpj', authenticateAdmin, async (req, res, next) => {
+    try {
+        const Supplier = require('../models/Supplier');
+        const digits = String(req.params.cnpj || '').replace(/\D/g, '');
+        const todos = await Supplier.find({}).select('name tradeName cnpj').lean();
+        const existente = todos.find((f) => String(f.cnpj || '').replace(/\D/g, '') === digits);
+        if (existente) {
+            return res.json({ found: true, existing: { id: String(existente._id), name: existente.name, tradeName: existente.tradeName || '' }, cnpj: digits });
+        }
+        res.json(await lookupCnpj(digits));
+    } catch (error) {
+        next(error);
+    }
+});
+
 router.get('/', authenticateToken, supplierController.getAll);
 router.get('/:id', authenticateToken, supplierController.getById);
 

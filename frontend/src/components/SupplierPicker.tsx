@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
+import { lookupCnpj } from '../lib/api';
 import { SearchSelect } from './ui/SearchSelect';
 import { Modal } from './ui/Modal';
 import { Input } from './ui/Input';
@@ -23,16 +24,56 @@ interface Props {
     allowAll?: boolean;
     /** Permite cadastrar um fornecedor novo sem sair da tela */
     allowCreate?: boolean;
+    /** CNPJ vindo do cupom fiscal: abre o cadastro já preenchido (consulta a Receita) */
+    createForCnpj?: string;
+    onCreateHandled?: () => void;
 }
 
 /**
  * Seletor de fornecedores: ordem alfabética, busca por nome, CNPJ, contato, telefone ou e-mail,
  * usados recentemente no topo, número de notas e data da última compra.
  */
-export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, allowCreate }) => {
+export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, allowCreate, createForCnpj, onCreateHandled }) => {
     const { suppliers, productEntries, addSupplier } = useData();
     const [creating, setCreating] = useState<null | { name: string; tradeName: string; cnpj: string; contactPerson: string; phone: string; email: string }>(null);
     const [saving, setSaving] = useState(false);
+    const [lookupInfo, setLookupInfo] = useState<string>('');
+    const [looking, setLooking] = useState(false);
+
+    // Abre o cadastro já preenchido quando o cupom traz um CNPJ ainda não cadastrado
+    React.useEffect(() => {
+        if (!createForCnpj) return;
+        let alive = true;
+        setLooking(true);
+        setLookupInfo('Consultando o CNPJ na Receita Federal...');
+        setCreating({ name: '', tradeName: '', cnpj: fmtCnpj(createForCnpj), contactPerson: '', phone: '', email: '' });
+        lookupCnpj(createForCnpj)
+            .then((r) => {
+                if (!alive) return;
+                if (r.existing) {                       // já cadastrado: apenas seleciona
+                    onChange(r.existing.id);
+                    setCreating(null);
+                    toast.success(`Fornecedor já cadastrado: ${r.existing.tradeName || r.existing.name}`);
+                    return;
+                }
+                if (r.found) {
+                    setCreating((prev) => ({
+                        ...(prev as any),
+                        name: r.name || '',
+                        tradeName: r.tradeName || '',
+                        phone: r.phone || '',
+                        email: r.email || '',
+                        contactPerson: (prev as any)?.contactPerson || '',
+                    }));
+                    setLookupInfo([r.activity, r.address, r.status && `Situação: ${r.status}`].filter(Boolean).join(' · '));
+                } else {
+                    setLookupInfo(r.message || 'Não foi possível consultar o CNPJ — preencha os dados manualmente.');
+                }
+            })
+            .catch((e) => alive && setLookupInfo(e.message || 'Consulta indisponível — preencha manualmente.'))
+            .finally(() => { if (alive) { setLooking(false); onCreateHandled?.(); } });
+        return () => { alive = false; };
+    }, [createForCnpj]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const stats = useMemo(() => {
         const m = new Map<string, { count: number; last: number }>();
@@ -96,10 +137,15 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
                     </button>
                 ) : undefined}
             />
-            <Modal isOpen={!!creating} onClose={() => setCreating(null)} size="md" title="Novo fornecedor" subtitle="Cadastro rápido — pode ser completado depois em Fornecedores"
-                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setCreating(null)} disabled={saving}>Cancelar</Button><Button onClick={save} loading={saving}>Cadastrar e selecionar</Button></div>}>
+            <Modal isOpen={!!creating} onClose={() => { setCreating(null); setLookupInfo(''); }} size="md" title="Novo fornecedor" subtitle="Cadastro rápido — pode ser completado depois em Fornecedores"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => { setCreating(null); setLookupInfo(''); }} disabled={saving}>Cancelar</Button><Button onClick={save} loading={saving}>Cadastrar e selecionar</Button></div>}>
                 {creating && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {(looking || lookupInfo) && (
+                            <p className={`sm:col-span-2 rounded-lg border px-3 py-2 text-xs ${looking ? 'border-sky-200 bg-sky-50 text-sky-800' : 'border-gray-200 bg-gray-50 text-gray-600'}`}>
+                                {looking ? 'Consultando o CNPJ na Receita Federal...' : lookupInfo}
+                            </p>
+                        )}
                         <Input label="Razão social / nome *" containerClassName="sm:col-span-2" value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} autoFocus />
                         <Input label="Nome fantasia" containerClassName="sm:col-span-2" value={creating.tradeName} onChange={(e) => setCreating({ ...creating, tradeName: e.target.value })} placeholder="Como a empresa é conhecida" />
                         <Input label="CNPJ" value={creating.cnpj} onChange={(e) => setCreating({ ...creating, cnpj: e.target.value })} placeholder="00.000.000/0000-00" />

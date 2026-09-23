@@ -120,8 +120,9 @@ export const FiscalCouponBox: React.FC<Props> = ({ disabled, accessKey, onApply,
                     {info.duplicate && <p className="mt-1 text-xs font-semibold">Já existe um lançamento com esta chave — evite duplicar a entrada no estoque.</p>}
                 </div>
             )}
-            <p className="mt-2 text-[11px] text-gray-500">
-                A chave está impressa no rodapé do cupom e dentro do QR Code. Ela preenche fornecedor, número, série e mês; os itens continuam sendo lançados abaixo (ou importe o XML, que já traz tudo).
+            <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
+                A chave está impressa no rodapé do cupom e dentro do QR Code. Ela preenche <b>fornecedor, número, série e mês</b> — e cadastra o fornecedor pelo CNPJ quando ele ainda não existe.
+                Os <b>itens não vêm na chave</b> (a Receita só libera o detalhe do documento com certificado digital): lance-os abaixo, pelo leitor de código de barras, ou use <b>Importar XML</b>, que traz a nota inteira.
             </p>
         </div>
     );

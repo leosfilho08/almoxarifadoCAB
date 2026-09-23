@@ -434,6 +434,7 @@ const ProductEntryForm: React.FC<{
     const [documentType, setDocumentType] = useState<'NF-e' | 'NFC-e' | 'Cupom' | 'Manual'>('Manual');
     const [documentTotal, setDocumentTotal] = useState<number | ''>('');   // total impresso no cupom (conferência)
     const [barcode, setBarcode] = useState('');
+    const [cnpjParaCadastrar, setCnpjParaCadastrar] = useState('');   // CNPJ do cupom sem fornecedor cadastrado
     
     // Controle de "Páginas" do formulário
     const [showNewProductForm, setShowNewProductForm] = useState(false);
@@ -685,7 +686,7 @@ const ProductEntryForm: React.FC<{
                             setInvoiceNumber(info.number);
                             setIssueDate(dia);
                             if (info.supplier) setSupplierId(info.supplier.id);
-                            else toast.error(`Fornecedor com CNPJ ${info.cnpjFormatted} não cadastrado — use “Cadastrar novo fornecedor”.`, { duration: 7000 });
+                            else setCnpjParaCadastrar(info.cnpj);   // abre o cadastro já preenchido pela Receita
                         }}
                         onClear={() => { setAccessKey(''); setDocumentType('Manual'); }}
                     />
@@ -703,7 +704,8 @@ const ProductEntryForm: React.FC<{
 
                             <Input label="Número da Nota Fiscal / Cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
-                            <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate />
+                            <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate
+                                createForCnpj={cnpjParaCadastrar} onCreateHandled={() => setCnpjParaCadastrar('')} />
                             <div>
                                 <Input label="Total impresso no documento (conferência)" type="number" step="0.01" min="0" value={documentTotal}
                                     onChange={e => setDocumentTotal(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving} placeholder="Opcional — ex.: 128,40" />
