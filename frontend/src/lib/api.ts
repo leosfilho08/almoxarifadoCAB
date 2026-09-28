@@ -155,6 +155,29 @@ export const findProductByBarcode = (code: string): Promise<any> =>
 export const finalizeProductEntryImport = (data: any): Promise<any> =>
     apiFetch('/productEntries/finalize-import', { method: 'POST', body: JSON.stringify(data) });
 
+// --- Público: pedido pelo QR do setor (sem login) ---
+export interface PublicCatalog {
+    sector: { id: string; name: string };
+    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; fractionUnit: string; unitsPerPack: number }[];
+}
+export const getPublicCatalog = (token: string): Promise<PublicCatalog> =>
+    fetch(`${BASE_URL}/public/request/${encodeURIComponent(token)}`).then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.message || 'Não foi possível abrir o formulário do setor.');
+        return data;
+    });
+export const sendPublicRequest = (token: string, body: { requesterName: string; requesterContact?: string; comments?: string; items: { productId: string; quantity: number; unitType?: string }[] }) =>
+    fetch(`${BASE_URL}/public/request/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(async (r) => {
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.message || 'Não foi possível enviar o pedido.');
+            return data as { message: string; protocol: string; sector: string; items: number };
+        });
+
+/** Gera um código novo para o QR do setor (invalida o cartaz antigo). */
+export const regenerateSectorToken = (sectorId: string): Promise<any> =>
+    apiFetch(`/sectors/${sectorId}/request-token`, { method: 'POST', body: JSON.stringify({}) });
+
 // --- Público (QR Code das etiquetas) ---
 export const getPublicLabel = (productId: string, orderId?: string | null) =>
     fetch(`${BASE_URL}/public/label/${productId}${orderId ? `?orderId=${orderId}` : ''}`).then(async (r) => {

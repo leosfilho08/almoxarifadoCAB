@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { permissionsOf } = require('../config/permissions');
 
 // @desc    Autentica um usuário e retorna um token
 // @route   POST /auth/login
@@ -20,8 +21,9 @@ const login = async (req, res, next) => {
             const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '8h' });
 
             // Retorna o usuário sem a senha
-            const userResponse = user.toObject();
+            const userResponse = user.toJSON();
             delete userResponse.password;
+            userResponse.permissions = permissionsOf(user);   // a interface monta o menu por permissão
 
             res.json({ token, user: userResponse });
         } else {
@@ -40,7 +42,7 @@ const getMe = async (req, res, next) => {
         // req.user é populado pelo middleware de autenticação
         const user = await User.findById(req.user.id);
         if (user) {
-            res.json(user);
+            res.json({ ...user.toJSON(), permissions: permissionsOf(user) });
         } else {
             res.status(404).json({ message: 'Usuário não encontrado.' });
         }

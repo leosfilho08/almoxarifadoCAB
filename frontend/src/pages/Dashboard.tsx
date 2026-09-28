@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import { Spinner } from '../components/ui/Common';
 import type { OrderItem } from '../types';
+import { useRoute } from '../lib/router';
 
 // Cada tela é carregada sob demanda (primeiro acesso mais rápido)
 const Home = lazy(() => import('./Home'));
@@ -26,14 +27,19 @@ const VIEW_KEY = 'gap-view';
 const CART_KEY = 'gap-cart';
 
 const Dashboard: React.FC = () => {
-    const [activeView, setActiveView] = useState(() => sessionStorage.getItem(VIEW_KEY) || 'home');
+    // A tela atual vem da URL: cada uma tem endereço próprio e o botão Voltar funciona
+    const [activeView, setActiveView] = useRoute(sessionStorage.getItem(VIEW_KEY) || 'home');
     // Carrinho do "Novo pedido" persiste ao trocar de tela ou recarregar a página
     const [newOrderCart, setNewOrderCart] = useState<OrderItem[]>(() => {
         try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
     });
     const [newOrderSector, setNewOrderSector] = useState(() => sessionStorage.getItem(`${CART_KEY}-sector`) || '');
 
-    useEffect(() => { sessionStorage.setItem(VIEW_KEY, activeView); }, [activeView]);
+    useEffect(() => {
+        sessionStorage.setItem(VIEW_KEY, activeView);
+        // garante que a URL acompanhe a tela (ex.: primeira abertura)
+        if (window.location.pathname === '/' && activeView !== 'home') setActiveView(activeView, { replace: true });
+    }, [activeView, setActiveView]);
     useEffect(() => { sessionStorage.setItem(CART_KEY, JSON.stringify(newOrderCart)); }, [newOrderCart]);
     useEffect(() => { sessionStorage.setItem(`${CART_KEY}-sector`, newOrderSector); }, [newOrderSector]);
 

@@ -5,7 +5,7 @@ const userSchema = new mongoose.Schema({
     name: { type: String, required: true },
     username: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true, select: false }, // `select: false` impede que a senha seja retornada em queries
-    role: { type: String, enum: ['Admin', 'Operador'], default: 'Operador' },
+    role: { type: String, enum: require('../config/permissions').ROLES, default: 'Operador' },
 });
 
 // Middleware (hook) do Mongoose para criptografar a senha antes de salvar

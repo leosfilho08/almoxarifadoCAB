@@ -1,6 +1,7 @@
 const express = require('express');
 const categoryController = require('../controllers/categoryController');
-const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { categorySchema } = require('../validators/categoryValidator');
 
@@ -9,12 +10,12 @@ const router = express.Router();
 router.get('/', authenticateToken, categoryController.getAll);
 router.get('/:id', authenticateToken, categoryController.getById);
 
-router.post('/', authenticateAdmin, validate(categorySchema), categoryController.create);
-router.put('/:id', authenticateAdmin, validate(categorySchema), categoryController.update);
+router.post('/', requirePermission(PERMISSIONS.CATEGORY_WRITE), validate(categorySchema), categoryController.create);
+router.put('/:id', requirePermission(PERMISSIONS.CATEGORY_WRITE), validate(categorySchema), categoryController.update);
 const Product = require('../models/Product');
 const Category = require('../models/Category');
 
-router.delete('/:id', authenticateAdmin, async (req, res, next) => {
+router.delete('/:id', requirePermission(PERMISSIONS.CATEGORY_WRITE), async (req, res, next) => {
     try {
         const { id } = req.params;
         

@@ -1,13 +1,14 @@
 const express = require('express');
 const userController = require('../controllers/userController');
-const { authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { createUserSchema, updateUserSchema, updatePasswordSchema } = require('../validators/userValidator');
 
 const router = express.Router();
 
 // Todas as rotas de usuário requerem privilégios de administrador
-router.use(authenticateAdmin);
+router.use(requirePermission(PERMISSIONS.USER_MANAGE));
 
 router.route('/')
     .get(userController.getAll)

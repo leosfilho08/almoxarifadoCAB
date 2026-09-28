@@ -3,6 +3,11 @@ import { useData } from '../context/DataContext';
 import type { Sector } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import toast from 'react-hot-toast';
+import { qrDataUrl } from '../lib/qr';
+import { useQrBaseUrl } from '../lib/publicUrl';
+import { regenerateSectorToken } from '../lib/api';
+import { printHtml, escapeHtml } from '../lib/print';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 
@@ -107,7 +112,46 @@ const DeleteConfirmationModal: React.FC<{
 };
 
 const Sectors: React.FC = () => {
-    const { sectors, addSector, updateSector, deleteSector } = useData();
+    const { sectors, addSector, updateSector, deleteSector, refresh } = useData();
+    const qrBase = useQrBaseUrl();
+    const [gerando, setGerando] = useState('');
+
+    /** Cartaz A4 com o QR Code para o funcionário pedir material sem senha. */
+    const imprimirCartaz = async (sector: any) => {
+        const token = (sector as any).requestToken;
+        if (!token) { toast.error('Este setor ainda não tem código. Clique em "Novo código".'); return; }
+        const url = `${qrBase.base}/solicitar/${token}`;
+        const qr = await qrDataUrl(url, 900);
+        printHtml({
+            title: `Pedido de material — ${sector.name}`,
+            bodyHtml: `<div style="text-align:center;font-family:Arial,Helvetica,sans-serif;padding:8mm">
+                <div style="font-size:13pt;font-weight:bold;letter-spacing:.15em;text-transform:uppercase;color:#9a3412">Colégio Americano Batista</div>
+                <div style="font-size:30pt;font-weight:900;line-height:1.05;margin:6mm 0 2mm">Precisa de material?</div>
+                <div style="font-size:15pt;color:#333;margin-bottom:6mm">Aponte a câmera do celular para o código abaixo</div>
+                <img src="${qr}" style="width:110mm;height:110mm"/>
+                <div style="font-size:22pt;font-weight:900;margin-top:4mm">Setor: ${escapeHtml(sector.name)}</div>
+                <ol style="display:inline-block;text-align:left;font-size:13pt;line-height:1.6;margin-top:6mm">
+                    <li>Escaneie o código — não precisa de senha</li>
+                    <li>Escolha os materiais e a quantidade</li>
+                    <li>Escreva seu nome e envie</li>
+                </ol>
+                <div style="font-size:11pt;color:#555;margin-top:6mm">Você recebe um número de protocolo. O almoxarifado avisa quando o pedido estiver liberado.</div>
+                <div style="font-size:9pt;color:#888;margin-top:4mm">${escapeHtml(url)}</div>
+            </div>`,
+        });
+    };
+
+    const novoCodigo = async (sector: any) => {
+        if (!window.confirm(`Gerar um código novo para "${sector.name}"? Os cartazes antigos deixarão de funcionar.`)) return;
+        setGerando(sector.id);
+        try {
+            await regenerateSectorToken(sector.id);
+            await refresh(['sectors'] as any);
+            toast.success('Código novo gerado. Imprima o cartaz atualizado.');
+        } catch (e: any) {
+            toast.error(e.message);
+        } finally { setGerando(''); }
+    };
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingSector, setEditingSector] = useState<Sector | undefined>(undefined);
     const [deletingSector, setDeletingSector] = useState<Sector | null>(null);
@@ -139,16 +183,21 @@ const Sectors: React.FC = () => {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
-                <h1 className="text-2xl font-bold text-gray-800">Setores</h1>
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800">Setores</h1>
+                    <p className="text-sm text-gray-500">Imprima o cartaz com QR e fixe no setor: o funcionário pede material pelo celular, sem senha.</p>
+                </div>
                 <Button onClick={openAddModal}>Novo Setor</Button>
             </div>
             
             <Card>
                 <ul className="divide-y divide-gray-200">
                     {sectors.map(sector => (
-                        <li key={sector.id} className="p-4 flex justify-between items-center">
-                            <span className="text-gray-800">{sector.name}</span>
-                            <div className="space-x-2">
+                        <li key={sector.id} className="p-4 flex flex-wrap justify-between items-center gap-2">
+                            <span className="text-gray-800 font-medium">{sector.name}</span>
+                            <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" className="px-2 py-1 text-xs" onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
+                                <Button variant="ghost" className="px-2 py-1 text-xs" loading={gerando === sector.id} onClick={() => novoCodigo(sector)}>Novo código</Button>
                                 <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(sector)}>Editar</Button>
                                 <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingSector(sector)}>Excluir</Button>
                             </div>

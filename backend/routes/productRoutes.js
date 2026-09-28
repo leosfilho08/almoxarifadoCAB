@@ -1,7 +1,8 @@
 const express = require('express');
 const Product = require('../models/Product');
 const productController = require('../controllers/genericController')(Product, 'category');
-const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { productSchema } = require('../validators/productValidator');
 const toClient = require('../utils/toClient');
@@ -31,10 +32,10 @@ const Order = require('../models/Order');
 const ProductEntry = require('../models/ProductEntry');
 
 // Acesso de admin para criar, atualizar e deletar
-router.post('/', authenticateAdmin, validate(productSchema), productController.create);
-router.put('/:id', authenticateAdmin, validate(productSchema), productController.update);
+router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), productController.create);
+router.put('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), productController.update);
 
-router.delete('/:id', authenticateAdmin, async (req, res, next) => {
+router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
     try {
         const { id } = req.params;
         

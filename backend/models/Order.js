@@ -29,7 +29,11 @@ const orderSchema = new mongoose.Schema({
         enum: ['Pendente', 'Autorizado', 'Negado'],
         default: 'Pendente',
     },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // vazio quando o pedido vem pelo QR do setor
+    // Pedido feito pelo QR do setor (sem login)
+    origin: { type: String, enum: ['sistema', 'qr'], default: 'sistema' },
+    requesterName: { type: String, trim: true, default: '' },
+    requesterContact: { type: String, trim: true, default: '' },
     authorizedAt: { type: Date },
     authorizedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     comments: { type: String, default: '' },

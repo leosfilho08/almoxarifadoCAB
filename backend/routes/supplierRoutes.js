@@ -1,6 +1,7 @@
 const express = require('express');
 const supplierController = require('../controllers/genericController')(require('../models/Supplier'));
-const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { supplierSchema } = require('../validators/supplierValidator');
 
@@ -12,7 +13,7 @@ const { lookupCnpj } = require('../utils/cnpjLookup');
  * GET /suppliers/lookup-cnpj/:cnpj — dados públicos do CNPJ para pré-preencher o cadastro.
  * Se já existir fornecedor com esse CNPJ, devolve o cadastro existente (evita duplicar).
  */
-router.get('/lookup-cnpj/:cnpj', authenticateAdmin, async (req, res, next) => {
+router.get('/lookup-cnpj/:cnpj', requirePermission(PERMISSIONS.SUPPLIER_WRITE), async (req, res, next) => {
     try {
         const Supplier = require('../models/Supplier');
         const digits = String(req.params.cnpj || '').replace(/\D/g, '');
@@ -32,10 +33,10 @@ router.get('/:id', authenticateToken, supplierController.getById);
 
 const ProductEntry = require('../models/ProductEntry');
 
-router.post('/', authenticateAdmin, validate(supplierSchema), supplierController.create);
-router.put('/:id', authenticateAdmin, validate(supplierSchema), supplierController.update);
+router.post('/', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(supplierSchema), supplierController.create);
+router.put('/:id', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(supplierSchema), supplierController.update);
 
-router.delete('/:id', authenticateAdmin, async (req, res, next) => {
+router.delete('/:id', requirePermission(PERMISSIONS.SUPPLIER_WRITE), async (req, res, next) => {
     try {
         const { id } = req.params;
         const Supplier = require('../models/Supplier');

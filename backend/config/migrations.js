@@ -9,6 +9,7 @@
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const Patrimony = require('../models/Patrimony');
+const Sector = require('../models/Sector');
 
 const normalizeLegacyData = async () => {
     try {
@@ -49,6 +50,13 @@ const normalizeLegacyData = async () => {
             { $set: { classification: '', invoiceNumber: '' } }
         ).catch(() => ({ modifiedCount: 0 }));
         if (bens?.modifiedCount) resultados.push(`patrimônios: ${bens.modifiedCount}`);
+
+        // Setores criados antes do pedido por QR precisam de um código
+        const semToken = await Sector.find({ $or: [{ requestToken: { $exists: false } }, { requestToken: '' }, { requestToken: null }] }).select('_id').lean();
+        if (semToken.length) {
+            await Sector.bulkWrite(semToken.map((s) => ({ updateOne: { filter: { _id: s._id }, update: { $set: { requestToken: Sector.novoToken(), allowPublicRequests: true } } } })));
+            resultados.push(`setores com código de QR: ${semToken.length}`);
+        }
 
         if (resultados.length) console.log(`✔ Dados de versões anteriores normalizados (${resultados.join(', ')}).`);
     } catch (error) {

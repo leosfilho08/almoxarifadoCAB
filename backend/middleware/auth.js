@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { can, permissionsOf } = require('../config/permissions');
 
 function authenticateToken(req, res, next) {
     const authHeader = req.headers['authorization'];
@@ -28,4 +29,22 @@ function authenticateAdmin(req, res, next) {
     });
 }
 
-module.exports = { authenticateToken, authenticateAdmin };
+/**
+ * Exige uma PERMISSÃO (e não um papel específico) — ver config/permissions.js.
+ * Uso: router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), controller.create)
+ */
+function requirePermission(permission) {
+    return (req, res, next) => {
+        authenticateToken(req, res, () => {
+            if (can(req.user, permission)) return next();
+            res.status(403).json({ message: 'Acesso negado: seu perfil não tem permissão para esta ação.' });
+        });
+    };
+}
+
+/** Lista as permissões do usuário logado (a interface usa para montar o menu). */
+function attachPermissions(req) {
+    return permissionsOf(req.user);
+}
+
+module.exports = { authenticateToken, authenticateAdmin, requirePermission, attachPermissions };

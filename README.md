@@ -248,6 +248,35 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 ### Fichas de setor
 *Patrimônio → Fichas de setor*: escolha **Por local** ou **Por setor**, selecione um ou vários, informe o responsável e a gerente (ficam salvos), insira a foto do ambiente (opcional) e imprima. Cada ficha comporta 20 itens por página, com totalização e assinaturas na última página — o mesmo layout da ficha original.
 
+### Pedido por QR Code do setor (sem senha) — etapa 1 do novo fluxo
+Para que todos participem sem precisar de login:
+1. Em *Almoxarifado → Setores*, clique em **Cartaz com QR** e imprima; fixe o cartaz no setor.
+2. Quem precisa de material aponta a câmera, escolhe os itens, escreve o nome e envia — **sem senha e sem instalar nada** (funciona na rede do colégio).
+3. O pedido entra como **Pendente**, marcado como **“Via QR do setor”**, com nome e contato de quem pediu, e segue o fluxo normal de aprovação.
+4. Quem pediu recebe um **número de protocolo** na tela.
+5. **Novo código** gera outro QR e invalida os cartazes antigos (use se um cartaz vazar para fora do colégio).
+
+Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público **não mostra saldos nem preços**.
+
+### Papéis e permissões (segregação de funções)
+As permissões deixaram de ser “é Admin ou não” e passaram a ser declaradas por papel (`backend/config/permissions.js`):
+
+| Papel | O que faz |
+|---|---|
+| **Administrador** | Tudo |
+| **Solicitante** (antigo Operador) | Cria pedidos e acompanha os próprios |
+| **Almoxarife** | Estoque, entradas, etiquetas, patrimônio, devoluções e relatórios — **não aprova pedidos** |
+| **Aprovador** | Autoriza ou nega pedidos e vê relatórios — **não mexe no estoque** |
+| **Auditor** | Somente leitura de pedidos e relatórios |
+
+Assim quem entrega o material deixa de ser quem autoriza — exigência básica de controle interno. O menu do sistema é montado conforme as permissões, e o servidor valida de novo em cada rota.
+
+### Endereço próprio para cada tela
+Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
+
+### Testes automatizados
+`cd backend && npm test` executa 25 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
 1. *Pedidos → Autorizados* → botão **Devolução** no pedido.

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role, OrderStatus } from '../types';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import logoWhite from '../logo-cab-white.png';
 import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
@@ -26,7 +27,9 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const [syncing, setSyncing] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
 
-    const isAdmin = user?.role === Role.Admin;
+    const pode = (p: any) => hasPermission(user as any, p);
+    // Menu montado pelas PERMISSÕES do usuário (o servidor valida de novo em cada rota)
+    const isAdmin = pode(PERMISSIONS.ORDER_READ_ALL) || pode(PERMISSIONS.PRODUCT_WRITE) || pode(PERMISSIONS.REPORT_READ);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending).length, [orders]);
 
     const nav: NavEntry[] = isAdmin
@@ -67,6 +70,20 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
             { name: 'Produtos', view: 'products', icon: <IconBox className="h-4 w-4" /> },
         ];
 
+    const PERM_POR_VIEW: Record<string, string> = {
+        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, labels: PERMISSIONS.LABEL_PRINT,
+        suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
+        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE,
+        patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
+        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
+        'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
+        'new-order': PERMISSIONS.ORDER_CREATE,
+    };
+    const permitido = (view?: string) => !view || !PERM_POR_VIEW[view] || pode(PERM_POR_VIEW[view] as any);
+    const navVisivel = nav
+        .map((e) => (isGroup(e) ? { ...e, links: e.links.filter((l) => permitido(l.view)) } : e))
+        .filter((e) => (isGroup(e) ? e.links.length > 0 : permitido(e.view)));
+
     useEffect(() => {
         const onDown = (e: MouseEvent) => {
             if (navRef.current && !navRef.current.contains(e.target as Node)) { setOpenGroup(null); setUserMenu(false); }
@@ -96,7 +113,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
 
                     {/* Navegação desktop */}
                     <nav className="hidden lg:flex items-center gap-1">
-                        {nav.map((entry) => isGroup(entry) ? (
+                        {navVisivel.map((entry) => isGroup(entry) ? (
                             <div key={entry.name} className="relative">
                                 <button onClick={() => setOpenGroup(openGroup === entry.name ? null : entry.name)} aria-expanded={openGroup === entry.name}
                                     className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
@@ -161,7 +178,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
             {/* Menu mobile */}
             {mobileOpen && (
                 <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-primary-900 dark:bg-ink-950 px-3 pb-4 pt-2 animate-slide-up">
-                    {nav.map((entry) => isGroup(entry) ? (
+                    {navVisivel.map((entry) => isGroup(entry) ? (
                         <div key={entry.name} className="mt-3">
                             <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">{entry.name}</p>
                             <div className="grid grid-cols-2 gap-1">

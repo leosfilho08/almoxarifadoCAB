@@ -6,6 +6,11 @@ const PatrimonyMovement = require('../models/PatrimonyMovement');
 
 const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
+const publicRequest = require('../controllers/publicRequestController');
+
+// Pedido de material pelo QR Code do setor (sem login)
+router.get('/request/:token', publicRequest.getCatalog);
+router.post('/request/:token', publicRequest.createRequest);
 
 /**
  * GET /public/config — endereço que os outros equipamentos usam para acessar o sistema.

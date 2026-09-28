@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
+import { ROLE_INFO } from '../lib/permissions';
 import { useAuth } from '../context/AuthContext';
 import { Role, User } from '../types';
 import { Card } from '../components/ui/Card';
@@ -40,8 +41,9 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
                 <Input label="Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving}/>
             )}
             <Select label="Nível de Acesso" value={role} onChange={e => setRole(e.target.value as Role)} required disabled={isSaving}>
-                <option value={Role.Operator}>Operador</option>
-                <option value={Role.Admin}>Admin</option>
+                {Object.entries(ROLE_INFO).map(([valor, info]) => (
+                    <option key={valor} value={valor}>{info.label} — {info.description}</option>
+                ))}
             </Select>
             <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>

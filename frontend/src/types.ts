@@ -4,6 +4,8 @@ export enum Role {
 }
 
 export interface User {
+    /** Permissões efetivas do papel (vêm do login) */
+    permissions?: string[];
     id: string;
     name: string;
     username: string;

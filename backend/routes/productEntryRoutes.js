@@ -1,7 +1,8 @@
 const express = require('express');
 const productEntryController = require('../controllers/productEntryController');
 const xmlImportController = require('../controllers/xmlImportController');
-const { authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { productEntrySchema } = require('../validators/productEntryValidator');
 const multer = require('multer');
@@ -9,7 +10,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 const router = express.Router();
 
-router.use(authenticateAdmin); // Apenas admins podem gerenciar entradas de produtos
+router.use(requirePermission(PERMISSIONS.ENTRY_WRITE)); // Apenas admins podem gerenciar entradas de produtos
 
 router.route('/')
     .get(productEntryController.getAll)

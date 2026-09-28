@@ -1,6 +1,6 @@
 const express = require('express');
 const { login, getMe } = require('../controllers/authController');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { loginSchema } = require('../validators/authValidator');
 

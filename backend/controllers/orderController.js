@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const createGenericController = require('./genericController');
 const toClient = require('../utils/toClient');
 const { isFractionable, simulateWithdrawal } = require('../utils/stock');
+const { can, PERMISSIONS } = require('../config/permissions');
 
 // Populate enxuto: somente os campos que a interface realmente usa (reduz o tamanho da resposta)
 const ORDER_POPULATE = [
@@ -18,7 +19,8 @@ const orderController = createGenericController(Order, ORDER_POPULATE);
 
 const findPopulated = (id) => Order.findById(id).populate(ORDER_POPULATE).lean().then(toClient);
 
-const isAdmin = (req) => req.user && req.user.role === 'Admin';
+// Quem pode ver/alterar pedidos de outras pessoas (antes: só 'Admin')
+const podeVerTodos = (req) => can(req.user, PERMISSIONS.ORDER_READ_ALL);
 
 /** Junta itens repetidos (mesmo produto e mesma unidade) somando as quantidades. */
 const mergeItems = (items) => {
@@ -60,7 +62,7 @@ const assertProductsExist = async (items) => {
 orderController.getAll = async (req, res, next) => {
     try {
         const filter = { isActive: { $ne: false } };
-        if (!isAdmin(req)) filter.createdBy = req.user.id;
+        if (!podeVerTodos(req)) filter.createdBy = req.user.id;
 
         let query = Order.find(filter).sort({ createdAt: -1 }).populate(ORDER_POPULATE);
         const limit = parseInt(req.query.limit, 10);
@@ -78,7 +80,7 @@ orderController.getById = async (req, res, next) => {
     try {
         const order = await findPopulated(req.params.id);
         if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
-        if (!isAdmin(req) && order.createdBy?.id !== String(req.user.id)) {
+        if (!podeVerTodos(req) && order.createdBy?.id !== String(req.user.id)) {
             return res.status(403).json({ message: 'Você não tem acesso a este pedido.' });
         }
         res.json(order);
@@ -189,7 +191,7 @@ const loadEditableOrder = async (req, res) => {
         res.status(404).json({ message: 'Pedido não encontrado.' });
         return null;
     }
-    if (!isAdmin(req) && String(order.createdBy) !== String(req.user.id)) {
+    if (!podeVerTodos(req) && String(order.createdBy) !== String(req.user.id)) {
         res.status(403).json({ message: 'Você só pode alterar os seus próprios pedidos.' });
         return null;
     }

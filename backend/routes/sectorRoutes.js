@@ -1,6 +1,7 @@
 const express = require('express');
 const sectorController = require('../controllers/genericController')(require('../models/Sector'));
-const { authenticateToken, authenticateAdmin } = require('../middleware/auth');
+const { authenticateToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../config/permissions');
 const validate = require('../middleware/validate');
 const { sectorSchema } = require('../validators/sectorValidator');
 
@@ -11,10 +12,10 @@ router.get('/:id', authenticateToken, sectorController.getById);
 
 const Order = require('../models/Order');
 
-router.post('/', authenticateAdmin, validate(sectorSchema), sectorController.create);
-router.put('/:id', authenticateAdmin, validate(sectorSchema), sectorController.update);
+router.post('/', requirePermission(PERMISSIONS.SECTOR_WRITE), validate(sectorSchema), sectorController.create);
+router.put('/:id', requirePermission(PERMISSIONS.SECTOR_WRITE), validate(sectorSchema), sectorController.update);
 
-router.delete('/:id', authenticateAdmin, async (req, res, next) => {
+router.delete('/:id', requirePermission(PERMISSIONS.SECTOR_WRITE), async (req, res, next) => {
     try {
         const { id } = req.params;
         const Sector = require('../models/Sector');
@@ -36,6 +37,23 @@ router.delete('/:id', authenticateAdmin, async (req, res, next) => {
             return res.status(404).json({ message: 'Setor não encontrado.' });
         }
         res.status(204).send();
+    } catch (error) {
+        next(error);
+    }
+});
+
+
+/** POST /sectors/:id/request-token — gera um código novo para o QR (invalida o cartaz antigo). */
+router.post('/:id/request-token', requirePermission(PERMISSIONS.SECTOR_WRITE), async (req, res, next) => {
+    try {
+        const Sector = require('../models/Sector');
+        const setor = await Sector.findByIdAndUpdate(
+            req.params.id,
+            { $set: { requestToken: Sector.novoToken(), allowPublicRequests: req.body?.allowPublicRequests !== false } },
+            { new: true }
+        );
+        if (!setor) return res.status(404).json({ message: 'Setor não encontrado.' });
+        res.json(setor);
     } catch (error) {
         next(error);
     }

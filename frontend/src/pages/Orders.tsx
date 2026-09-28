@@ -292,7 +292,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
                                             <span className="inline-flex items-center gap-1"><IconBuilding className="h-4 w-4 text-gray-400" />{order.sectorId?.name || 'Setor removido'}</span>
                                             <span className="inline-flex items-center gap-1"><IconClock className="h-4 w-4 text-gray-400" />{dateTimeBR(order.createdAt)}</span>
-                                            {isAdmin && <span>por <b className="text-gray-800">{order.createdBy?.name || '-'}</b></span>}
+                                            {isAdmin && <span>por <b className="text-gray-800">{order.createdBy?.name || (order as any).requesterName || '-'}</b></span>}
+                                            {(order as any).origin === 'qr' && <Badge variant="info">Via QR do setor</Badge>}
+                                            {(order as any).requesterContact && <span className="text-xs text-gray-500">{(order as any).requesterContact}</span>}
                                         </p>
                                         {order.authorizedAt && <p className="text-xs text-emerald-700">Autorizado em {dateTimeBR(order.authorizedAt)}{order.authorizedBy?.name ? ` por ${order.authorizedBy.name}` : ''}</p>}
                                         {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
