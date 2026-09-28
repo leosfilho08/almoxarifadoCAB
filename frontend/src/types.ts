@@ -78,6 +78,14 @@ export interface Order {
     authorizedBy?: User;
     itemsUpdatedAt?: Date;
     returns?: OrderReturn[];
+    // Entrega e recebimento (sem papel)
+    deliveredAt?: Date;
+    deliveredBy?: User;
+    receiptToken?: string;
+    receipt?: { confirmedAt: Date; confirmedByName: string; method: 'qr' | 'assinatura' | 'balcao'; signature?: string };
+    origin?: 'sistema' | 'qr';
+    requesterName?: string;
+    requesterContact?: string;
 }
 
 /** Devolução de itens de um pedido autorizado (volta ao estoque). */

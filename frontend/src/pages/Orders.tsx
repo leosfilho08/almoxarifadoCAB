@@ -14,6 +14,8 @@ import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/u
 import { IconClipboard, IconPlus, IconEdit, IconPrint, IconCheck, IconX, IconSearch, IconCart, IconClock, IconBuilding } from '../components/ui/Icons';
 import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
 import { ReturnModal } from '../components/orders/ReturnModal';
+import { DeliveryModal } from '../components/orders/DeliveryModal';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { returnStatus } from '../lib/returns';
 import { IconRefresh } from '../components/ui/Icons';
 import { brl, dateTimeBR, shortId, normalize } from '../lib/format';
@@ -139,7 +141,13 @@ const printReceipt = (order: Order, operatorName: string) => {
         ${(order.returns || []).length ? `<h2>Devoluções ao almoxarifado</h2>${htmlTable(['Data', 'Produto', 'Quantidade devolvida', 'Motivo', 'Recebido por'],
             (order.returns || []).flatMap((r) => r.items.map((i) => [dateTimeBR(r.returnedAt), (i.productId as any)?.name || 'Produto removido', describeItem(i.productId, i.quantity, (i.unitType || 'pack') as UnitType), r.reason || '-', r.registeredBy?.name || '-'])),
             { align: ['l', 'l', 'r', 'l', 'l'] })}` : ''}
-        <div class="sign"><div>Solicitante (recebido por)</div><div>Almoxarifado (entregue por: ${escapeHtml(operatorName)})</div><div>Gerente Administrativa e Financeira</div></div>`,
+        ${order.receipt?.confirmedAt
+            ? `<p style="margin-top:14px;border:1px solid #16a34a;background:#f0fdf4;padding:8px;border-radius:6px;font-size:9pt">
+                 <b>Recebimento confirmado digitalmente</b> por ${escapeHtml(order.receipt.confirmedByName)} em ${dateTimeBR(order.receipt.confirmedAt)}
+                 ${order.receipt.method === 'qr' ? '(confirmado no celular)' : order.receipt.method === 'assinatura' ? '(assinatura na tela)' : '(no balcão)'} ·
+                 entregue por ${escapeHtml(order.deliveredBy?.name || operatorName)}. Não é necessária assinatura em papel.
+               </p>${order.receipt.signature ? `<img src="${order.receipt.signature}" style="height:60px;margin-top:6px"/>` : ''}`
+            : `<div class="sign"><div>Solicitante (recebido por)</div><div>Almoxarifado (entregue por: ${escapeHtml(operatorName)})</div><div>Gerente Administrativa e Financeira</div></div>`}`,
     });
 };
 
@@ -217,6 +225,8 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
     const [viewing, setViewing] = useState<Order | null>(null);
     const [denying, setDenying] = useState<Order | null>(null);
     const [returning, setReturning] = useState<Order | null>(null);
+    const [delivering, setDelivering] = useState<Order | null>(null);
+    const podeEntregar = hasPermission(user as any, PERMISSIONS.ORDER_DELIVER as any);
     const [undoing, setUndoing] = useState<{ order: Order; returnId: string } | null>(null);
     const { removeOrderReturn } = useData();
     const [busy, setBusy] = useState(false);
@@ -286,6 +296,8 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             <p className="text-lg font-black text-gray-900">#{shortId(order.id)}</p>
                                             <Badge variant={statusVariant(order.status)}>{order.status}</Badge>
                                             {order.itemsUpdatedAt && pending && <Badge variant="info">Itens atualizados</Badge>}
+                                            {order.receipt?.confirmedAt && <Badge variant="success">Recebido</Badge>}
+                                            {order.deliveredAt && !order.receipt?.confirmedAt && <Badge variant="warning">Aguardando confirmação</Badge>}
                                             {returnStatus(order) === 'partial' && <Badge variant="info">Devolução parcial</Badge>}
                                             {returnStatus(order) === 'total' && <Badge variant="indigo">Devolvido</Badge>}
                                         </div>
@@ -297,6 +309,12 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             {(order as any).requesterContact && <span className="text-xs text-gray-500">{(order as any).requesterContact}</span>}
                                         </p>
                                         {order.authorizedAt && <p className="text-xs text-emerald-700">Autorizado em {dateTimeBR(order.authorizedAt)}{order.authorizedBy?.name ? ` por ${order.authorizedBy.name}` : ''}</p>}
+                                        {order.receipt?.confirmedAt && (
+                                            <p className="text-xs font-semibold text-emerald-700">
+                                                Recebido por {order.receipt.confirmedByName} em {dateTimeBR(order.receipt.confirmedAt)}
+                                                {order.receipt.method === 'qr' ? ' (confirmado no celular)' : order.receipt.method === 'assinatura' ? ' (assinatura na tela)' : ' (no balcão)'}
+                                            </p>
+                                        )}
                                         {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
                                     </div>
                                     <div className="flex flex-wrap gap-2 md:justify-end">
@@ -304,6 +322,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         {canEdit && <Button variant={isAdmin ? 'outline' : 'primary'} icon={<IconPlus className="h-4 w-4" />} onClick={() => setEditing({ order, adding: true })}>Adicionar itens</Button>}
                                         {canEdit && <Button variant="outline" icon={<IconEdit className="h-4 w-4" />} onClick={() => setEditing({ order, adding: false })}>Editar</Button>}
                                         {isAdmin && pending && <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" icon={<IconX className="h-4 w-4" />} onClick={() => setDenying(order)}>Negar</Button>}
+                                        {podeEntregar && order.status === OrderStatus.Authorized && !order.receipt?.confirmedAt && (
+                                            <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setDelivering(order)}>Entregar</Button>
+                                        )}
                                         {isAdmin && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
                                         )}
@@ -349,6 +370,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
             <EditItemsModal order={editing?.order || null} startAdding={!!editing?.adding} onClose={() => setEditing(null)} />
             {viewing && <ReceiptModal order={viewing} onClose={() => setViewing(null)} />}
             {returning && <ReturnModal order={returning} onClose={() => setReturning(null)} />}
+            {delivering && <DeliveryModal order={orders.find((o) => o.id === delivering.id) || delivering} onClose={() => setDelivering(null)} />}
             <Modal isOpen={!!undoing} onClose={() => setUndoing(null)} size="sm" title="Estornar devolução?"
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setUndoing(null)}>Voltar</Button>
                     <Button variant="danger" loading={busy} onClick={async () => {

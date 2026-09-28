@@ -8,6 +8,11 @@ const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
 const publicRequest = require('../controllers/publicRequestController');
 
+// Recibo digital: confirmação de recebimento pelo celular de quem retirou (sem login)
+const delivery = require('../controllers/deliveryController');
+router.get('/receipt/:token', delivery.getPublicReceipt);
+router.post('/receipt/:token', delivery.confirmPublicReceipt);
+
 // Pedido de material pelo QR Code do setor (sem login)
 router.get('/request/:token', publicRequest.getCatalog);
 router.post('/request/:token', publicRequest.createRequest);

@@ -27,4 +27,9 @@ router.post('/:id/items', validate(addOrderItemsSchema), orderController.addItem
 router.post('/:id/returns', requirePermission(PERMISSIONS.ORDER_RETURN), validate(orderReturnSchema), orderController.addReturn);
 router.delete('/:id/returns/:returnId', requirePermission(PERMISSIONS.ORDER_RETURN), orderController.removeReturn);
 
+// Entrega e recebimento (sem papel)
+const delivery = require('../controllers/deliveryController');
+router.post('/:id/deliver', requirePermission(PERMISSIONS.ORDER_DELIVER), delivery.markDelivered);
+router.post('/:id/receipt', requirePermission(PERMISSIONS.ORDER_DELIVER), delivery.confirmAtCounter);
+
 module.exports = router;

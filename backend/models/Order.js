@@ -38,6 +38,19 @@ const orderSchema = new mongoose.Schema({
     authorizedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     comments: { type: String, default: '' },
     itemsUpdatedAt: { type: Date },
+    // ── Entrega e recebimento (substitui a assinatura em papel) ──────────────
+    deliveredAt: { type: Date },
+    deliveredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },   // quem entregou no balcão
+    receiptToken: { type: String, index: true },                          // link/QR de confirmação do solicitante
+    receipt: {
+        confirmedAt: { type: Date },
+        confirmedByName: { type: String, trim: true, default: '' },
+        confirmedByUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        method: { type: String, enum: ['qr', 'assinatura', 'balcao'], default: undefined },
+        signature: { type: String, default: '' },   // rabisco da assinatura (imagem), quando houver
+        ip: { type: String, default: '' },
+        userAgent: { type: String, default: '' },
+    },
     returns: { type: [returnSchema], default: [] },
     isActive: { type: Boolean, default: true },
 }, { timestamps: { createdAt: true, updatedAt: false } });

@@ -155,6 +155,33 @@ export const findProductByBarcode = (code: string): Promise<any> =>
 export const finalizeProductEntryImport = (data: any): Promise<any> =>
     apiFetch('/productEntries/finalize-import', { method: 'POST', body: JSON.stringify(data) });
 
+// --- Entrega e recibo digital (substitui a assinatura em papel) ---
+export interface DigitalReceipt {
+    id: string; protocol: string; sectorName: string; requesterName: string;
+    authorizedAt: string; authorizedByName: string; deliveredAt: string | null; deliveredByName: string;
+    items: { name: string; quantity: number; unit: string }[];
+    receipt: { confirmedAt: string; confirmedByName: string; method: string } | null;
+}
+/** Marca a entrega e devolve o link/QR para o solicitante confirmar. */
+export const markOrderDelivered = (orderId: string): Promise<{ order: any; receiptToken: string; receiptPath: string }> =>
+    apiFetch(`/orders/${orderId}/deliver`, { method: 'POST', body: JSON.stringify({}) });
+/** Confirma o recebimento no balcão (assinatura na tela do tablet). */
+export const confirmReceiptAtCounter = (orderId: string, confirmedByName: string, signature?: string): Promise<any> =>
+    apiFetch(`/orders/${orderId}/receipt`, { method: 'POST', body: JSON.stringify({ confirmedByName, signature }) });
+export const getPublicReceipt = (token: string): Promise<DigitalReceipt> =>
+    fetch(`${BASE_URL}/public/receipt/${encodeURIComponent(token)}`).then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || 'Recibo não encontrado.');
+        return d;
+    });
+export const confirmPublicReceipt = (token: string, confirmedByName: string, signature?: string) =>
+    fetch(`${BASE_URL}/public/receipt/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmedByName, signature }) })
+        .then(async (r) => {
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.message || 'Não foi possível confirmar.');
+            return d as { message: string; receipt: DigitalReceipt };
+        });
+
 // --- Público: pedido pelo QR do setor (sem login) ---
 export interface PublicCatalog {
     sector: { id: string; name: string };

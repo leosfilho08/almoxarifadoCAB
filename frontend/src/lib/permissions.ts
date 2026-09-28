@@ -4,6 +4,7 @@ export const PERMISSIONS = {
     ORDER_READ_ALL: 'order:read:all',
     ORDER_EDIT_ITEMS: 'order:items:edit',
     ORDER_APPROVE: 'order:approve',
+    ORDER_DELIVER: 'order:deliver',
     ORDER_RETURN: 'order:return',
     ORDER_DELETE: 'order:delete',
     PRODUCT_WRITE: 'product:write',

@@ -10,6 +10,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PublicLabelView = lazy(() => import('./pages/PublicLabelView'));
 const PublicPatrimonyView = lazy(() => import('./pages/PublicPatrimonyView'));
 const PublicRequestView = lazy(() => import('./pages/PublicRequestView'));
+const PublicReceiptView = lazy(() => import('./pages/PublicReceiptView'));
 
 const LoadingScreen: React.FC<{ text?: string }> = ({ text = 'Carregando dados...' }) => (
     <div className="min-h-screen flex items-center justify-center bg-app">
@@ -53,6 +54,14 @@ const ThemedToaster: React.FC = () => {
 };
 
 const App: React.FC = () => {
+    // Rota pública: confirmação de recebimento (/receber/:codigo) — sem login, substitui a assinatura
+    if (window.location.pathname.startsWith('/receber/')) {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Abrindo o recibo..." />}><PublicReceiptView /></Suspense>
+            </ThemeProvider>
+        );
+    }
     // Rota pública: pedido de material pelo QR Code do setor (/solicitar/:codigo) — sem login
     if (window.location.pathname.startsWith('/solicitar/')) {
         return (

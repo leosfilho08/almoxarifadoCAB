@@ -50,3 +50,15 @@ describe('Permissões por papel', () => {
         for (const r of ROLES) assert.ok(permissionsOf({ role: r }).length > 0, r);
     });
 });
+
+describe('Entrega e recebimento (fluxo sem papel)', () => {
+    const { can, PERMISSIONS: P } = require('../config/permissions');
+    test('almoxarife registra entrega e recebimento', () => {
+        assert.ok(can({ role: 'Almoxarife' }, P.ORDER_DELIVER));
+    });
+    test('aprovador e solicitante não registram entrega', () => {
+        assert.ok(!can({ role: 'Aprovador' }, P.ORDER_DELIVER));
+        assert.ok(!can({ role: 'Operador' }, P.ORDER_DELIVER));
+        assert.ok(!can({ role: 'Auditor' }, P.ORDER_DELIVER));
+    });
+});

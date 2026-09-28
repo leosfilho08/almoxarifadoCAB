@@ -258,6 +258,15 @@ Para que todos participem sem precisar de login:
 
 Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público **não mostra saldos nem preços**.
 
+### Entrega sem papel (fim da corrida atrás de assinaturas)
+Ao entregar o material, o almoxarife clica em **Entregar** no pedido autorizado. Há dois caminhos, ambos sem imprimir nada:
+* **Celular de quem retira:** a tela mostra um **QR Code**; a pessoa aponta a câmera, confere os itens, escreve o nome, pode assinar com o dedo e confirma. A tela do balcão **avisa sozinha** quando a confirmação chega. O link também pode ser copiado e enviado por WhatsApp ou e-mail, para quem não está no balcão.
+* **Assinar no balcão:** para quem não quer usar o celular — nome e assinatura na tela do computador ou tablet.
+
+O que fica registrado no pedido: **quem pediu, quem autorizou, quem entregou e quem recebeu**, com data, hora, dispositivo e IP — a mesma prova que a assinatura em papel dava, sem o papel. O comprovante impresso continua disponível, mas quando há confirmação digital ele sai **sem as linhas de assinatura**, apenas com o registro (e o rabisco, se houver).
+
+O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Recebido**.
+
 ### Papéis e permissões (segregação de funções)
 As permissões deixaram de ser “é Admin ou não” e passaram a ser declaradas por papel (`backend/config/permissions.js`):
 
@@ -265,7 +274,7 @@ As permissões deixaram de ser “é Admin ou não” e passaram a ser declarada
 |---|---|
 | **Administrador** | Tudo |
 | **Solicitante** (antigo Operador) | Cria pedidos e acompanha os próprios |
-| **Almoxarife** | Estoque, entradas, etiquetas, patrimônio, devoluções e relatórios — **não aprova pedidos** |
+| **Almoxarife** | Estoque, entradas, etiquetas, patrimônio, **entrega/recebimento**, devoluções e relatórios — **não aprova pedidos** |
 | **Aprovador** | Autoriza ou nega pedidos e vê relatórios — **não mexe no estoque** |
 | **Auditor** | Somente leitura de pedidos e relatórios |
 
@@ -275,7 +284,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 25 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 27 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:

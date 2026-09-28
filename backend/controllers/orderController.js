@@ -10,6 +10,7 @@ const ORDER_POPULATE = [
     { path: 'sectorId', select: 'name isActive' },
     { path: 'createdBy', select: 'name username role' },
     { path: 'authorizedBy', select: 'name username' },
+    { path: 'deliveredBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
     { path: 'returns.items.productId', select: 'name unit price fractionUnit unitsPerPack' },
     { path: 'returns.registeredBy', select: 'name username' },
@@ -176,6 +177,8 @@ orderController.updateStatus = async (req, res, next) => {
         if (status === 'Autorizado') {
             camposStatus.authorizedAt = new Date();
             camposStatus.authorizedBy = req.user.id;
+            // já deixa pronto o link/QR de confirmação de recebimento (sem papel)
+            camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
         }
         await Order.updateOne({ _id: orderId }, { $set: camposStatus });
         res.json(await findPopulated(orderId));
