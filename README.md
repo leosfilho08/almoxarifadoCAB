@@ -276,6 +276,11 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 4. **Conciliar**: o estoque passa a valer o que foi contado. Fica registrado quem contou cada item, quando, e quem conciliou.
 5. Relatório em **PDF** e **CSV** com sistema × contado × diferença × valor.
 
+**Os ajustes aparecem nos relatórios** como movimento próprio — nunca como saída de consumo, para não distorcer o consumo dos setores:
+* *Relatórios → Saídas e reposições*: cartão **Ajustes de inventário** (quantidade, impacto em R$ e perdas) e linhas marcadas como **Ajuste**, em vermelho, com "sistema X → contado Y".
+* *Kardex*: linha **AJUSTE INVENT.** com o documento da contagem, quem conciliou e o saldo recalculado.
+* *Inventário contábil*: coluna **Ajustes** entre Saídas e Saldo atual, de modo que saldo anterior + entradas − saídas + ajustes = saldo atual.
+
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
 ### Painel de Aprovações (perfil Aprovador)

@@ -88,9 +88,14 @@ export interface StockMovementReport {
     topExits: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; ordersCount: number; sectorsCount: number; topSector: string; lastExit: string }[];
     topReplenished: { productId: string; productName: string; unit: string; currentStock: number; totalQuantity: number; totalValue: number; replenishments: number; suppliers: string[]; invoices: string[]; lastEntry: string; averagePrice: number; minPrice: number; maxPrice: number }[];
     daily: { date: string; exits: number; entries: number }[];
+    adjustments?: { countId: string; countName: string; date: string; productId: string; productName: string; unit: string; expected: number; counted: number; quantity: number; unitCost: number; totalValue: number; closedByName: string }[];
     returns?: { orderId: string; date: string; productId: string; productName: string; unit: string; unitLabel: string; quantity: number; unitType: string; packQuantity: number; sectorName: string; reason: string; unitCost: number; unitsPerPack: number; totalValue: number }[];
-    totals: { exitQuantity: number; exitValue: number; exitOrders: number; exitProducts: number; returnQuantity?: number; returnValue?: number; returnCount?: number; entryQuantity: number; entryValue: number; entryProducts: number; entryDocuments: number };
+    totals: { exitQuantity: number; exitValue: number; exitOrders: number; exitProducts: number; returnQuantity?: number; returnValue?: number; returnCount?: number; adjustmentCount?: number; adjustmentQuantity?: number; adjustmentValue?: number; adjustmentLoss?: number; entryQuantity: number; entryValue: number; entryProducts: number; entryDocuments: number };
 }
+/** Ajustes de inventário do período (para Kardex e inventário contábil). */
+export const getStockAdjustments = (start: Date, end: Date): Promise<any[]> =>
+    apiFetch(`/reports/adjustments?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+
 export const getStockMovementReport = (start: Date, end: Date): Promise<StockMovementReport> =>
     apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
 

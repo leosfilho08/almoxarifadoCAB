@@ -1,6 +1,7 @@
 const Order = require('../models/Order');
 const ProductEntry = require('../models/ProductEntry');
 const Product = require('../models/Product');
+const StockCount = require('../models/StockCount');
 
 const TZ = process.env.REPORT_TIMEZONE || 'America/Recife';
 
@@ -15,18 +16,34 @@ const parseRange = (req) => {
     return { start, end };
 };
 
-/** Custo médio ponderado de todas as entradas até `end` (por produto). */
+/**
+ * Custo médio ponderado de todas as entradas até `end` (por produto).
+ * Usa agregação; se o servidor MongoDB não suportar algum operador, calcula em JavaScript.
+ */
 const averageCostMap = async (end) => {
-    const rows = await ProductEntry.aggregate([
-        { $match: { issueDate: { $lte: end } } },
-        { $unwind: '$items' },
-        { $group: {
-            _id: '$items.productId',
-            invested: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
-            qty: { $sum: '$items.quantity' },
-        } },
-    ]);
-    return new Map(rows.map((r) => [String(r._id), r.qty > 0 ? r.invested / r.qty : 0]));
+    try {
+        const rows = await ProductEntry.aggregate([
+            { $match: { issueDate: { $lte: end } } },
+            { $unwind: '$items' },
+            { $group: {
+                _id: '$items.productId',
+                invested: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
+                qty: { $sum: '$items.quantity' },
+            } },
+        ]);
+        return new Map(rows.map((r) => [String(r._id), r.qty > 0 ? r.invested / r.qty : 0]));
+    } catch (error) {
+        const entradas = await ProductEntry.find({ issueDate: { $lte: end } }).select('items').lean();
+        const acc = new Map();
+        for (const e of entradas) for (const i of e.items || []) {
+            const k = String(i.productId);
+            const a = acc.get(k) || { invested: 0, qty: 0 };
+            a.invested += (i.quantity || 0) * (i.price || 0);
+            a.qty += i.quantity || 0;
+            acc.set(k, a);
+        }
+        return new Map([...acc].map(([k, a]) => [k, a.qty > 0 ? a.invested / a.qty : 0]));
+    }
 };
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -107,6 +124,62 @@ const computeInNode = async (start, end) => {
         }
     }
     return { exits, replenished, dailyEntries, avgCost, returnsRaw };
+};
+
+/**
+ * Ajustes de inventário aplicados no período.
+ * São movimentos próprios: nem saída de consumo, nem entrada de compra —
+ * entram nos relatórios em linha separada para o saldo fechar.
+ */
+const inventoryAdjustments = async (start, end) => {
+    const contagens = await StockCount.find({ status: 'Conciliado', closedAt: { $gte: start, $lte: end } })
+        .populate({ path: 'items.productId', select: 'name unit price fractionUnit unitsPerPack' })
+        .populate({ path: 'closedBy', select: 'name' })
+        .lean();
+
+    const linhas = [];
+    for (const c of contagens) {
+        for (const item of c.items || []) {
+            if (!item.appliedAt) continue;
+            const p = item.productId;
+            if (!p) continue;
+            const porEmbalagem = p.fractionUnit && p.unitsPerPack > 1 ? p.unitsPerPack : 1;
+            const antes = (item.expectedQuantity || 0) * porEmbalagem + (item.expectedLoose || 0);
+            const depois = (item.appliedQuantity || 0) * porEmbalagem + (item.appliedLoose || 0);
+            if (antes === depois) continue;
+            const diferenca = (depois - antes) / porEmbalagem;
+            linhas.push({
+                countId: String(c._id),
+                countName: c.name,
+                date: item.appliedAt || c.closedAt,
+                productId: String(p._id),
+                productName: p.name,
+                unit: p.unit,
+                expected: item.expectedQuantity,
+                counted: item.appliedQuantity,
+                quantity: Math.round(diferenca * 1000) / 1000,   // + sobra, − falta
+                price: p.price || 0,
+                closedByName: c.closedBy?.name || '',
+            });
+        }
+    }
+    return linhas.sort((a, b) => new Date(a.date) - new Date(b.date));
+};
+
+/**
+ * GET /reports/adjustments?start=&end= — ajustes de inventário do período
+ * (usado pelo Kardex e pelo inventário contábil).
+ */
+exports.adjustments = async (req, res, next) => {
+    try {
+        const { start, end } = parseRange(req);
+        const linhas = await inventoryAdjustments(start, end);
+        const avgCost = await averageCostMap(end);
+        res.json(linhas.map((l) => {
+            const custo = avgCost.get(l.productId) || l.price || 0;
+            return { ...l, unitCost: round2(custo), totalValue: round2(custo * l.quantity) };
+        }));
+    } catch (error) { next(error); }
 };
 
 /**
@@ -247,6 +320,13 @@ exports.stockMovement = async (req, res, next) => {
             };
         });
 
+        // Ajustes de inventário do período (contagens conciliadas)
+        const ajustesBrutos = await inventoryAdjustments(start, end);
+        const adjustmentRows = ajustesBrutos.map((a) => {
+            const custo = avgCost.get(a.productId) || a.price || 0;
+            return { ...a, unitCost: round2(custo), totalValue: round2(custo * a.quantity) };
+        });
+
         // Devoluções (voltaram ao estoque): mesma conversão de unidades e custo das saídas
         const returnRows = (returnsRaw || []).map((e) => {
             const cost = avgCost.get(String(e.productId)) || e.lastPrice || 0;
@@ -330,6 +410,7 @@ exports.stockMovement = async (req, res, next) => {
             period: { start, end },
             exits: exitRows,
             returns: returnRows,
+            adjustments: adjustmentRows,
             topExits,
             topReplenished,
             daily,
@@ -341,6 +422,10 @@ exports.stockMovement = async (req, res, next) => {
                 returnQuantity: Math.round(returnRows.reduce((s, r) => s + r.packQuantity, 0) * 1000) / 1000,
                 returnValue: round2(returnRows.reduce((s, r) => s + r.totalValue, 0)),
                 returnCount: returnRows.length,
+                adjustmentCount: adjustmentRows.length,
+                adjustmentQuantity: Math.round(adjustmentRows.reduce((s, a) => s + a.quantity, 0) * 1000) / 1000,
+                adjustmentValue: round2(adjustmentRows.reduce((s, a) => s + a.totalValue, 0)),
+                adjustmentLoss: round2(adjustmentRows.filter((a) => a.quantity < 0).reduce((s, a) => s + a.totalValue, 0)),
                 entryQuantity: topReplenished.reduce((s, r) => s + r.totalQuantity, 0),
                 entryValue: round2(topReplenished.reduce((s, r) => s + r.totalValue, 0)),
                 entryProducts: topReplenished.length,

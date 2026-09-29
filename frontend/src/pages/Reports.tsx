@@ -7,8 +7,8 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
-import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard } from '../components/ui/Icons';
-import { getStockMovementReport, StockMovementReport } from '../lib/api';
+import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
+import { getStockMovementReport, getStockAdjustments, StockMovementReport } from '../lib/api';
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
 import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
 import { printReport, downloadCSV, csvNum } from '../lib/print';
@@ -40,10 +40,18 @@ const MovementReport: React.FC = () => {
     // Saídas e devoluções na mesma lista (devolução aparece em verde, com quantidade negativa)
     const movementRows = useMemo(() => {
         if (!data) return [] as any[];
-        const rows = [...data.exits.map((e: any) => ({ ...e, movement: 'exit' })), ...(data.returns || []).map((r) => ({ ...r, movement: 'return' }))];
+        const rows = [
+            ...data.exits.map((e: any) => ({ ...e, movement: 'exit' })),
+            ...(data.returns || []).map((r) => ({ ...r, movement: 'return' })),
+            ...(data.adjustments || []).map((a: any) => ({
+                ...a, movement: 'adjust', orderId: a.countId, sectorName: 'Inventário', requesterName: a.countName,
+                unitLabel: a.unit, packQuantity: a.quantity, reason: `Sistema ${a.expected} → contado ${a.counted}`,
+            })),
+        ];
         return rows.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }, [data]);
     const netValue = data ? (data.totals.exitValue - (data.totals.returnValue || 0)) : 0;
+    const ajustes = data?.adjustments || [];
 
     const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})`;
     const maxDaily = Math.max(1, ...(data?.daily || []).map((d: any) => Math.max(d.exits, d.entries, d.returns || 0)));
@@ -57,9 +65,9 @@ const MovementReport: React.FC = () => {
                 title: 'Saídas e devoluções de produtos',
                 headers: ['Data', 'Movimento', 'Pedido', 'Setor', 'Solicitante / motivo', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
                 align: ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'c', 'r', 'r'],
-                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : 'Saída', `#${shortId(e.orderId)}`, e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
+                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : e.movement === 'adjust' ? 'AJUSTE INVENT.' : 'Saída', `#${shortId(e.orderId)}`, e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, brl(unitCost(e), 4), brl(sign(e) * e.totalValue)]),
-                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : 'Saída', shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
+                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : e.movement === 'adjust' ? 'Ajuste de inventário' : 'Saída', shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, csvNum(unitCost(e), 4), csvNum(sign(e) * e.totalValue)]),
                 footer: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', brl(netValue)],
                 csvFooter: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', csvNum(netValue)],
@@ -92,6 +100,7 @@ const MovementReport: React.FC = () => {
         const kpis = `<div class="kpis"><div class="kpi"><small>Itens retirados (equiv.)</small><strong>${fmtQty(t.exitQuantity)}</strong></div>
           <div class="kpi"><small>Pedidos atendidos</small><strong>${t.exitOrders}</strong></div><div class="kpi"><small>Valor das saídas</small><strong>${brl(t.exitValue)}</strong></div>
           <div class="kpi"><small>Devoluções</small><strong>${fmtQty(t.returnQuantity || 0)} (${brl(t.returnValue || 0)})</strong></div>
+          ${t.adjustmentCount ? `<div class="kpi"><small>Ajustes de inventário</small><strong>${fmtQty(t.adjustmentQuantity || 0)} (${brl(t.adjustmentValue || 0)})</strong></div>` : ''}
           <div class="kpi"><small>Itens repostos</small><strong>${fmtQty(t.entryQuantity)}</strong></div><div class="kpi"><small>Valor das reposições</small><strong>${brl(t.entryValue)}</strong></div></div>`;
         printReport(r.title, subtitle, r.headers, r.rows, { align: r.align, footer: r.footer, before: kpis });
     };
@@ -129,6 +138,11 @@ const MovementReport: React.FC = () => {
                         <StatCard title="Devoluções" value={fmtQty(data.totals.returnQuantity || 0)} description={`${data.totals.returnCount || 0} lançamento(s) · ${brl(data.totals.returnValue || 0)} · líquido ${brl(netValue)}`} icon={<IconClipboard />} tone="sky" />
                         <StatCard title="Reposições" value={fmtQty(data.totals.entryQuantity)} description={`${data.totals.entryDocuments} nota(s) fiscal(is)`} icon={<IconArrowUp />} tone="emerald" />
                         <StatCard title="Valor reposto" value={brl(data.totals.entryValue)} description={`${data.totals.entryProducts} produto(s)`} icon={<IconBox />} tone="sky" />
+                        {!!data.totals.adjustmentCount && (
+                            <StatCard title="Ajustes de inventário" value={fmtQty(data.totals.adjustmentQuantity || 0)}
+                                description={`${data.totals.adjustmentCount} item(ns) · impacto ${brl(data.totals.adjustmentValue || 0)}${data.totals.adjustmentLoss ? ` · perdas ${brl(data.totals.adjustmentLoss)}` : ''}`}
+                                icon={<IconAlert />} tone="rose" />
+                        )}
                     </div>
 
                     {data.daily.length > 0 && (
@@ -152,7 +166,7 @@ const MovementReport: React.FC = () => {
                     <Card>
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
                             <Segmented value={view} onChange={setView} options={[
-                                { value: 'exits', label: `Saídas e devoluções (${movementRows.length})` },
+                                { value: 'exits', label: `Movimentos (${movementRows.length})` },
                                 { value: 'top-exits', label: 'Mais saída' },
                                 { value: 'top-replenished', label: 'Mais reposição' },
                             ]} />
@@ -164,13 +178,17 @@ const MovementReport: React.FC = () => {
                                     <thead className="sticky top-0"><tr><th>Data</th><th>Pedido</th><th>Setor</th><th>Produto</th><th className="!text-right">Qtd.</th><th className="!text-right">Total</th></tr></thead>
                                     <tbody>{movementRows.map((e: any, i) => {
                                         const ret = e.movement === 'return';
+                                        const adj = e.movement === 'adjust';
+                                        const sinal = ret ? -1 : adj ? Math.sign(e.quantity) : 1;
                                         return (
-                                        <tr key={i} className={ret ? 'bg-emerald-50/60' : ''}>
+                                        <tr key={i} className={ret ? 'bg-emerald-50/60' : adj ? 'bg-rose-50/50' : ''}>
                                             <td className="whitespace-nowrap">{dateBR(e.date)}</td><td>#{shortId(e.orderId)}</td>
-                                            <td>{e.sectorName}<p className="text-xs text-gray-500">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : e.requesterName}</p></td>
-                                            <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
-                                            <td className={`text-right font-bold whitespace-nowrap ${ret ? 'text-emerald-700' : ''}`}>{ret ? '−' : ''}{e.quantity} {e.unitLabel || e.unit}</td>
-                                            <td className={`text-right ${ret ? 'text-emerald-700' : ''}`}>{ret ? '−' : ''}{brl(e.totalValue)}</td>
+                                            <td>{e.sectorName}<p className="text-xs text-gray-500">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : adj ? `${e.requesterName} · ${e.reason}` : e.requesterName}</p></td>
+                                            <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{adj && <span className="mr-1.5 chip bg-rose-100 text-rose-700">Ajuste</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
+                                            <td className={`text-right font-bold whitespace-nowrap ${ret ? 'text-emerald-700' : adj ? (sinal < 0 ? 'text-rose-700' : 'text-emerald-700') : ''}`}>
+                                                {ret ? '−' : adj && e.quantity > 0 ? '+' : ''}{adj ? fmtQty(e.quantity) : e.quantity} {e.unitLabel || e.unit}
+                                            </td>
+                                            <td className={`text-right ${ret ? 'text-emerald-700' : adj && sinal < 0 ? 'text-rose-700' : ''}`}>{ret ? '−' : ''}{brl(e.totalValue)}</td>
                                         </tr>); })}
                                     </tbody>
                                 </table>) : <EmptyState title="Nenhuma saída no período" description="Somente pedidos autorizados contam como saída." />)}
@@ -263,18 +281,34 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
         return { entries, exits };
     };
 
-    const run = (format: 'pdf' | 'csv') => {
+    const run = async (format: 'pdf' | 'csv') => {
         setBusy(true);
-        // setTimeout libera a tela para mostrar o "processando" antes do cálculo
-        setTimeout(() => {
-            try { generate(format); } finally { setBusy(false); }
-        }, 20);
+        try {
+            // Ajustes de inventário entram como movimento próprio (sem eles o saldo não fecha)
+            const inicio = fromInputDate(f.start);
+            const fim = fromInputDate(f.end); fim.setHours(23, 59, 59, 999);
+            const ajustes = (tab === 'kardex' || tab === 'accounting')
+                ? await getStockAdjustments(new Date(2000, 0, 1), fim).catch(() => [])
+                : [];
+            generate(format, ajustes);
+        } catch (e: any) {
+            toast.error(e.message || 'Não foi possível gerar o relatório.');
+        } finally { setBusy(false); }
     };
 
-    const generate = (format: 'pdf' | 'csv') => {
+    const generate = (format: 'pdf' | 'csv', ajustes: any[] = []) => {
         const start = fromInputDate(f.start);
         const end = fromInputDate(f.end); end.setHours(23, 59, 59, 999);
         const period = `Período: ${dateBR(start)} a ${dateBR(end)}`;
+
+        // Ajustes agrupados por produto (quantidade em unidades de estoque, + sobra / − falta)
+        const ajustesPorProduto = new Map<string, { date: Date; qty: number; doc: string; who: string }[]>();
+        for (const a of ajustes) {
+            if (!ajustesPorProduto.has(a.productId)) ajustesPorProduto.set(a.productId, []);
+            ajustesPorProduto.get(a.productId)!.push({ date: new Date(a.date), qty: a.quantity, doc: `INV ${a.countName}`, who: a.closedByName || 'Inventário' });
+        }
+        const somaAjustes = (id: string, de: Date, ate: Date) =>
+            (ajustesPorProduto.get(id) || []).reduce((s, x) => (x.date >= de && x.date <= ate ? s + x.qty : s), 0);
 
         if (tab === 'accounting') {
             const { entries, exits } = buildIndex();
@@ -285,22 +319,23 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 const ex = exits.get(p.id) || [];
                 const sum = (arr: { date: Date; qty: number }[], fn: (d: Date) => boolean) => arr.reduce((s, x) => (fn(x.date) ? s + x.qty : s), 0);
                 const current = stockEquivalent(p);
-                const finalBalance = current - sum(ent, (d) => d > end) + sum(ex, (d) => d > end);
+                const finalBalance = current - sum(ent, (d) => d > end) + sum(ex, (d) => d > end) - somaAjustes(p.id, new Date(end.getTime() + 1), new Date(8640000000000000));
                 const inQ = sum(ent, (d) => d >= start && d <= end);
                 const outQ = sum(ex, (d) => d >= start && d <= end);
-                const initial = finalBalance - inQ + outQ;
+                const adjQ = somaAjustes(p.id, start, end);
+                const initial = finalBalance - inQ + outQ - adjQ;
                 const upTo = ent.filter((x) => x.date <= end);
                 const qty = upTo.reduce((s, x) => s + x.qty, 0);
                 const cost = qty > 0 ? upTo.reduce((s, x) => s + x.qty * x.price, 0) / qty : p.price || 0;
                 const total = round2(finalBalance * cost);
                 grand = round2(grand + total);
-                return { p, initial, inQ, outQ, finalBalance, cost, total };
+                return { p, initial, inQ, outQ, adjQ, finalBalance, cost, total };
             });
-            const headers = ['Cód.', 'Item', 'Unid.', 'Saldo ant.', 'Entradas', 'Saídas', 'Saldo atual', 'Custo méd.', 'Total R$'];
+            const headers = ['Cód.', 'Item', 'Unid.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
             if (format === 'pdf') printReport('Inventário de estoque (contábil)', period, headers,
-                rows.map((r) => [shortId(r.p.id), r.p.name + (isFractionable(r.p) ? ` (1 ${r.p.unit} = ${r.p.unitsPerPack} ${r.p.fractionUnit})` : ''), r.p.unit, fmtQty(r.initial), fmtQty(r.inQ), fmtQty(r.outQ), fmtQty(r.finalBalance), brl(r.cost), brl(r.total)]),
-                { align: ['l', 'l', 'c', 'r', 'r', 'r', 'r', 'r', 'r'], footer: ['', '', '', '', '', '', '', 'TOTAL', brl(grand)] });
-            else downloadCSV('inventario_estoque', headers, rows.map((r) => [shortId(r.p.id), r.p.name, r.p.unit, csvNum(r.initial, 3), csvNum(r.inQ, 3), csvNum(r.outQ, 3), csvNum(r.finalBalance, 3), csvNum(r.cost), csvNum(r.total)]), ['', '', '', '', '', '', '', 'TOTAL', csvNum(grand)]);
+                rows.map((r) => [shortId(r.p.id), r.p.name + (isFractionable(r.p) ? ` (1 ${r.p.unit} = ${r.p.unitsPerPack} ${r.p.fractionUnit})` : ''), r.p.unit, fmtQty(r.initial), fmtQty(r.inQ), fmtQty(r.outQ), r.adjQ ? fmtQty(r.adjQ) : '-', fmtQty(r.finalBalance), brl(r.cost), brl(r.total)]),
+                { align: ['l', 'l', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], footer: ['', '', '', '', '', '', '', '', 'TOTAL', brl(grand)] });
+            else downloadCSV('inventario_estoque', headers, rows.map((r) => [shortId(r.p.id), r.p.name, r.p.unit, csvNum(r.initial, 3), csvNum(r.inQ, 3), csvNum(r.outQ, 3), csvNum(r.adjQ, 3), csvNum(r.finalBalance, 3), csvNum(r.cost), csvNum(r.total)]), ['', '', '', '', '', '', '', '', 'TOTAL', csvNum(grand)]);
         }
 
         if (tab === 'kardex') {
@@ -309,12 +344,17 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
             const { entries, exits } = buildIndex();
             const ent = entries.get(p.id) || [];
             const ex = exits.get(p.id) || [];
-            let balance = ent.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0) - ex.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0);
+            let balance = ent.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0)
+                - ex.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0)
+                + somaAjustes(p.id, new Date(0), new Date(start.getTime() - 1));
             const moves = [
                 ...ent.filter((x) => x.date >= start && x.date <= end).map((x) => ({ ...x, type: 'ENTRADA', in: x.qty, out: 0, label: '' })),
                 ...ex.filter((x) => x.date >= start && x.date <= end).map((x) => x.qty < 0
                     ? ({ ...x, price: 0, type: 'DEVOLUÇÃO', in: -x.qty, out: 0, label: x.unitType === 'fraction' ? `${-x.raw} ${p.fractionUnit}` : '' })
                     : ({ ...x, price: 0, type: 'SAÍDA', in: 0, out: x.qty, label: x.unitType === 'fraction' ? `${x.raw} ${p.fractionUnit}` : '' })),
+                ...(ajustesPorProduto.get(p.id) || []).filter((x) => x.date >= start && x.date <= end).map((x) => ({
+                    ...x, price: 0, type: 'AJUSTE INVENT.', in: x.qty > 0 ? x.qty : 0, out: x.qty < 0 ? -x.qty : 0, label: '',
+                })),
             ].sort((a, b) => a.date.getTime() - b.date.getTime());
             const headers = ['Data', 'Tipo', 'Documento', 'Origem/Destino', 'Entrada', 'Preço NF', 'Saída', 'Saldo'];
             const rows: (string | number)[][] = [[dateBR(start), 'SALDO INICIAL', '-', 'Abertura', '-', '-', '-', fmtQty(balance)]];

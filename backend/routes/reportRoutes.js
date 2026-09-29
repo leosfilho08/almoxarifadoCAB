@@ -8,5 +8,6 @@ router.use(requirePermission(PERMISSIONS.REPORT_READ));
 
 router.get('/stock-movement', reportController.stockMovement);
 router.get('/summary', reportController.summary);
+router.get('/adjustments', reportController.adjustments);
 
 module.exports = router;
