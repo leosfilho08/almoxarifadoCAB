@@ -8,7 +8,7 @@ import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
 import {
     IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
-    IconChevronDown, IconCart, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh,
+    IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh,
 } from './ui/Icons';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }
@@ -40,6 +40,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                 name: 'Almoxarifado', icon: <IconBox className="h-4 w-4" />, links: [
                     { name: 'Produtos e estoque', view: 'products', icon: <IconBox className="h-4 w-4" /> },
                     { name: 'Entradas (Notas fiscais)', view: 'entries', icon: <IconFile className="h-4 w-4" /> },
+                    { name: 'Inventário (contagem)', view: 'inventory', icon: <IconCheck className="h-4 w-4" /> },
                     { name: 'Etiquetas', view: 'labels', icon: <IconTag className="h-4 w-4" /> },
                     { name: 'Fornecedores', view: 'suppliers', icon: <IconTruck className="h-4 w-4" /> },
                     { name: 'Setores solicitantes', view: 'sectors', icon: <IconBuilding className="h-4 w-4" /> },
@@ -71,7 +72,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
         ];
 
     const PERM_POR_VIEW: Record<string, string> = {
-        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, labels: PERMISSIONS.LABEL_PRINT,
+        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
         users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,

@@ -7,6 +7,8 @@ export const PERMISSIONS = {
     ORDER_DELIVER: 'order:deliver',
     ORDER_RETURN: 'order:return',
     ORDER_DELETE: 'order:delete',
+    INVENTORY_COUNT: 'inventory:count',
+    INVENTORY_APPLY: 'inventory:apply',
     PRODUCT_WRITE: 'product:write',
     ENTRY_WRITE: 'entry:write',
     SUPPLIER_WRITE: 'supplier:write',

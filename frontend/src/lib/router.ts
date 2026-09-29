@@ -10,6 +10,7 @@ export const ROUTES: Record<string, string> = {
     'new-order': '/pedidos/novo',
     products: '/produtos',
     entries: '/entradas',
+    inventory: '/inventario',
     labels: '/etiquetas',
     suppliers: '/fornecedores',
     sectors: '/setores',

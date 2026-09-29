@@ -42,6 +42,7 @@ api.use('/patrimony-locations', require('./routes/patrimonyLocationRoutes'));
 api.use('/patrimony-responsibles', require('./routes/patrimonyResponsibleRoutes'));
 api.use('/patrimony-movements', require('./routes/patrimonyMovementRoutes'));
 api.use('/reports', require('./routes/reportRoutes'));
+api.use('/stock-counts', require('./routes/stockCountRoutes'));
 api.use((req, res) => res.status(404).json({ message: `Rota da API não encontrada: ${req.method} ${req.originalUrl}` }));
 
 app.use('/api', api);

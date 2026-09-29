@@ -80,3 +80,20 @@ describe('Cobertura dos perfis (o que cada um precisa para trabalhar)', () => {
         }
     });
 });
+
+describe('Inventário (contagem física)', () => {
+    const { can, PERMISSIONS: P } = require('../config/permissions');
+    test('almoxarife conta, mas não concilia o próprio ajuste', () => {
+        assert.ok(can({ role: 'Almoxarife' }, P.INVENTORY_COUNT));
+        assert.ok(!can({ role: 'Almoxarife' }, P.INVENTORY_APPLY));
+    });
+    test('aprovador e admin conciliam', () => {
+        assert.ok(can({ role: 'Aprovador' }, P.INVENTORY_APPLY));
+        assert.ok(can({ role: 'Admin' }, P.INVENTORY_APPLY));
+    });
+    test('solicitante e auditor não participam da contagem', () => {
+        for (const r of ['Operador', 'Auditor']) {
+            assert.ok(!can({ role: r }, P.INVENTORY_COUNT) && !can({ role: r }, P.INVENTORY_APPLY), r);
+        }
+    });
+});

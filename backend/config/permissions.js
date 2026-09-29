@@ -14,6 +14,9 @@ const PERMISSIONS = {
     ORDER_DELIVER: 'order:deliver',        // registrar entrega e recebimento
     ORDER_RETURN: 'order:return',          // registrar devolução
     ORDER_DELETE: 'order:delete',
+    // Inventário (contagem física)
+    INVENTORY_COUNT: 'inventory:count',    // abrir e registrar contagem
+    INVENTORY_APPLY: 'inventory:apply',    // aprovar e aplicar o ajuste no estoque
     // Cadastros e estoque
     PRODUCT_WRITE: 'product:write',
     ENTRY_WRITE: 'entry:write',            // notas fiscais / entradas
@@ -45,12 +48,12 @@ const ROLE_PERMISSIONS = {
     // Almoxarife: cuida do estoque e entrega — NÃO aprova (segregação de funções)
     Almoxarife: [
         P.ORDER_CREATE, P.ORDER_READ_ALL, P.ORDER_EDIT_ITEMS, P.ORDER_DELIVER, P.ORDER_RETURN,
-        P.PRODUCT_WRITE, P.ENTRY_WRITE, P.SUPPLIER_WRITE, P.CATEGORY_WRITE, P.SECTOR_WRITE, P.LABEL_PRINT,
+        P.PRODUCT_WRITE, P.ENTRY_WRITE, P.SUPPLIER_WRITE, P.CATEGORY_WRITE, P.SECTOR_WRITE, P.LABEL_PRINT, P.INVENTORY_COUNT,
         P.PATRIMONY_WRITE, P.REPORT_READ,
     ],
 
     // Aprovador (gestor do setor / gerência): autoriza ou nega, acompanha e vê relatórios
-    Aprovador: [P.ORDER_CREATE, P.ORDER_READ_ALL, P.ORDER_APPROVE, P.REPORT_READ],
+    Aprovador: [P.ORDER_CREATE, P.ORDER_READ_ALL, P.ORDER_APPROVE, P.REPORT_READ, P.INVENTORY_APPLY],
 
     // Auditor: só leitura
     Auditor: [P.ORDER_READ_ALL, P.REPORT_READ],

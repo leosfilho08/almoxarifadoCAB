@@ -2,11 +2,13 @@
 .dark .\!text-orange-700{color:#fdba74 !important}
 .dark .bg-amber-100{background-color:rgb(245 158 11 / 0.16)}
 .dark .bg-amber-50\/30{background-color:rgb(245 158 11 / 0.05)}
+.dark .bg-amber-50\/60{background-color:rgb(245 158 11 / 0.06)}
 .dark .bg-amber-50{background-color:rgb(245 158 11 / 0.10)}
 .dark .bg-blue-100{background-color:rgb(59 130 246 / 0.16)}
 .dark .bg-blue-50\/30{background-color:rgb(59 130 246 / 0.05)}
 .dark .bg-blue-50{background-color:rgb(59 130 246 / 0.10)}
 .dark .bg-emerald-100{background-color:rgb(16 185 129 / 0.16)}
+.dark .bg-emerald-50\/40{background-color:rgb(16 185 129 / 0.05)}
 .dark .bg-emerald-50\/60{background-color:rgb(16 185 129 / 0.06)}
 .dark .bg-emerald-50{background-color:rgb(16 185 129 / 0.10)}
 .dark .bg-green-100{background-color:rgb(34 197 94 / 0.16)}

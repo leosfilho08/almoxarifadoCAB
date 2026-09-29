@@ -267,6 +267,17 @@ O que fica registrado no pedido: **quem pediu, quem autorizou, quem entregou e q
 
 O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Recebido**.
 
+### Inventário: alinhar o estoque físico com o sistema
+*Almoxarifado → Inventário (contagem)*. O estoque **não muda** durante a contagem: só na conciliação, no final.
+
+1. **Abrir contagem** escolhendo o escopo — recomendado **uma categoria por vez** (contagem cíclica), em vez de parar tudo.
+2. **Contagem cega** (padrão): o saldo do sistema fica oculto para não induzir quem conta. Dá para buscar pelo nome ou **bipar o código de barras**.
+3. A tela mostra em tempo real: progresso, divergências, **acurácia (%)** e **impacto em R$**.
+4. **Conciliar**: o estoque passa a valer o que foi contado. Fica registrado quem contou cada item, quando, e quem conciliou.
+5. Relatório em **PDF** e **CSV** com sistema × contado × diferença × valor.
+
+**Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
+
 ### Painel de Aprovações (perfil Aprovador)
 Quem tem o perfil **Aprovador** entra e já cai na fila de decisões: cada pedido mostra setor, quem solicitou, origem (inclusive “Via QR do setor”), itens e **o estoque disponível de cada item**, com os botões **Autorizar** e **Negar**. Também é possível marcar vários e **autorizar em lote**. Pedidos parados há 48 h ou mais aparecem destacados, e o painel avisa quando o estoque é insuficiente.
 
@@ -280,8 +291,8 @@ As permissões deixaram de ser “é Admin ou não” e passaram a ser declarada
 |---|---|
 | **Administrador** | Tudo |
 | **Solicitante** (antigo Operador) | Cria pedidos e acompanha os próprios |
-| **Almoxarife** | Estoque, entradas, etiquetas, patrimônio, **entrega/recebimento**, devoluções e relatórios — **não aprova pedidos** |
-| **Aprovador** | Autoriza ou nega pedidos e vê relatórios — **não mexe no estoque** |
+| **Almoxarife** | Estoque, entradas, etiquetas, patrimônio, **entrega/recebimento**, devoluções, **contagem de inventário** e relatórios — **não aprova pedidos nem concilia o próprio inventário** |
+| **Aprovador** | Autoriza ou nega pedidos, **concilia inventário** e vê relatórios — **não mexe no estoque no dia a dia** |
 | **Auditor** | Somente leitura de pedidos e relatórios |
 
 Assim quem entrega o material deixa de ser quem autoriza — exigência básica de controle interno. O menu do sistema é montado conforme as permissões, e o servidor valida de novo em cada rota.
@@ -290,7 +301,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 34 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 37 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
