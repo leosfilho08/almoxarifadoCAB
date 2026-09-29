@@ -5,6 +5,7 @@ import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, StatCard, Segmented, useDebounced } from '../components/ui/Common';
 import { IconBuilding, IconPlus, IconDownload, IconUpload, IconSearch, IconEdit, IconTrash, IconRefresh, IconFile } from '../components/ui/Icons';
 import { brl, dateBR, normalize, refId, refName } from '../lib/format';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { Role, Patrimony, PatrimonySector, PatrimonyStatus, PatrimonyLocation, PatrimonyResponsible } from '../types';
@@ -242,7 +243,7 @@ const Patrimonies: React.FC = () => {
         patrimonies, patrimonySectors, patrimonyLocations, patrimonyResponsibles, addPatrimony, updatePatrimony, deletePatrimony,
         addPatrimonyMovement, importPatrimoniesCSV,
     } = useData();
-    const isAdmin = user?.role === Role.Admin;
+    const isAdmin = hasPermission(user as any, PERMISSIONS.PATRIMONY_WRITE as any);
     const [search, setSearch] = useState('');
     const [sector, setSector] = useState('all');
     const [location, setLocation] = useState('all');

@@ -156,7 +156,7 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void }> = ({ 
     const { updateOrderStatus } = useData();
     const [confirming, setConfirming] = useState(false);
     if (!order) return null;
-    const canAuthorize = user?.role === Role.Admin && order.status === OrderStatus.Pending;
+    const canAuthorize = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any) && order.status === OrderStatus.Pending;
     const lines = lineInfo(order);
     const total = lines.reduce((s, l) => s + l.total, 0);
 
@@ -217,7 +217,12 @@ interface OrdersProps { setActiveView?: (v: string) => void; }
 const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
     const { user } = useAuth();
     const { orders, sectors, updateOrderStatus } = useData();
-    const isAdmin = user?.role === Role.Admin;
+    // Tudo por PERMISSÃO (antes era "é Admin?", o que impedia o Aprovador de aprovar)
+    const podeAprovar = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any);
+    const podeVerTodos = hasPermission(user as any, PERMISSIONS.ORDER_READ_ALL as any);
+    const podeDevolver = hasPermission(user as any, PERMISSIONS.ORDER_RETURN as any);
+    const podeExcluir = hasPermission(user as any, PERMISSIONS.ORDER_DELETE as any);
+    const isAdmin = podeVerTodos;
     const [status, setStatus] = useState<'all' | OrderStatus>(isAdmin ? OrderStatus.Pending : 'all');
     const [search, setSearch] = useState('');
     const [sector, setSector] = useState('all');
@@ -287,7 +292,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                     {pg.pageItems.map((order) => {
                         const pending = order.status === OrderStatus.Pending;
                         const own = order.createdBy?.id === user?.id;
-                        const canEdit = pending && (isAdmin || own);
+                        const canEdit = pending && (hasPermission(user as any, PERMISSIONS.ORDER_EDIT_ITEMS as any) && (podeVerTodos || own));
                         return (
                             <Card key={order.id} className={pending ? 'border-l-4 border-l-amber-400' : ''}>
                                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 p-4 sm:p-5">
@@ -318,14 +323,14 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
                                     </div>
                                     <div className="flex flex-wrap gap-2 md:justify-end">
-                                        {isAdmin && pending && <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setViewing(order)}>Autorizar</Button>}
+                                        {podeAprovar && pending && <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setViewing(order)}>Autorizar</Button>}
                                         {canEdit && <Button variant={isAdmin ? 'outline' : 'primary'} icon={<IconPlus className="h-4 w-4" />} onClick={() => setEditing({ order, adding: true })}>Adicionar itens</Button>}
                                         {canEdit && <Button variant="outline" icon={<IconEdit className="h-4 w-4" />} onClick={() => setEditing({ order, adding: false })}>Editar</Button>}
-                                        {isAdmin && pending && <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" icon={<IconX className="h-4 w-4" />} onClick={() => setDenying(order)}>Negar</Button>}
+                                        {podeAprovar && pending && <Button variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700" icon={<IconX className="h-4 w-4" />} onClick={() => setDenying(order)}>Negar</Button>}
                                         {podeEntregar && order.status === OrderStatus.Authorized && !order.receipt?.confirmedAt && (
                                             <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setDelivering(order)}>Entregar</Button>
                                         )}
-                                        {isAdmin && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
+                                        {podeDevolver && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
                                         )}
                                         {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
@@ -355,7 +360,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                                 ))}
                                                 {r.reason && <span className="text-xs italic text-gray-500">“{r.reason}”</span>}
                                                 {r.registeredBy?.name && <span className="text-xs text-gray-500">por {r.registeredBy.name}</span>}
-                                                {isAdmin && <button onClick={() => setUndoing({ order, returnId: r.id })} className="ml-auto text-xs font-semibold text-gray-500 hover:text-red-600">Estornar</button>}
+                                                {podeDevolver && <button onClick={() => setUndoing({ order, returnId: r.id })} className="ml-auto text-xs font-semibold text-gray-500 hover:text-red-600">Estornar</button>}
                                             </div>
                                         ))}
                                     </div>

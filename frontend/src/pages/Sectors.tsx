@@ -189,6 +189,17 @@ const Sectors: React.FC = () => {
                 </div>
                 <Button onClick={openAddModal}>Novo Setor</Button>
             </div>
+
+            <div className={`rounded-2xl border px-4 py-3 text-sm ${qrBase.isLocal ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+                {qrBase.isLocal ? (
+                    <>
+                        <b>Atenção:</b> o endereço atual do QR é <span className="font-mono">{qrBase.base}</span>, que só funciona neste computador.
+                        Os cartazes impressos agora <b>não abririam no celular</b>. Ajuste em <b>Etiquetas → Alterar</b> ou defina <span className="font-mono">PUBLIC_URL</span> no servidor antes de imprimir.
+                    </>
+                ) : (
+                    <>Os cartazes vão apontar para <span className="font-mono">{qrBase.base}/solicitar/…</span> — acessível pelos celulares na rede do colégio.</>
+                )}
+            </div>
             
             <Card>
                 <ul className="divide-y divide-gray-200">

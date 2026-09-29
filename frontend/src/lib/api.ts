@@ -185,6 +185,7 @@ export const confirmPublicReceipt = (token: string, confirmedByName: string, sig
 // --- Público: pedido pelo QR do setor (sem login) ---
 export interface PublicCatalog {
     sector: { id: string; name: string };
+    knownRequesters?: { name: string; contact: string }[];
     products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; fractionUnit: string; unitsPerPack: number }[];
 }
 export const getPublicCatalog = (token: string): Promise<PublicCatalog> =>

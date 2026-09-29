@@ -6,6 +6,7 @@ import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../co
 import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -523,7 +524,7 @@ const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
 
 const Products: React.FC = () => {
     const { user } = useAuth();
-    const isAdmin = user?.role === Role.Admin;
+    const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
     const { products, categories, productEntries, suppliers, productPriceStats, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
 
     const [search, setSearch] = useState('');

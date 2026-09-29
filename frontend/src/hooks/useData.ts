@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import type { Product, Sector, Order, Supplier, User, Category, ProductEntry, Patrimony, PatrimonySector, PatrimonyMovement, PatrimonyLocation, PatrimonyResponsible, OrderItem } from '../types';
-import { OrderStatus, Role } from '../types';
+import { OrderStatus } from '../types';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import * as api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -167,7 +168,13 @@ export const useData = (): UseDataReturnType => {
             setIsLoading(false);
             return;
         }
-        allowedKeys.current = user.role === Role.Admin ? ADMIN_KEYS : OPERATOR_KEYS;
+        // Carrega só o que o perfil usa (aprovador não baixa patrimônio, por exemplo)
+        const gestao = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any) || hasPermission(user as any, PERMISSIONS.PATRIMONY_WRITE as any) || hasPermission(user as any, PERMISSIONS.USER_MANAGE as any);
+        allowedKeys.current = gestao
+            ? ADMIN_KEYS
+            : hasPermission(user as any, PERMISSIONS.ORDER_READ_ALL as any)
+                ? ([...OPERATOR_KEYS, 'users'] as CollectionKey[])   // aprovador/auditor: pedidos de todos
+                : OPERATOR_KEYS;
         setIsLoading(true);
         loadKeys(allowedKeys.current).finally(() => setIsLoading(false));
     }, [user, loadKeys]);

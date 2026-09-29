@@ -250,8 +250,8 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 
 ### Pedido por QR Code do setor (sem senha) — etapa 1 do novo fluxo
 Para que todos participem sem precisar de login:
-1. Em *Almoxarifado → Setores*, clique em **Cartaz com QR** e imprima; fixe o cartaz no setor.
-2. Quem precisa de material aponta a câmera, escolhe os itens, escreve o nome e envia — **sem senha e sem instalar nada** (funciona na rede do colégio).
+1. Em *Almoxarifado → Setores*, confira a faixa que mostra o endereço do QR (verde = acessível na rede; vermelha = ainda aponta para “localhost” e o cartaz não abriria no celular), clique em **Cartaz com QR** e imprima em A4; fixe o cartaz no setor. Cada setor tem o seu código próprio.
+2. Quem precisa de material aponta a câmera, escolhe os itens, escreve **nome e sobrenome** e envia — **sem senha e sem instalar nada** (funciona na rede do colégio).
 3. O pedido entra como **Pendente**, marcado como **“Via QR do setor”**, com nome e contato de quem pediu, e segue o fluxo normal de aprovação.
 4. Quem pediu recebe um **número de protocolo** na tela.
 5. **Novo código** gera outro QR e invalida os cartazes antigos (use se um cartaz vazar para fora do colégio).
@@ -266,6 +266,12 @@ Ao entregar o material, o almoxarife clica em **Entregar** no pedido autorizado.
 O que fica registrado no pedido: **quem pediu, quem autorizou, quem entregou e quem recebeu**, com data, hora, dispositivo e IP — a mesma prova que a assinatura em papel dava, sem o papel. O comprovante impresso continua disponível, mas quando há confirmação digital ele sai **sem as linhas de assinatura**, apenas com o registro (e o rabisco, se houver).
 
 O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Recebido**.
+
+### Painel de Aprovações (perfil Aprovador)
+Quem tem o perfil **Aprovador** entra e já cai na fila de decisões: cada pedido mostra setor, quem solicitou, origem (inclusive “Via QR do setor”), itens e **o estoque disponível de cada item**, com os botões **Autorizar** e **Negar**. Também é possível marcar vários e **autorizar em lote**. Pedidos parados há 48 h ou mais aparecem destacados, e o painel avisa quando o estoque é insuficiente.
+
+### Identificação de quem pede pelo QR (auditoria)
+Como o pedido por QR não tem login, o nome é a identificação. O sistema exige **nome e sobrenome**, recusa nomes genéricos (“secretaria”, “teste”, “almoxarifado”...) e padroniza a grafia (“joana da SILVA santos” → “Joana da Silva Santos”). O formulário sugere os nomes já usados naquele setor, evitando variações da mesma pessoa, e guarda também o contato informado.
 
 ### Papéis e permissões (segregação de funções)
 As permissões deixaram de ser “é Admin ou não” e passaram a ser declaradas por papel (`backend/config/permissions.js`):
@@ -284,7 +290,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 27 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 34 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:

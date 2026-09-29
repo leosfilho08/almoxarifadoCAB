@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import toast from 'react-hot-toast';
 import { Pagination, usePagination, usePerPage } from '../components/ui/Pagination';
+import { PERMISSIONS, hasPermission } from '../lib/permissions';
 
 const PatrimonyMovements: React.FC = () => {
     const { user } = useAuth();
@@ -121,7 +122,7 @@ const PatrimonyMovements: React.FC = () => {
                                     </div>
                                 </div>
 
-                                {user?.role === Role.Admin && (
+                                {hasPermission(user as any, PERMISSIONS.PATRIMONY_WRITE as any) && (
                                     <div className="bg-slate-50 border-t md:border-t-0 md:border-l border-slate-100 p-4 flex md:flex-col justify-center gap-3 w-full md:w-48">
                                         {m.status === MovementStatus.Requested && (
                                             <>

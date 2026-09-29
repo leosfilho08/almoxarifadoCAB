@@ -62,3 +62,21 @@ describe('Entrega e recebimento (fluxo sem papel)', () => {
         assert.ok(!can({ role: 'Auditor' }, P.ORDER_DELIVER));
     });
 });
+
+describe('Cobertura dos perfis (o que cada um precisa para trabalhar)', () => {
+    const { can, PERMISSIONS: P } = require('../config/permissions');
+    test('almoxarife administra setores (imprime o cartaz do QR)', () => {
+        assert.ok(can({ role: 'Almoxarife' }, P.SECTOR_WRITE));
+        assert.ok(can({ role: 'Almoxarife' }, P.LABEL_PRINT));
+    });
+    test('aprovador enxerga todos os pedidos e relatórios, sem tocar no estoque', () => {
+        const u = { role: 'Aprovador' };
+        assert.ok(can(u, P.ORDER_READ_ALL) && can(u, P.ORDER_APPROVE) && can(u, P.REPORT_READ));
+        assert.ok(!can(u, P.SECTOR_WRITE) && !can(u, P.ENTRY_WRITE) && !can(u, P.ORDER_DELIVER));
+    });
+    test('nenhum perfil além do Admin acumula aprovar + entregar', () => {
+        for (const r of ['Operador', 'Almoxarife', 'Aprovador', 'Auditor']) {
+            assert.ok(!(can({ role: r }, P.ORDER_APPROVE) && can({ role: r }, P.ORDER_DELIVER)), r);
+        }
+    });
+});

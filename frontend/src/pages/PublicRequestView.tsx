@@ -39,7 +39,8 @@ const PublicRequestView: React.FC = () => {
         setItens((prev) => ({ ...prev, [id]: { productId: id, quantity: Math.max(0, quantity), unitType } }));
 
     const enviar = async () => {
-        if (nome.trim().length < 3) { setErro('Escreva o seu nome.'); return; }
+        const partes = nome.trim().split(/\s+/).filter((p) => p.length > 1);
+        if (partes.length < 2) { setErro('Escreva nome e sobrenome — é assim que o pedido é identificado.'); return; }
         if (!escolhidos.length) { setErro('Escolha ao menos um item.'); return; }
         setErro('');
         setEnviando(true);
@@ -99,10 +100,26 @@ const PublicRequestView: React.FC = () => {
             <main className="mx-auto max-w-2xl space-y-4 p-4">
                 <div className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
                     <label className="block">
-                        <span className="text-sm font-bold text-gray-700">Seu nome *</span>
-                        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Maria Souza"
+                        <span className="text-sm font-bold text-gray-700">Seu nome completo *</span>
+                        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome e sobrenome — ex.: Maria Souza"
+                            list="solicitantes-conhecidos" autoComplete="name"
                             className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-3 text-base text-gray-900 focus:border-primary-500 focus:outline-none" />
+                        <datalist id="solicitantes-conhecidos">
+                            {(catalog.knownRequesters || []).map((r) => <option key={r.name} value={r.name} />)}
+                        </datalist>
+                        <span className="mt-1 block text-xs text-gray-500">O pedido fica registrado no seu nome — não use nome de setor nem nome genérico.</span>
                     </label>
+                    {(catalog.knownRequesters || []).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                            <span className="text-xs text-gray-500">Já pediram aqui:</span>
+                            {(catalog.knownRequesters || []).slice(0, 6).map((r) => (
+                                <button key={r.name} type="button" onClick={() => { setNome(r.name); if (r.contact && !contato) setContato(r.contact); }}
+                                    className="rounded-full border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:border-primary-400 hover:text-primary-700">
+                                    {r.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <label className="block">
                         <span className="text-sm font-bold text-gray-700">Ramal, WhatsApp ou e-mail (opcional)</span>
                         <input value={contato} onChange={(e) => setContato(e.target.value)} placeholder="Para avisarmos quando liberar"

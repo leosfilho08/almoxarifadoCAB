@@ -10,6 +10,7 @@ const Sector = require('../models/Sector');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const { isFractionable } = require('../utils/stock');
+const { validarNomeSolicitante } = require('../utils/requesterName');
 
 // Limite simples por setor/IP: evita envios repetidos por engano ou brincadeira
 const janelaMs = 10 * 60 * 1000;
@@ -38,8 +39,15 @@ exports.getCatalog = async (req, res, next) => {
             .select('name description unit quantity category fractionUnit unitsPerPack looseQuantity')
             .populate('category', 'name').sort({ name: 1 }).lean();
 
+        // Nomes já usados neste setor: viram sugestões no formulário (evita variações do mesmo nome)
+        const recentes = await Order.find({ sectorId: setor._id, requesterName: { $nin: ['', null] } })
+            .sort({ createdAt: -1 }).limit(60).select('requesterName requesterContact').lean();
+        const vistos = new Map();
+        for (const o of recentes) if (!vistos.has(o.requesterName)) vistos.set(o.requesterName, o.requesterContact || '');
+
         res.json({
             sector: { id: String(setor._id), name: setor.name },
+            knownRequesters: [...vistos].slice(0, 20).map(([name, contact]) => ({ name, contact })),
             products: produtos.map((p) => ({
                 id: String(p._id),
                 name: p.name,
@@ -67,8 +75,9 @@ exports.createRequest = async (req, res, next) => {
             return res.status(429).json({ message: 'Muitos pedidos enviados deste setor nos últimos minutos. Aguarde um pouco ou procure o almoxarifado.' });
         }
 
-        const nome = String(req.body?.requesterName || '').trim();
-        if (nome.length < 3) return res.status(400).json({ message: 'Escreva o seu nome para identificar o pedido.' });
+        const checagem = validarNomeSolicitante(req.body?.requesterName);
+        if (!checagem.ok) return res.status(400).json({ message: checagem.message });
+        const nome = checagem.nome;
 
         const itensRecebidos = Array.isArray(req.body?.items) ? req.body.items : [];
         const mapa = new Map();
