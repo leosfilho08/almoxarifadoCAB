@@ -39,6 +39,8 @@ Sistema web para pedidos de material, controle de estoque, entradas por nota fis
 
 ---
 
+> **Manual do usuário:** `docs/GAP-Manual-do-Usuario.pdf` — passo a passo do **Solicitante** (pedido por QR e com login, retirada fracionada, acompanhar pedidos, confirmar recebimento) e do **Administrador** (produtos, entradas/cupom fiscal, pedidos, etiquetas, inventário, patrimônio, relatórios, setores, usuários e backup), com rotina sugerida e solução de problemas. Imprima e deixe uma cópia no balcão.
+
 ## 2. Requisitos
 
 * **Node.js 18 ou superior** (recomendado 20 LTS ou 22 LTS) — https://nodejs.org
