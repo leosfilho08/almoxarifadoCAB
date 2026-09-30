@@ -283,6 +283,8 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 * *Kardex*: linha **AJUSTE INVENT.** com o documento da contagem, quem conciliou e o saldo recalculado.
 * *Inventário contábil*: coluna **Ajustes** entre Saídas e Saldo atual, de modo que saldo anterior + entradas − saídas + ajustes = saldo atual.
 
+No *Inventário contábil* há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente itens com movimento no período*, *somente itens zerados* ou *todos os itens cadastrados*. O filtro escolhido sai impresso no cabeçalho do PDF e no nome do arquivo CSV.
+
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
 ### Painel de Aprovações (perfil Aprovador)
