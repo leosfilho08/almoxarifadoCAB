@@ -239,7 +239,7 @@ const MovementReport: React.FC = () => {
 const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) => {
     const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
-    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all' });
+    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero' });
     const [busy, setBusy] = useState(false);
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -328,14 +328,23 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 const qty = upTo.reduce((s, x) => s + x.qty, 0);
                 const cost = qty > 0 ? upTo.reduce((s, x) => s + x.qty * x.price, 0) / qty : p.price || 0;
                 const total = round2(finalBalance * cost);
-                grand = round2(grand + total);
                 return { p, initial, inQ, outQ, adjQ, finalBalance, cost, total };
+            })
+            // Filtro "Mostrar": todos, só com saldo, só com movimento no período, ou zerados
+            .filter((r) => {
+                if (f.items === 'stock') return r.finalBalance > 0;
+                if (f.items === 'zero') return r.finalBalance <= 0;
+                if (f.items === 'moved') return r.inQ !== 0 || r.outQ !== 0 || r.adjQ !== 0;
+                return true;
             });
+            rows.forEach((r) => { grand = round2(grand + r.total); });
             const headers = ['Cód.', 'Item', 'Unid.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
-            if (format === 'pdf') printReport('Inventário de estoque (contábil)', period, headers,
+            const rotuloFiltro = { all: 'todos os itens', stock: 'somente itens com saldo em estoque', moved: 'somente itens com movimento no período', zero: 'somente itens zerados' }[f.items];
+            const legenda = `${period} · ${rotuloFiltro} · ${rows.length} item(ns)`;
+            if (format === 'pdf') printReport('Inventário de estoque (contábil)', legenda, headers,
                 rows.map((r) => [shortId(r.p.id), r.p.name + (isFractionable(r.p) ? ` (1 ${r.p.unit} = ${r.p.unitsPerPack} ${r.p.fractionUnit})` : ''), r.p.unit, fmtQty(r.initial), fmtQty(r.inQ), fmtQty(r.outQ), r.adjQ ? fmtQty(r.adjQ) : '-', fmtQty(r.finalBalance), brl(r.cost), brl(r.total)]),
                 { align: ['l', 'l', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], footer: ['', '', '', '', '', '', '', '', 'TOTAL', brl(grand)] });
-            else downloadCSV('inventario_estoque', headers, rows.map((r) => [shortId(r.p.id), r.p.name, r.p.unit, csvNum(r.initial, 3), csvNum(r.inQ, 3), csvNum(r.outQ, 3), csvNum(r.adjQ, 3), csvNum(r.finalBalance, 3), csvNum(r.cost), csvNum(r.total)]), ['', '', '', '', '', '', '', '', 'TOTAL', csvNum(grand)]);
+            else downloadCSV(`inventario_estoque_${f.items}`, headers, rows.map((r) => [shortId(r.p.id), r.p.name, r.p.unit, csvNum(r.initial, 3), csvNum(r.inQ, 3), csvNum(r.outQ, 3), csvNum(r.adjQ, 3), csvNum(r.finalBalance, 3), csvNum(r.cost), csvNum(r.total)]), ['', '', '', '', '', '', '', '', 'TOTAL', csvNum(grand)]);
         }
 
         if (tab === 'kardex') {
@@ -428,7 +437,7 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
     };
 
     const desc: Record<string, string> = {
-        accounting: 'Saldo anterior, entradas, saídas, saldo atual e valor do estoque por custo médio ponderado. Retiradas parciais são convertidas para a unidade de estoque.',
+        accounting: 'Saldo anterior, entradas, saídas, ajustes, saldo atual e valor do estoque por custo médio ponderado. Use "Mostrar" para listar somente os itens com estoque, os que tiveram movimento, os zerados ou todos. Retiradas parciais são convertidas para a unidade de estoque.',
         kardex: 'Histórico cronológico de entradas e saídas de um produto com saldo linha a linha.',
         sectors: 'Quanto cada setor consumiu no período (pedidos autorizados), em quantidade e valor.',
         patrimony: 'Inventário de bens patrimoniais com setor, local, classificação contábil e valor.',
@@ -445,6 +454,14 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 {tab === 'accounting' && (
                     <Select label="Categoria" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
                         <option value="all">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </Select>
+                )}
+                {tab === 'accounting' && (
+                    <Select label="Mostrar" value={f.items} onChange={(e) => setF({ ...f, items: e.target.value as any })}>
+                        <option value="stock">Somente itens com estoque</option>
+                        <option value="moved">Somente itens com movimento no período</option>
+                        <option value="zero">Somente itens zerados</option>
+                        <option value="all">Todos os itens cadastrados</option>
                     </Select>
                 )}
                 {tab === 'kardex' && (
