@@ -105,7 +105,7 @@ export interface StockCountItem {
     countedQuantity: number | null; countedLoose: number; countedAt?: string; countedBy?: { name: string }; note?: string;
 }
 export interface StockCountDoc {
-    id: string; name: string; status: 'Em contagem' | 'Conciliado' | 'Cancelado'; blind: boolean;
+    id: string; name: string; totalItems?: number; countedItems?: number; lastChangeAt?: string; status: 'Em contagem' | 'Conciliado' | 'Cancelado'; blind: boolean;
     scopeCategories: { id: string; name: string }[]; items: StockCountItem[];
     startedBy?: { name: string }; closedBy?: { name: string }; createdAt: string; closedAt?: string; notes?: string;
 }
@@ -113,8 +113,14 @@ export const listStockCounts = (): Promise<StockCountDoc[]> => apiFetch('/stock-
 export const getStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}`);
 export const createStockCount = (body: { name?: string; categories?: string[]; blind?: boolean; notes?: string }): Promise<StockCountDoc> =>
     apiFetch('/stock-counts', { method: 'POST', body: JSON.stringify(body) });
-export const countStockItem = (id: string, body: { productId: string; countedQuantity: number | null; countedLoose?: number; note?: string }): Promise<StockCountDoc> =>
+export const countStockItem = (id: string, body: { productId: string; countedQuantity: number | null; countedLoose?: number; note?: string }): Promise<{ item: StockCountItem; lastChangeAt: string; countedItems: number; totalItems: number }> =>
     apiFetch(`/stock-counts/${id}/items`, { method: 'PATCH', body: JSON.stringify(body) });
+/** O que outras pessoas contaram desde a última consulta. */
+export const getStockCountChanges = (id: string, since?: string): Promise<{ status: string; lastChangeAt: string; totalItems: number; countedItems: number; items: StockCountItem[] }> =>
+    apiFetch(`/stock-counts/${id}/changes${since ? `?since=${encodeURIComponent(since)}` : ''}`);
+/** Inclui produtos cadastrados depois da abertura da contagem. */
+export const syncStockCount = (id: string): Promise<{ added: number; count: StockCountDoc }> =>
+    apiFetch(`/stock-counts/${id}/sync`, { method: 'POST', body: JSON.stringify({}) });
 export const applyStockCount = (id: string): Promise<{ message: string; adjustments: any[]; count: StockCountDoc }> =>
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });

@@ -33,6 +33,7 @@ const stockCountSchema = new mongoose.Schema({
     closedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     closedAt: { type: Date },
     notes: { type: String, default: '' },
+    lastChangeAt: { type: Date, default: Date.now },   // usado para a atualização em tempo real entre contadores
 }, { timestamps: { createdAt: true, updatedAt: false } });
 
 stockCountSchema.index({ createdAt: -1 });

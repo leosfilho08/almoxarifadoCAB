@@ -273,7 +273,8 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 *Almoxarifado → Inventário (contagem)*. O estoque **não muda** durante a contagem: só na conciliação, no final.
 
 1. **Abrir contagem** escolhendo o escopo — recomendado **uma categoria por vez** (contagem cíclica), em vez de parar tudo.
-2. **Contagem cega** (padrão): o saldo do sistema fica oculto para não induzir quem conta. Dá para buscar pelo nome ou **bipar o código de barras**.
+2. Por padrão o **saldo do sistema aparece ao lado de cada item**, para conferência (a caixa “Mostrar o saldo do sistema” liga e desliga). A **contagem cega** continua disponível na abertura, para quem prefere que o contador não veja o número esperado.
+   Cada linha mostra **nome, descrição, categoria, unidade e código de barras**, além de quem contou e quando. Dá para buscar pelo nome ou **bipar o código de barras**, e a lista é paginada (50 por página).
 3. A tela mostra em tempo real: progresso, divergências, **acurácia (%)** e **impacto em R$**.
 4. **Conciliar**: o estoque passa a valer o que foi contado. Fica registrado quem contou cada item, quando, e quem conciliou.
 5. Relatório em **PDF** e **CSV** com sistema × contado × diferença × valor.

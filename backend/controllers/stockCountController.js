@@ -11,7 +11,7 @@ const toClient = require('../utils/toClient');
 const { perPack, isFractionable } = require('../utils/stock');
 
 const POPULATE = [
-    { path: 'items.productId', select: 'name unit quantity looseQuantity fractionUnit unitsPerPack price category barcode' },
+    { path: 'items.productId', select: 'name description unit quantity looseQuantity fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
     { path: 'startedBy', select: 'name' },
     { path: 'closedBy', select: 'name' },
     { path: 'items.countedBy', select: 'name' },
@@ -23,11 +23,64 @@ const carregar = (id) => StockCount.findById(id).populate(POPULATE).lean().then(
 /** Converte saldo (embalagens + avulsas) para unidades básicas. */
 const emUnidades = (produto, embalagens, avulsas) => (Number(embalagens) || 0) * perPack(produto) + (isFractionable(produto) ? Number(avulsas) || 0 : 0);
 
-/** GET /stock-counts */
+/** GET /stock-counts — resumo das contagens (sem os itens, para a tela abrir rápido). */
 exports.list = async (req, res, next) => {
     try {
-        const docs = await StockCount.find({}).sort({ createdAt: -1 }).limit(50).populate(POPULATE).lean();
-        res.json(toClient(docs));
+        const docs = await StockCount.find({}).sort({ createdAt: -1 }).limit(30)
+            .populate([{ path: 'startedBy', select: 'name' }, { path: 'closedBy', select: 'name' }, { path: 'scopeCategories', select: 'name' }])
+            .lean();
+        res.json(toClient(docs.map((d) => {
+            const contados = (d.items || []).filter((i) => i.countedQuantity !== null && i.countedQuantity !== undefined).length;
+            const { items, ...resto } = d;
+            return { ...resto, totalItems: (items || []).length, countedItems: contados };
+        })));
+    } catch (error) { next(error); }
+};
+
+/**
+ * GET /stock-counts/:id/changes?since=ISO — o que mudou desde a última consulta.
+ * Permite que duas pessoas contem ao mesmo tempo vendo o trabalho uma da outra.
+ */
+exports.changes = async (req, res, next) => {
+    try {
+        const desde = req.query.since ? new Date(req.query.since) : new Date(0);
+        const doc = await StockCount.findById(req.params.id).populate(POPULATE).lean();
+        if (!doc) return res.status(404).json({ message: 'Contagem não encontrada.' });
+        const alterados = (doc.items || []).filter((i) => i.countedAt && new Date(i.countedAt) > desde);
+        res.json({
+            status: doc.status,
+            lastChangeAt: doc.lastChangeAt,
+            totalItems: (doc.items || []).length,
+            countedItems: (doc.items || []).filter((i) => i.countedQuantity !== null && i.countedQuantity !== undefined).length,
+            items: toClient(alterados),
+        });
+    } catch (error) { next(error); }
+};
+
+/**
+ * POST /stock-counts/:id/sync — inclui na contagem os produtos ativos que ainda não estão nela
+ * (cadastrados depois da abertura, por exemplo).
+ */
+exports.sync = async (req, res, next) => {
+    try {
+        const contagem = await StockCount.findById(req.params.id);
+        if (!contagem) return res.status(404).json({ message: 'Contagem não encontrada.' });
+        if (contagem.status !== 'Em contagem') return res.status(400).json({ message: 'Esta contagem já foi encerrada.' });
+
+        const filtro = { isActive: { $ne: false } };
+        if (contagem.scopeCategories?.length) filtro.category = { $in: contagem.scopeCategories };
+        const produtos = await Product.find(filtro).select('name quantity looseQuantity').lean();
+        const jaTem = new Set(contagem.items.map((i) => String(i.productId)));
+        const novos = produtos.filter((p) => !jaTem.has(String(p._id)));
+
+        if (novos.length) {
+            contagem.items.push(...novos.map((p) => ({
+                productId: p._id, expectedQuantity: p.quantity || 0, expectedLoose: p.looseQuantity || 0, countedQuantity: null,
+            })));
+            contagem.lastChangeAt = new Date();
+            await contagem.save();
+        }
+        res.json({ added: novos.length, count: await carregar(contagem._id) });
     } catch (error) { next(error); }
 };
 
@@ -93,8 +146,19 @@ exports.countItem = async (req, res, next) => {
             item.countedBy = req.user.id;
         }
         item.note = String(req.body?.note || '').trim().slice(0, 300);
+        contagem.lastChangeAt = new Date();
         await contagem.save();
-        res.json(await carregar(contagem._id));
+        // Devolve só o item alterado: a tela não precisa recarregar a lista inteira
+        const atualizado = await StockCount.findById(contagem._id)
+            .populate([{ path: 'items.productId', select: 'name unit quantity looseQuantity fractionUnit unitsPerPack price category barcode description', populate: { path: 'category', select: 'name' } }, { path: 'items.countedBy', select: 'name' }])
+            .lean();
+        const itemAtualizado = (atualizado.items || []).find((i) => String(i.productId?._id || i.productId) === productId);
+        res.json({
+            item: toClient(itemAtualizado),
+            lastChangeAt: contagem.lastChangeAt,
+            countedItems: (atualizado.items || []).filter((i) => i.countedQuantity !== null && i.countedQuantity !== undefined).length,
+            totalItems: (atualizado.items || []).length,
+        });
     } catch (error) { next(error); }
 };
 
