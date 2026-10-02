@@ -6,6 +6,7 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { SearchSelect } from '../components/ui/SearchSelect';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
 import { getStockMovementReport, getStockAdjustments, StockMovementReport } from '../lib/api';
@@ -465,9 +466,13 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                     </Select>
                 )}
                 {tab === 'kardex' && (
-                    <Select label="Produto" containerClassName="md:col-span-2" value={f.product} onChange={(e) => setF({ ...f, product: e.target.value })}>
-                        <option value="">Selecione...</option>{[...products].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </Select>
+                    <SearchSelect
+                        label="Produto" className="md:col-span-2"
+                        value={f.product} onChange={(valor) => setF({ ...f, product: valor })}
+                        options={products.map((p) => ({ value: p.id, label: p.name, description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`, keywords: `${p.description || ''} ${p.barcode || ''}` }))}
+                        placeholder="Selecione o produto..." searchPlaceholder="Buscar por nome, descrição ou código de barras..."
+                        emptyText="Nenhum produto encontrado."
+                    />
                 )}
                 {tab === 'patrimony' && <>
                     <Select label="Setor" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })}>

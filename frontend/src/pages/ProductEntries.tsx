@@ -1131,14 +1131,19 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                                         {item.action === 'use_existing' ? (
                                             <div className="flex flex-col gap-1 flex-1 sm:w-64">
                                                 <label className="text-[10px] font-bold text-gray-400 uppercase">Selecionar Produto</label>
-                                                <Select 
-                                                    value={item.selectedProductId} 
-                                                    onChange={(e) => handleProductChange(idx, e.target.value)}
-                                                    className="!mb-0 text-sm h-9"
-                                                >
-                                                    <option value="">Selecione um produto...</option>
-                                                    {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                                </Select>
+                                                <SearchSelect
+                                                    value={item.selectedProductId}
+                                                    onChange={(valor) => handleProductChange(idx, valor)}
+                                                    options={allProducts.map(p => ({
+                                                        value: p.id,
+                                                        label: p.name,
+                                                        description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`,
+                                                        keywords: `${p.description || ''} ${p.barcode || ''}`,
+                                                    }))}
+                                                    placeholder="Selecione um produto..."
+                                                    searchPlaceholder="Buscar por nome, descrição ou código de barras..."
+                                                    emptyText="Nenhum produto encontrado. Use “Novo Produto”."
+                                                />
                                             </div>
                                         ) : (
                                             <div className="flex flex-col gap-1 flex-1 sm:w-64">
