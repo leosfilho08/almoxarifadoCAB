@@ -141,6 +141,11 @@ router.get('/label/:productId', async (req, res, next) => {
                 unit: product.unit,
                 fractionUnit: product.fractionUnit || '',
                 unitsPerPack: product.unitsPerPack || 1,
+                // Saldo em estoque (a etiqueta de prateleira é lida na frente do material)
+                quantity: product.quantity || 0,
+                looseQuantity: product.looseQuantity || 0,
+                totalInFractions: require('../utils/stock').totalUnits(product),
+                inStock: (product.quantity || 0) > 0 || (product.looseQuantity || 0) > 0,
             },
             order: orderInfo
         });

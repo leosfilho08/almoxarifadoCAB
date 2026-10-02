@@ -355,7 +355,7 @@ Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora
 ### Etiquetas (prateleira, produto, placa e patrimônio)
 *Almoxarifado → Etiquetas*, em 3 passos: escolha os itens → ajuste → pré-visualização em tamanho real.
 * **Prateleira:** nome do produto em letras grandes, categoria e quantidade em destaque (ex.: `DETERGENTE NEUTRO · 4 UND`). A quantidade pode ser o **estoque atual**, um valor **definido** item a item ou ficar **em branco** para anotar à mão. Campo **Local** (ex.: Estante 2 · Prateleira B) geral ou por item.
-* **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado.
+* **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado. Ao ler o código (inclusive o da etiqueta de prateleira), a ficha mostra **o saldo em estoque no momento da leitura** — com a equivalência em frações, quando houver — além de categoria, unidade e preço unitário.
 * **Placa de categoria:** placa A4 com o nome da categoria para o topo da estante.
 * **Patrimônio:** plaqueta com tombamento, nome e local. O QR Code abre a **ficha pública do bem** (`/public/patrimonio/<tombamento>`) com setor, local, responsável, classificação contábil, nota fiscal, data de aquisição e últimas movimentações — sem login e sem exibir valores financeiros.
 * Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
