@@ -242,10 +242,14 @@ const QuickProductForm: React.FC<{
             <div className="grid grid-cols-1 gap-6">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                      <Input ref={nameInputRef} label="Nome do Produto" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} placeholder="Ex: Caneta Azul" />
-                     <Select label="Categoria" value={category} onChange={e => setCategory(e.target.value)} required disabled={isSaving}>
-                        <option value="" disabled>Selecione uma categoria</option>
-                        {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-                    </Select>
+                     <SearchSelect
+                        label="Categoria" required disabled={isSaving}
+                        value={category} onChange={setCategory}
+                        options={categories.map(cat => ({ value: cat.name, label: cat.name }))}
+                        placeholder="Selecione uma categoria"
+                        searchPlaceholder="Buscar categoria..."
+                        emptyText="Nenhuma categoria com esse nome."
+                     />
                 </div>
 
                 <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex: Caixa com 50 unidades" />
@@ -1139,14 +1143,14 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                                         ) : (
                                             <div className="flex flex-col gap-1 flex-1 sm:w-64">
                                                 <label className="text-[10px] font-bold text-gray-400 uppercase">Atribuir Categoria</label>
-                                                <Select 
-                                                    value={item.newProductCategory} 
-                                                    onChange={(e) => handleCategoryChange(idx, e.target.value)}
-                                                    className="!mb-0 text-sm h-9"
-                                                >
-                                                    <option value="">Selecione uma categoria...</option>
-                                                    {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                                </Select>
+                                                <SearchSelect
+                                                    value={item.newProductCategory}
+                                                    onChange={(valor) => handleCategoryChange(idx, valor)}
+                                                    options={categories.map(c => ({ value: c.id, label: c.name }))}
+                                                    placeholder="Selecione uma categoria..."
+                                                    searchPlaceholder="Buscar categoria..."
+                                                    emptyText="Nenhuma categoria com esse nome."
+                                                />
                                             </div>
                                         )}
                                     </div>

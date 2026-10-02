@@ -343,6 +343,9 @@ Outros ganhos de velocidade:
 * **Conferência do total:** informe o valor impresso no documento e o sistema mostra na hora se bate com os itens lançados, ou a diferença.
 * **Importação de XML:** continua sendo o caminho mais completo (traz também os itens) e aceita NF-e (modelo 55) e NFC-e (modelo 65).
 
+### Listas longas com busca
+Os seletores com muitos itens passaram a ter **ordem alfabética e campo de busca** (sem acento, com destaque do trecho encontrado e navegação pelo teclado): **categoria** no cadastro de produto, **categoria do item novo** na importação de XML, e **a contagem** na tela de Inventário — nesta, as contagens **Em contagem** aparecem em um grupo no topo, com situação, data, quem abriu e o progresso.
+
 ### Busca de fornecedores e produtos na nota fiscal
 Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **nome fantasia**, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
 

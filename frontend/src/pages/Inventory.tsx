@@ -19,6 +19,7 @@ import {
     getStockCountChanges, syncStockCount, StockCountDoc, StockCountItem,
 } from '../lib/api';
 import { Pagination, usePagination } from '../components/ui/Pagination';
+import { SearchSelect } from '../components/ui/SearchSelect';
 
 type Filtro = 'todos' | 'pendentes' | 'divergentes' | 'ok';
 
@@ -195,9 +196,23 @@ const Inventory: React.FC = () => {
                 subtitle="Contagem física para alinhar o estoque real com o sistema. Nada muda no estoque até a conciliação."
                 actions={<>
                     {contagens.length > 0 && (
-                        <select className="field !w-auto" value={atual?.id || ''} onChange={(e) => trocarContagem(e.target.value)} aria-label="Contagem">
-                            {contagens.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.status}</option>)}
-                        </select>
+                        <SearchSelect
+                            className="w-full sm:w-80"
+                            value={atual?.id || ''}
+                            onChange={trocarContagem}
+                            options={contagens.map((c) => ({
+                                value: c.id,
+                                label: c.name,
+                                description: `${c.status} · aberta em ${dateTimeBR(c.createdAt)}${c.startedBy?.name ? ` por ${c.startedBy.name}` : ''}`,
+                                meta: c.totalItems ? `${c.countedItems || 0}/${c.totalItems}` : undefined,
+                                keywords: c.status,
+                            }))}
+                            recent={contagens.filter((c) => c.status === 'Em contagem').map((c) => c.id)}
+                            recentLabel="Em contagem"
+                            placeholder="Escolha a contagem"
+                            searchPlaceholder="Buscar contagem pelo nome ou situação..."
+                            emptyText="Nenhuma contagem encontrada."
+                        />
                     )}
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => setNovaAberta(true)}>Nova contagem</Button>
                 </>} />

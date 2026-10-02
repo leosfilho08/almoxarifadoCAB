@@ -7,6 +7,7 @@ import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAler
 import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
+import { SearchSelect } from '../components/ui/SearchSelect';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -93,17 +94,14 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                         disabled={isSaving}
                         className="rounded-xl border-slate-200 focus:ring-primary-500"
                     />
-                    <Select 
-                        label="Categoria" 
-                        value={categoryName} 
-                        onChange={e => setCategoryName(e.target.value)} 
-                        required 
-                        disabled={isSaving}
-                        className="rounded-xl border-slate-200 focus:ring-primary-500"
-                    >
-                        <option value="" disabled>Selecione uma categoria</option>
-                        {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-                    </Select>
+                    <SearchSelect
+                        label="Categoria" required disabled={isSaving}
+                        value={categoryName} onChange={setCategoryName}
+                        options={categories.map(cat => ({ value: cat.name, label: cat.name }))}
+                        placeholder="Selecione uma categoria"
+                        searchPlaceholder="Buscar categoria..."
+                        emptyText="Nenhuma categoria com esse nome."
+                    />
                 </div>
             </div>
 

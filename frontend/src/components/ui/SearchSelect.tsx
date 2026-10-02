@@ -22,8 +22,10 @@ interface Props {
     disabled?: boolean;
     required?: boolean;
     emptyText?: string;
-    /** valores exibidos primeiro no grupo "Usados recentemente" */
+    /** valores exibidos primeiro, em um grupo destacado */
     recent?: string[];
+    /** título desse grupo (padrão: "Usados recentemente") */
+    recentLabel?: string;
     /** opção para limpar (ex.: "Todos os fornecedores") */
     clearLabel?: string;
     /** conteúdo fixo no rodapé da lista (ex.: botão "Cadastrar novo") */
@@ -52,7 +54,7 @@ const Highlight: React.FC<{ text: string; term: string }> = ({ text, term }) => 
  */
 export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
     options, value, onChange, label, placeholder = 'Selecione...', searchPlaceholder = 'Digite para buscar...', disabled, required,
-    emptyText = 'Nada encontrado.', recent = [], clearLabel, footer, className, sort = true, maxRender = 150,
+    emptyText = 'Nada encontrado.', recent = [], recentLabel = 'Usados recentemente', clearLabel, footer, className, sort = true, maxRender = 150,
 }, ref) => {
     const [open, setOpen] = useState(false);
     const [term, setTerm] = useState('');
@@ -75,7 +77,7 @@ export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
         if (!q) {
             if (clearLabel) list.push({ o: { value: '', label: clearLabel } });
             const rec = recent.map((v) => sorted.find((o) => o.value === v)).filter(Boolean) as SearchOption[];
-            if (rec.length) { list.push({ o: null, group: 'Usados recentemente' }); rec.forEach((o) => list.push({ o })); list.push({ o: null, group: `Todos (A–Z) · ${sorted.length}` }); }
+            if (rec.length) { list.push({ o: null, group: recentLabel }); rec.forEach((o) => list.push({ o })); list.push({ o: null, group: `Todos (A–Z) · ${sorted.length}` }); }
             sorted.slice(0, maxRender).forEach((o) => list.push({ o }));
         } else {
             const words = q.split(/\s+/).filter(Boolean);
@@ -85,7 +87,7 @@ export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
                 .slice(0, maxRender).forEach((x) => list.push({ o: x.o }));
         }
         return list;
-    }, [q, sorted, indexed, recent, clearLabel, maxRender]);
+    }, [q, sorted, indexed, recent, recentLabel, clearLabel, maxRender]);
 
     const selectable = items.map((x, i) => (x.o ? i : -1)).filter((i) => i >= 0);
     const totalMatches = q ? indexed.filter((x) => q.split(/\s+/).every((w) => x.text.includes(w))).length : sorted.length;
