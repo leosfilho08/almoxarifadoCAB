@@ -217,7 +217,7 @@ export const confirmPublicReceipt = (token: string, confirmedByName: string, sig
 export interface PublicCatalog {
     sector: { id: string; name: string };
     knownRequesters?: { name: string; contact: string }[];
-    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; fractionUnit: string; unitsPerPack: number }[];
+    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; availablePacks: number; availableFractions: number; looseQuantity: number; fractionUnit: string; unitsPerPack: number }[];
 }
 export const getPublicCatalog = (token: string): Promise<PublicCatalog> =>
     fetch(`${BASE_URL}/public/request/${encodeURIComponent(token)}`).then(async (r) => {

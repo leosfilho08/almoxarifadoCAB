@@ -258,7 +258,9 @@ Para que todos participem sem precisar de login:
 4. Quem pediu recebe um **número de protocolo** na tela.
 5. **Novo código** gera outro QR e invalida os cartazes antigos (use se um cartaz vazar para fora do colégio).
 
-Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público **não mostra saldos nem preços**.
+Cada produto mostra o **saldo disponível** (ex.: “Disponível: 3 Resma”) e o botão **+** trava ao chegar no limite, com o aviso “Quantidade máxima disponível”. Ao trocar para a unidade fracionada, o limite é recalculado (3 resmas = 1.500 folhas). O servidor valida de novo ao enviar, somando as unidades do mesmo produto, e recusa com a mensagem do estoque disponível.
+
+Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público mostra apenas quantidade disponível — **nunca preços, custos ou valor do estoque**.
 
 ### Entrega sem papel (fim da corrida atrás de assinaturas)
 Ao entregar o material, o almoxarife clica em **Entregar** no pedido autorizado. Há dois caminhos, ambos sem imprimir nada:
