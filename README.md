@@ -346,6 +346,19 @@ Outros ganhos de velocidade:
 ### Listas longas com busca
 Os seletores com muitos itens passaram a ter **ordem alfabética e campo de busca** (sem acento, com destaque do trecho encontrado e navegação pelo teclado): **categoria** no cadastro de produto, **vincular a produto existente** e **categoria do item novo** na importação de XML, **produto** no relatório Kardex, **setor, local e responsável** do patrimônio (no cadastro e nos filtros), e **a contagem** na tela de Inventário — nesta, as contagens **Em contagem** aparecem em um grupo no topo, com situação, data, quem abriu e o progresso.
 
+### Compra em unidade fracionada (peso, volume, metragem)
+Produtos com fração configurada (ex.: unidade **Quilo**, fração **Grama**, 1000 por unidade) podem ser **comprados na unidade menor**:
+1. Escolha o produto; aparece o seletor **Comprado em** (*Quilo* ou *Grama*).
+2. Informe a quantidade na unidade da nota (ex.: **339 Grama**) e o **custo por Quilo** (ex.: R$ 29,50).
+3. O sistema calcula na hora: `339 Grama × R$ 29,50 por Quilo = R$ 10,00 · entra no estoque como 0,339 Quilo`.
+4. No estoque, o saldo fica como **embalagens fechadas + avulsas** (1.500 g viram `1 Quilo + 500 Grama`), e a retirada fracionada funciona normalmente.
+
+Os relatórios (reposições, custo médio, inventário contábil e Kardex) convertem a compra fracionada para a unidade de estoque, então o valor e a quantidade não ficam distorcidos. Editar ou excluir a nota estorna pelo mesmo cálculo.
+
+### Lançamento de itens: edição e cadastro rápido
+* Cada item já lançado na nota tem **Editar** (quantidade e preço) além de excluir — não é preciso remover e lançar de novo.
+* **Cadastrar Novo** cria o produto na hora, com a opção **Permitir fração (compra e retirada)**. O produto nasce com estoque zero: **o estoque só é somado quando a nota fiscal é salva**, e até lá os itens podem ser ajustados ou removidos.
+
 ### Busca de fornecedores e produtos na nota fiscal
 Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **nome fantasia**, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
 

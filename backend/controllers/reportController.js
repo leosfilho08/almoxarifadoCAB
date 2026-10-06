@@ -25,21 +25,33 @@ const averageCostMap = async (end) => {
         const rows = await ProductEntry.aggregate([
             { $match: { issueDate: { $lte: end } } },
             { $unwind: '$items' },
+            { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'p',
+                pipeline: [{ $project: { unitsPerPack: 1, fractionUnit: 1 } }] } },
+            { $unwind: { path: '$p', preserveNullAndEmptyArrays: true } },
+            // Converte a compra fracionada para a unidade de estoque antes de somar
+            { $addFields: { packQty: { $cond: [
+                { $and: [{ $eq: ['$items.unitType', 'fraction'] }, { $gt: [{ $ifNull: ['$p.unitsPerPack', 1] }, 1] }] },
+                { $divide: ['$items.quantity', { $ifNull: ['$p.unitsPerPack', 1] }] },
+                '$items.quantity',
+            ] } } },
             { $group: {
                 _id: '$items.productId',
-                invested: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
-                qty: { $sum: '$items.quantity' },
+                invested: { $sum: { $multiply: ['$packQty', '$items.price'] } },
+                qty: { $sum: '$packQty' },
             } },
         ]);
         return new Map(rows.map((r) => [String(r._id), r.qty > 0 ? r.invested / r.qty : 0]));
     } catch (error) {
         const entradas = await ProductEntry.find({ issueDate: { $lte: end } }).select('items').lean();
+        const prods = await Product.find({}).select('unitsPerPack fractionUnit').lean();
+        const tamanho = new Map(prods.map((p) => [String(p._id), p.fractionUnit && p.unitsPerPack > 1 ? p.unitsPerPack : 1]));
         const acc = new Map();
         for (const e of entradas) for (const i of e.items || []) {
             const k = String(i.productId);
+            const packQty = i.unitType === 'fraction' ? (i.quantity || 0) / (tamanho.get(k) || 1) : (i.quantity || 0);
             const a = acc.get(k) || { invested: 0, qty: 0 };
-            a.invested += (i.quantity || 0) * (i.price || 0);
-            a.qty += i.quantity || 0;
+            a.invested += packQty * (i.price || 0);
+            a.qty += packQty;
             acc.set(k, a);
         }
         return new Map([...acc].map(([k, a]) => [k, a.qty > 0 ? a.invested / a.qty : 0]));
@@ -72,9 +84,11 @@ const computeInNode = async (start, end) => {
     const F = new Map(suppliers.map((x) => [String(x._id), x.name]));
 
     const cost = new Map();
+    const tamanhoPack = (k) => { const p = P.get(k); return p && p.fractionUnit && p.unitsPerPack > 1 ? p.unitsPerPack : 1; };
     for (const e of entriesUpToEnd) for (const i of e.items) {
         const k = String(i.productId); const c = cost.get(k) || { v: 0, q: 0 };
-        c.v += i.quantity * i.price; c.q += i.quantity; cost.set(k, c);
+        const packQty = i.unitType === 'fraction' ? i.quantity / tamanhoPack(k) : i.quantity;   // 339 g → 0,339 kg
+        c.v += packQty * i.price; c.q += packQty; cost.set(k, c);
     }
     const avgCost = new Map([...cost].map(([k, c]) => [k, c.q ? c.v / c.q : 0]));
 
@@ -100,12 +114,13 @@ const computeInNode = async (start, end) => {
         const k = String(i.productId); const p = P.get(k) || {};
         const r = rep.get(k) || { productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un', currentStock: p.quantity || 0,
             totalQuantity: 0, totalValue: 0, entries: new Set(), suppliers: new Set(), invoices: new Set(), lastEntry: e.issueDate, minPrice: i.price, maxPrice: i.price };
-        r.totalQuantity += i.quantity; r.totalValue += i.quantity * i.price; r.entries.add(String(e._id));
+        const packQty = i.unitType === 'fraction' ? i.quantity / tamanhoPack(k) : i.quantity;   // compra fracionada → unidade de estoque
+        r.totalQuantity += packQty; r.totalValue += packQty * i.price; r.entries.add(String(e._id));
         r.suppliers.add(F.get(String(e.supplierId)) || 'N/D'); r.invoices.add(e.invoiceNumber);
         if (e.issueDate > r.lastEntry) r.lastEntry = e.issueDate;
         r.minPrice = Math.min(r.minPrice, i.price); r.maxPrice = Math.max(r.maxPrice, i.price);
         rep.set(k, r);
-        const dk = dayKey(new Date(e.issueDate)); dailyE.set(dk, (dailyE.get(dk) || 0) + i.quantity);
+        const dk = dayKey(new Date(e.issueDate)); dailyE.set(dk, (dailyE.get(dk) || 0) + packQty);
     }
     const replenished = [...rep.values()].map((r) => ({ ...r, replenishments: r.entries.size, suppliers: [...r.suppliers], invoices: [...r.invoices], entries: undefined }))
         .sort((a, b) => b.totalQuantity - a.totalQuantity || b.replenishments - a.replenishments);
@@ -232,17 +247,22 @@ exports.stockMovement = async (req, res, next) => {
             { $match: { issueDate: { $gte: start, $lte: end } } },
             { $unwind: '$items' },
             { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'product',
-                pipeline: [{ $project: { name: 1, unit: 1, quantity: 1 } }] } },
+                pipeline: [{ $project: { name: 1, unit: 1, quantity: 1, unitsPerPack: 1, fractionUnit: 1 } }] } },
             { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
             { $lookup: { from: 'suppliers', localField: 'supplierId', foreignField: '_id', as: 'supplier', pipeline: [{ $project: { name: 1 } }] } },
             { $unwind: { path: '$supplier', preserveNullAndEmptyArrays: true } },
+            { $addFields: { packQty: { $cond: [
+                { $and: [{ $eq: ['$items.unitType', 'fraction'] }, { $gt: [{ $ifNull: ['$product.unitsPerPack', 1] }, 1] }] },
+                { $divide: ['$items.quantity', { $ifNull: ['$product.unitsPerPack', 1] }] },
+                '$items.quantity',
+            ] } } },
             { $group: {
                 _id: '$items.productId',
                 productName: { $first: { $ifNull: ['$product.name', 'Produto removido'] } },
                 unit: { $first: { $ifNull: ['$product.unit', 'un'] } },
                 currentStock: { $first: { $ifNull: ['$product.quantity', 0] } },
-                totalQuantity: { $sum: '$items.quantity' },
-                totalValue: { $sum: { $multiply: ['$items.quantity', '$items.price'] } },
+                totalQuantity: { $sum: '$packQty' },
+                totalValue: { $sum: { $multiply: ['$packQty', '$items.price'] } },
                 entries: { $addToSet: '$_id' },
                 suppliers: { $addToSet: { $ifNull: ['$supplier.name', 'N/D'] } },
                 invoices: { $addToSet: '$invoiceNumber' },
@@ -285,7 +305,14 @@ exports.stockMovement = async (req, res, next) => {
         const dailyEntriesPipeline = [
             { $match: { issueDate: { $gte: start, $lte: end } } },
             { $unwind: '$items' },
-            { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$issueDate', timezone: TZ } }, qty: { $sum: '$items.quantity' } } },
+            { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'p', pipeline: [{ $project: { unitsPerPack: 1, fractionUnit: 1 } }] } },
+            { $unwind: { path: '$p', preserveNullAndEmptyArrays: true } },
+            { $addFields: { packQty: { $cond: [
+                { $and: [{ $eq: ['$items.unitType', 'fraction'] }, { $gt: [{ $ifNull: ['$p.unitsPerPack', 1] }, 1] }] },
+                { $divide: ['$items.quantity', { $ifNull: ['$p.unitsPerPack', 1] }] },
+                '$items.quantity',
+            ] } } },
+            { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$issueDate', timezone: TZ } }, qty: { $sum: '$packQty' } } },
         ];
 
         let exits, replenished, dailyEntries, avgCost, returnsRaw;

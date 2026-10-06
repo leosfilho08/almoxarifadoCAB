@@ -121,6 +121,8 @@ export interface ProductEntryItem {
     productId: Product; // Será populado
     quantity: number;
     price: number;
+    /** 'fraction' = comprado na unidade menor (ex.: gramas de um produto cuja unidade é Quilo) */
+    unitType?: UnitType;
 }
 
 export interface ProductEntry {

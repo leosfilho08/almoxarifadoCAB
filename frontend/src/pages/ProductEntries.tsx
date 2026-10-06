@@ -11,6 +11,7 @@ import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced } from '../components/ui/Common';
 import { SearchSelect } from '../components/ui/SearchSelect';
+import { isFractionable, perPack } from '../lib/units';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -76,10 +77,13 @@ const DocumentArrowUpIcon = () => (
 const PaginatedEntryItemsTable: React.FC<{
     items: ProductEntryItem[];
     onRemove?: (productId: string) => void;
+    onEdit?: (index: number, dados: { quantity: number; price: number }) => void;
     readOnly?: boolean;
     itemsPerPage?: number;
-}> = ({ items, onRemove, readOnly = false, itemsPerPage = 5 }) => {
+}> = ({ items, onRemove, onEdit, readOnly = false, itemsPerPage = 5 }) => {
     const [currentPage, setCurrentPage] = useState(1);
+    const [editando, setEditando] = useState<number | null>(null);
+    const [rascunho, setRascunho] = useState({ quantity: 0, price: 0 });
     
     // Reseta para a página 1 se a lista de itens mudar drasticamente
     useEffect(() => {
@@ -114,15 +118,46 @@ const PaginatedEntryItemsTable: React.FC<{
                                 idx % 2 === 0 ? 'bg-white hover:bg-blue-50/30' : 'bg-gray-50/60 hover:bg-blue-50/30'
                             }`}>
                                 <td className="px-4 py-2 text-sm text-gray-900">{getProductName(item.productId)}</td>
-                                <td className="px-4 py-2 text-sm text-gray-500 text-right">{item.quantity}</td>
+                                <td className="px-4 py-2 text-sm text-gray-500 text-right whitespace-nowrap">
+                                    {editando === startIndex + idx ? (
+                                        <input type="number" min="1" className="field !w-20 !py-1 text-right" value={rascunho.quantity}
+                                            onChange={e => setRascunho({ ...rascunho, quantity: parseInt(e.target.value, 10) || 1 })} aria-label="Quantidade" />
+                                    ) : (
+                                        <>
+                                            {item.quantity} <span className="text-xs font-semibold uppercase text-gray-400">
+                                                {item.unitType === 'fraction' ? item.productId?.fractionUnit : item.productId?.unit}
+                                            </span>
+                                            {item.unitType === 'fraction' && item.productId?.unitsPerPack > 1 && (
+                                                <span className="block text-[11px] text-primary-700">
+                                                    = {(item.quantity / item.productId.unitsPerPack).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.productId.unit}
+                                                </span>
+                                            )}
+                                        </>
+                                    )}
+                                </td>
                                 <td className="px-4 py-2 text-sm text-gray-500 text-right">
-                                    {item.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                                    {editando === startIndex + idx ? (
+                                        <input type="number" min="0" step="0.0001" className="field !w-24 !py-1 text-right" value={rascunho.price}
+                                            onChange={e => setRascunho({ ...rascunho, price: parseFloat(e.target.value) || 0 })} aria-label="Preço" />
+                                    ) : item.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                                 </td>
                                 <td className="px-4 py-2 text-sm font-semibold text-gray-700 text-right">
-                                    {(item.quantity * item.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
+                                    {(Math.round(((item.unitType === 'fraction' && item.productId?.unitsPerPack > 1 ? item.quantity / item.productId.unitsPerPack : item.quantity)) * item.price * 100) / 100)
+                                        .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </td>
                                 {!readOnly && onRemove && item.productId && (
                                     <td className="px-4 py-2 text-center">
+                                        {onEdit && (editando === startIndex + idx ? (
+                                            <>
+                                                <button type="button" onClick={() => { onEdit(startIndex + idx, rascunho); setEditando(null); }}
+                                                    className="mr-2 text-emerald-600 hover:text-emerald-800 font-bold text-xs">Salvar</button>
+                                                <button type="button" onClick={() => setEditando(null)} className="mr-2 text-gray-400 hover:text-gray-600 text-xs">Cancelar</button>
+                                            </>
+                                        ) : (
+                                            <button type="button" aria-label={`Editar ${getProductName(item.productId)}`}
+                                                onClick={() => { setEditando(startIndex + idx); setRascunho({ quantity: item.quantity, price: item.price }); }}
+                                                className="mr-2 text-primary-600 hover:text-primary-800 text-xs font-bold">Editar</button>
+                                        ))}
                                         <button type="button" onClick={() => onRemove(item.productId.id)} className="text-red-500 hover:text-red-700 transition-colors">
                                             <TrashIcon className="h-4 w-4" />
                                         </button>
@@ -175,6 +210,8 @@ const QuickProductForm: React.FC<{
         unit: string;
         price: number;
         quantity: number;
+        fractionUnit?: string;
+        unitsPerPack?: number;
     }) => Promise<void>;
     onCancel: () => void;
 }> = ({ categories, onSave, onCancel }) => {
@@ -184,6 +221,10 @@ const QuickProductForm: React.FC<{
     const [unit, setUnit] = useState('Unidade');
     const [price, setPrice] = useState(0);
     const [quantity, setQuantity] = useState(1);
+    // Retirada e compra fracionadas (ex.: unidade Quilo com fração Grama)
+    const [allowFraction, setAllowFraction] = useState(false);
+    const [fractionUnit, setFractionUnit] = useState('');
+    const [unitsPerPack, setUnitsPerPack] = useState(1);
     const [isSaving, setIsSaving] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     
@@ -204,7 +245,7 @@ const QuickProductForm: React.FC<{
 
         setIsSaving(true);
         try {
-            await onSave({ name, description, category: selectedCategory, unit, price, quantity });
+            await onSave({ name, description, category: selectedCategory, unit, price, quantity, fractionUnit: allowFraction ? fractionUnit : '', unitsPerPack: allowFraction ? unitsPerPack : 1 });
             
             if (closeAfterSave) {
                 onCancel();
@@ -259,8 +300,30 @@ const QuickProductForm: React.FC<{
                      <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>
                         {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>
-                     <Input label="Preço de Custo (R$)" type="number" value={price} onChange={e => setPrice(parseFloat(e.target.value) || 0)} required min="0" step="0.0001" disabled={isSaving} />
+                     <Input label="Preço de Custo (R$)" type="number" value={price} onChange={e => setPrice(parseFloat(e.target.value) || 0)} required min="0" step="0.0001" disabled={isSaving}
+                        hint={allowFraction && fractionUnit ? `Preço por ${unit} (a compra pode ser lançada em ${fractionUnit})` : undefined} />
                 </div>
+
+                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 space-y-3">
+                    <label className="flex items-start gap-3 cursor-pointer select-none">
+                        <input type="checkbox" className="mt-1 h-4 w-4 accent-primary-600" checked={allowFraction} onChange={e => setAllowFraction(e.target.checked)} disabled={isSaving} />
+                        <span>
+                            <span className="block font-bold text-gray-900">Permitir fração (compra e retirada)</span>
+                            <span className="block text-xs text-gray-500">Para produtos vendidos por peso, volume ou metragem, e para quem retira só uma parte da embalagem. Ex.: unidade <b>Quilo</b>, fração <b>Grama</b>, 1000 por unidade.</span>
+                        </span>
+                    </label>
+                    {allowFraction && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <Input label="Unidade fracionada" value={fractionUnit} onChange={e => setFractionUnit(e.target.value)} placeholder="Ex.: Grama, Folha, Metro" disabled={isSaving} />
+                            <Input label={`Quantas ${fractionUnit || 'frações'} em 1 ${unit}`} type="number" min="2" value={unitsPerPack}
+                                onChange={e => setUnitsPerPack(parseInt(e.target.value, 10) || 1)} disabled={isSaving} hint="Ex.: 1000 gramas em 1 quilo" />
+                        </div>
+                    )}
+                </div>
+
+                <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                    O produto é cadastrado agora e já entra na lista desta nota, <b>mas o estoque só é somado quando você salvar a nota fiscal</b>. Até lá, dá para editar a quantidade e o preço na lista, ou remover o item.
+                </p>
             </div>
 
             <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-gray-100 mt-4">
@@ -438,6 +501,7 @@ const ProductEntryForm: React.FC<{
     const [documentType, setDocumentType] = useState<'NF-e' | 'NFC-e' | 'Cupom' | 'Manual'>('Manual');
     const [documentTotal, setDocumentTotal] = useState<number | ''>('');   // total impresso no cupom (conferência)
     const [barcode, setBarcode] = useState('');
+    const [currentItemUnitType, setCurrentItemUnitType] = useState<'pack' | 'fraction'>('pack');
     const [cnpjParaCadastrar, setCnpjParaCadastrar] = useState('');   // CNPJ do cupom sem fornecedor cadastrado
     
     // Controle de "Páginas" do formulário
@@ -493,8 +557,14 @@ const ProductEntryForm: React.FC<{
     })), [availableProducts]);
 
     // Calcular totais
+    /** Converte a quantidade do item para a unidade de estoque (339 g → 0,339 kg). */
+    const emUnidadeDeEstoque = (item: { quantity: number; unitType?: string; productId: Product }) =>
+        item.unitType === 'fraction' && isFractionable(item.productId)
+            ? item.quantity / perPack(item.productId)
+            : item.quantity;
+
     const subtotal = useMemo(() => {
-        return items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
+        return Math.round(items.reduce((acc, item) => acc + emUnidadeDeEstoque(item as any) * item.price, 0) * 100) / 100;
     }, [items]);
 
     const totalValue = useMemo(() => {
@@ -505,7 +575,22 @@ const ProductEntryForm: React.FC<{
         setCurrentItemId(productId);
         const product = products.find(p => p.id === productId);
         setCurrentItemPrice(product?.price || 0);
+        setCurrentItemUnitType('pack');
     };
+
+    const produtoAtual = products.find(p => p.id === currentItemId);
+    // Prévia do cálculo: 339 Grama × R$ 29,50/Quilo = R$ 10,00
+    const previaItem = useMemo(() => {
+        if (!produtoAtual || !currentItemQuantity) return null;
+        const equivalente = currentItemUnitType === 'fraction' && isFractionable(produtoAtual)
+            ? currentItemQuantity / perPack(produtoAtual)
+            : currentItemQuantity;
+        return {
+            equivalente,
+            total: Math.round(equivalente * (currentItemPrice || 0) * 100) / 100,
+            unidadeDigitada: currentItemUnitType === 'fraction' ? produtoAtual.fractionUnit : produtoAtual.unit,
+        };
+    }, [produtoAtual, currentItemQuantity, currentItemPrice, currentItemUnitType]);
 
     const handleAddItem = () => {
         if (!currentItemId || currentItemQuantity <= 0) {
@@ -514,12 +599,13 @@ const ProductEntryForm: React.FC<{
         }
         const product = products.find(p => p.id === currentItemId);
         if (product) {
-            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice }]);
+            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType }]);
         }
         // Reset campos
         setCurrentItemId('');
         setCurrentItemQuantity(1);
         setCurrentItemPrice(0);
+        setCurrentItemUnitType('pack');
         
         // Retorna o foco para o select de produtos para digitação rápida do próximo item
         if (productSelectRef.current) {
@@ -546,6 +632,8 @@ const ProductEntryForm: React.FC<{
         unit: string;
         price: number;
         quantity: number;
+        fractionUnit?: string;
+        unitsPerPack?: number;
     }) => {
         const newProduct = await addProduct({ 
             name: productData.name,
@@ -553,7 +641,9 @@ const ProductEntryForm: React.FC<{
             category: productData.category.id,
             unit: productData.unit,
             price: productData.price,
-            quantity: 0, // Novo produto começa com estoque zero e é via entrada
+            fractionUnit: (productData as any).fractionUnit || '',
+            unitsPerPack: (productData as any).unitsPerPack || 1,
+            quantity: 0, // Novo produto começa com estoque zero; entra pela nota fiscal
         });
         if (newProduct) {
             setItems(prev => [...prev, { 
@@ -797,6 +887,19 @@ const ProductEntryForm: React.FC<{
                                             options={productOptions}
                                         />
                                     </div>
+                                    {produtoAtual && isFractionable(produtoAtual) && (
+                                        <div className="col-span-2 md:w-40 md:shrink-0">
+                                            <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Comprado em</label>
+                                            <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-xs font-bold">
+                                                {([['pack', produtoAtual.unit], ['fraction', produtoAtual.fractionUnit]] as const).map(([valor, rotulo]) => (
+                                                    <button key={valor} type="button" onClick={() => setCurrentItemUnitType(valor as 'pack' | 'fraction')}
+                                                        className={`rounded-md px-2 py-2 ${currentItemUnitType === valor ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-600'}`}>
+                                                        {rotulo}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                     <div className="md:w-32 md:shrink-0">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Quantidade</label>
                                         <Input 
@@ -809,7 +912,10 @@ const ProductEntryForm: React.FC<{
                                         />
                                     </div>
                                     <div className="md:w-40 md:shrink-0">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1 whitespace-nowrap"><span className="md:hidden">Custo unit. (R$)</span><span className="hidden md:inline">Custo Unitário (R$)</span></label>
+                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1 whitespace-nowrap">
+                                            <span className="md:hidden">Custo (R$)</span>
+                                            <span className="hidden md:inline">Custo por {produtoAtual?.unit || 'unidade'} (R$)</span>
+                                        </label>
                                         <Input 
                                             type="number" 
                                             min="0" 
@@ -831,6 +937,15 @@ const ProductEntryForm: React.FC<{
                                         Adicionar Item
                                     </Button>
                                 </div>
+                                {previaItem && currentItemPrice > 0 && (
+                                    <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                                        <b>{currentItemQuantity} {previaItem.unidadeDigitada}</b> × {currentItemPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })} por {produtoAtual?.unit}
+                                        {' = '}<b>{previaItem.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b>
+                                        {currentItemUnitType === 'fraction' && (
+                                            <span className="text-emerald-700"> · entra no estoque como {previaItem.equivalente.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {produtoAtual?.unit}</span>
+                                        )}
+                                    </p>
+                                )}
                             </div>
 
                             {/* Lista de Itens */}
@@ -838,6 +953,7 @@ const ProductEntryForm: React.FC<{
                                 <PaginatedEntryItemsTable 
                                     items={items} 
                                     onRemove={handleRemoveItem} 
+                                    onEdit={(indice, dados) => setItems(items.map((it, i) => (i === indice ? { ...it, ...dados } : it)))}
                                     itemsPerPage={10}
                                 />
                                 {items.length === 0 && (
