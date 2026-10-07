@@ -240,7 +240,7 @@ const MovementReport: React.FC = () => {
 const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) => {
     const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
-    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero' });
+    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month' });
     const [busy, setBusy] = useState(false);
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -314,38 +314,85 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
         if (tab === 'accounting') {
             const { entries, exits } = buildIndex();
             const list = products.filter((p) => p.isActive !== false && (f.category === 'all' || p.category?.id === f.category)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+            /** Faixas do relatório: o período inteiro, ou um bloco por mês (para períodos longos). */
+            const faixas: { rotulo: string; de: Date; ate: Date }[] = [];
+            if (f.breakdown === 'month') {
+                const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+                while (cursor <= end) {
+                    const fimMes = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 23, 59, 59, 999);
+                    faixas.push({
+                        rotulo: cursor.toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }),
+                        de: new Date(Math.max(cursor.getTime(), start.getTime())),
+                        ate: new Date(Math.min(fimMes.getTime(), end.getTime())),
+                    });
+                    cursor.setMonth(cursor.getMonth() + 1);
+                }
+            } else {
+                faixas.push({ rotulo: `${dateBR(start)} a ${dateBR(end)}`, de: start, ate: end });
+            }
+
+            const sum = (arr: { date: Date; qty: number }[], fn: (d: Date) => boolean) => arr.reduce((s2, x) => (fn(x.date) ? s2 + x.qty : s2), 0);
+            const ultima = (p: Product, de: Date, ate: Date) => {
+                const datas = [...(entries.get(p.id) || []), ...(exits.get(p.id) || [])]
+                    .filter((x) => x.date >= de && x.date <= ate).map((x) => x.date.getTime());
+                const ajs = (ajustesPorProduto.get(p.id) || []).filter((x) => x.date >= de && x.date <= ate).map((x) => x.date.getTime());
+                const todas = [...datas, ...ajs];
+                return todas.length ? new Date(Math.max(...todas)) : null;
+            };
+
             let grand = 0;
-            const rows = list.map((p) => {
-                const ent = entries.get(p.id) || [];
-                const ex = exits.get(p.id) || [];
-                const sum = (arr: { date: Date; qty: number }[], fn: (d: Date) => boolean) => arr.reduce((s, x) => (fn(x.date) ? s + x.qty : s), 0);
-                const current = stockEquivalent(p);
-                const finalBalance = current - sum(ent, (d) => d > end) + sum(ex, (d) => d > end) - somaAjustes(p.id, new Date(end.getTime() + 1), new Date(8640000000000000));
-                const inQ = sum(ent, (d) => d >= start && d <= end);
-                const outQ = sum(ex, (d) => d >= start && d <= end);
-                const adjQ = somaAjustes(p.id, start, end);
-                const initial = finalBalance - inQ + outQ - adjQ;
-                const upTo = ent.filter((x) => x.date <= end);
-                const qty = upTo.reduce((s, x) => s + x.qty, 0);
-                const cost = qty > 0 ? upTo.reduce((s, x) => s + x.qty * x.price, 0) / qty : p.price || 0;
-                const total = round2(finalBalance * cost);
-                return { p, initial, inQ, outQ, adjQ, finalBalance, cost, total };
-            })
-            // Filtro "Mostrar": todos, só com saldo, só com movimento no período, ou zerados
-            .filter((r) => {
-                if (f.items === 'stock') return r.finalBalance > 0;
-                if (f.items === 'zero') return r.finalBalance <= 0;
-                if (f.items === 'moved') return r.inQ !== 0 || r.outQ !== 0 || r.adjQ !== 0;
-                return true;
+            const linhas: any[] = [];
+            faixas.forEach((faixa, idxFaixa) => {
+                const doBloco = list.map((p) => {
+                    const ent = entries.get(p.id) || [];
+                    const ex = exits.get(p.id) || [];
+                    const current = stockEquivalent(p);
+                    const finalBalance = current - sum(ent, (d) => d > faixa.ate) + sum(ex, (d) => d > faixa.ate)
+                        - somaAjustes(p.id, new Date(faixa.ate.getTime() + 1), new Date(8640000000000000));
+                    const inQ = sum(ent, (d) => d >= faixa.de && d <= faixa.ate);
+                    const outQ = sum(ex, (d) => d >= faixa.de && d <= faixa.ate);
+                    const adjQ = somaAjustes(p.id, faixa.de, faixa.ate);
+                    const initial = finalBalance - inQ + outQ - adjQ;
+                    const upTo = ent.filter((x) => x.date <= faixa.ate);
+                    const qty = upTo.reduce((s2, x) => s2 + x.qty, 0);
+                    const cost = qty > 0 ? upTo.reduce((s2, x) => s2 + x.qty * x.price, 0) / qty : p.price || 0;
+                    return { p, faixa, initial, inQ, outQ, adjQ, finalBalance, cost, total: round2(finalBalance * cost), ultimaMov: ultima(p, faixa.de, faixa.ate) };
+                }).filter((r) => {
+                    if (f.items === 'stock') return r.finalBalance > 0;
+                    if (f.items === 'zero') return r.finalBalance <= 0;
+                    if (f.items === 'moved') return r.inQ !== 0 || r.outQ !== 0 || r.adjQ !== 0;
+                    return true;
+                });
+                linhas.push(...doBloco);
+                // No modo mês a mês, o total de cada mês fecha o bloco; o geral fica só no fim
+                if (f.breakdown === 'month' && doBloco.length) {
+                    const somaMes = round2(doBloco.reduce((s2, r) => s2 + r.total, 0));
+                    linhas.push({ subtotal: true, faixa, valor: somaMes, itens: doBloco.length });
+                }
+                // O valor do estoque é uma FOTO, não um fluxo: no modo mês a mês o total
+                // geral é o fechamento do último mês, nunca a soma dos meses.
+                if (idxFaixa === faixas.length - 1) grand = round2(doBloco.reduce((s2, r) => s2 + r.total, 0));
             });
-            rows.forEach((r) => { grand = round2(grand + r.total); });
-            const headers = ['Cód.', 'Item', 'Unid.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
+
+            const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
             const rotuloFiltro = { all: 'todos os itens', stock: 'somente itens com saldo em estoque', moved: 'somente itens com movimento no período', zero: 'somente itens zerados' }[f.items];
-            const legenda = `${period} · ${rotuloFiltro} · ${rows.length} item(ns)`;
-            if (format === 'pdf') printReport('Inventário de estoque (contábil)', legenda, headers,
-                rows.map((r) => [shortId(r.p.id), r.p.name + (isFractionable(r.p) ? ` (1 ${r.p.unit} = ${r.p.unitsPerPack} ${r.p.fractionUnit})` : ''), r.p.unit, fmtQty(r.initial), fmtQty(r.inQ), fmtQty(r.outQ), r.adjQ ? fmtQty(r.adjQ) : '-', fmtQty(r.finalBalance), brl(r.cost), brl(r.total)]),
-                { align: ['l', 'l', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], footer: ['', '', '', '', '', '', '', '', 'TOTAL', brl(grand)] });
-            else downloadCSV(`inventario_estoque_${f.items}`, headers, rows.map((r) => [shortId(r.p.id), r.p.name, r.p.unit, csvNum(r.initial, 3), csvNum(r.inQ, 3), csvNum(r.outQ, 3), csvNum(r.adjQ, 3), csvNum(r.finalBalance, 3), csvNum(r.cost), csvNum(r.total)]), ['', '', '', '', '', '', '', '', 'TOTAL', csvNum(grand)]);
+            const totalItens = linhas.filter((l) => !l.subtotal).length;
+            const legenda = `${period} · ${rotuloFiltro} · ${f.breakdown === 'month' ? 'detalhado mês a mês' : 'período consolidado'} · ${totalItens} linha(s)`;
+
+            const linhaPdf = (l: any) => (l.subtotal
+                ? ['', '', `VALOR DO ESTOQUE EM ${l.faixa.rotulo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', brl(l.valor)]
+                : [l.faixa.rotulo, shortId(l.p.id), l.p.name + (isFractionable(l.p) ? ` (1 ${l.p.unit} = ${l.p.unitsPerPack} ${l.p.fractionUnit})` : ''), l.p.unit,
+                    l.ultimaMov ? dateBR(l.ultimaMov) : '-', fmtQty(l.initial), fmtQty(l.inQ), fmtQty(l.outQ), l.adjQ ? fmtQty(l.adjQ) : '-',
+                    fmtQty(l.finalBalance), brl(l.cost), brl(l.total)]);
+
+            if (format === 'pdf') printReport('Inventário de estoque (contábil)', legenda, headers, linhas.map(linhaPdf),
+                { align: ['c', 'l', 'l', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], landscape: true,
+                  footer: ['', '', '', '', '', '', '', '', '', '', f.breakdown === 'month' ? `ESTOQUE EM ${faixas[faixas.length - 1]?.rotulo}` : 'TOTAL GERAL', brl(grand)] });
+            else downloadCSV(`inventario_estoque_${f.items}_${f.breakdown}`, headers,
+                linhas.filter((l) => !l.subtotal).map((l) => [l.faixa.rotulo, shortId(l.p.id), l.p.name, l.p.unit, l.ultimaMov ? dateBR(l.ultimaMov) : '',
+                    csvNum(l.initial, 3), csvNum(l.inQ, 3), csvNum(l.outQ, 3), csvNum(l.adjQ, 3), csvNum(l.finalBalance, 3), csvNum(l.cost), csvNum(l.total)]),
+                ['', '', '', '', '', '', '', '', '', '', f.breakdown === 'month' ? `ESTOQUE EM ${faixas[faixas.length - 1]?.rotulo}` : 'TOTAL GERAL', csvNum(grand)]);
         }
 
         if (tab === 'kardex') {
@@ -455,6 +502,12 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 {tab === 'accounting' && (
                     <Select label="Categoria" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
                         <option value="all">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </Select>
+                )}
+                {tab === 'accounting' && (
+                    <Select label="Detalhar" value={f.breakdown} onChange={(e) => setF({ ...f, breakdown: e.target.value as any })}>
+                        <option value="period">Período consolidado</option>
+                        <option value="month">Mês a mês (com subtotal)</option>
                     </Select>
                 )}
                 {tab === 'accounting' && (

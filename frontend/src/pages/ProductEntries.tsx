@@ -12,6 +12,7 @@ import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui
 import { useDebounced } from '../components/ui/Common';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { isFractionable, perPack } from '../lib/units';
+import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -203,6 +204,8 @@ const PaginatedEntryItemsTable: React.FC<{
 
 const QuickProductForm: React.FC<{
     categories: Category[];
+    products?: Product[];
+    inicial?: { name?: string; unit?: string; fractionUnit?: string; unitsPerPack?: number; unitFromInvoice?: string };
     onSave: (productData: {
         name: string;
         description: string;
@@ -214,7 +217,7 @@ const QuickProductForm: React.FC<{
         unitsPerPack?: number;
     }) => Promise<void>;
     onCancel: () => void;
-}> = ({ categories, onSave, onCancel }) => {
+}> = ({ categories, products = [], inicial, onSave, onCancel }) => {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState('');
@@ -292,6 +295,8 @@ const QuickProductForm: React.FC<{
                         emptyText="Nenhuma categoria com esse nome."
                      />
                 </div>
+
+                {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} />}
 
                 <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex: Caixa com 50 unidades" />
                 
@@ -720,8 +725,9 @@ const ProductEntryForm: React.FC<{
                     </Button>
                 </div>
                 
-                <QuickProductForm 
-                    categories={categories}
+                <QuickProductForm
+                            categories={categories}
+                            products={products}
                     onSave={handleSaveNewProduct}
                     onCancel={() => setShowNewProductForm(false)}
                 />
@@ -1107,6 +1113,10 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                 // Garantir que temos os campos necessários para correção
                 selectedProductId: item.matchedProductId || '',
                 newProductCategory: item.suggestedCategory?.id || '',
+                // Unidade e fração sugeridas pela nota (ex.: KG → Quilo + Grama/1000)
+                newProductFractionUnit: item.xmlData?.suggestedFractionUnit || '',
+                newProductUnitsPerPack: item.xmlData?.suggestedUnitsPerPack || 1,
+                useFraction: !!item.xmlData?.suggestedFractionUnit,
                 action: item.status === 'matched' ? 'use_existing' : 'create_new'
             })));
             setSupplierData(importData.supplier);
@@ -1156,7 +1166,9 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                     newProduct: item.action === 'create_new' ? {
                         name: item.xmlData.name,
                         categoryId: item.newProductCategory,
-                        unit: item.xmlData.unit
+                        unit: item.xmlData.unit,
+                        fractionUnit: item.useFraction ? item.newProductFractionUnit : '',
+                        unitsPerPack: item.useFraction ? item.newProductUnitsPerPack : 1,
                     } : null,
                     quantity: item.xmlData.quantity,
                     price: item.xmlData.price
@@ -1272,6 +1284,35 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
                                                     searchPlaceholder="Buscar categoria..."
                                                     emptyText="Nenhuma categoria com esse nome."
                                                 />
+                                                {item.xmlData?.unit && (
+                                                    <p className="mt-1 text-[11px] text-gray-500">
+                                                        Unidade da nota: <b>{item.xmlData.unitFromInvoice || item.xmlData.unit}</b> → cadastrada como <b>{item.xmlData.unit}</b>
+                                                    </p>
+                                                )}
+                                                {item.newProductFractionUnit && (
+                                                    <label className="mt-1 flex items-start gap-2 rounded-lg border border-primary-200 bg-primary-50 px-2 py-1.5 text-[11px] text-primary-900">
+                                                        <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 accent-primary-600" checked={!!item.useFraction}
+                                                            onChange={(e) => { const novos = [...localItems]; novos[idx].useFraction = e.target.checked; setLocalItems(novos); }} />
+                                                        <span>
+                                                            Permitir fração: <b>1 {item.xmlData.unit} = {item.newProductUnitsPerPack} {item.newProductFractionUnit}</b>
+                                                            <span className="block text-primary-700">Permite comprar e retirar em {item.newProductFractionUnit.toLowerCase()}.</span>
+                                                        </span>
+                                                    </label>
+                                                )}
+                                                {item.xmlData?.name && (
+                                                    <div className="mt-2">
+                                                        <SimilarProductsWarning
+                                                            name={item.xmlData.name}
+                                                            products={allProducts}
+                                                            onUseExisting={(p) => {
+                                                                const novos = [...localItems];
+                                                                novos[idx].action = 'use_existing';
+                                                                novos[idx].selectedProductId = p.id;
+                                                                setLocalItems(novos);
+                                                            }}
+                                                        />
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>

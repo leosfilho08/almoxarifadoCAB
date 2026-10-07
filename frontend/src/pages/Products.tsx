@@ -8,6 +8,7 @@ import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
+import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -21,7 +22,7 @@ import { UNITS_OF_MEASURE, FRACTION_UNITS } from '../constants';
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
 
-const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, onSave, onCancel }) => {
+const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], onSave, onCancel }) => {
     const [name, setName] = useState(product?.name || '');
     const [description, setDescription] = useState(product?.description || '');
     const [categoryName, setCategoryName] = useState(product?.category?.name || '');
@@ -147,6 +148,8 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; onSave:
                     </div>
                 </div>
             </div>
+
+            {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} ignoreId={product?.id} />}
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
@@ -745,7 +748,7 @@ const Products: React.FC = () => {
             </Card>
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
-                {isModalOpen && <ProductForm product={editingProduct} categories={categories} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
+                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
             <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />

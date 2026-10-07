@@ -21,7 +21,11 @@ export const BASE_PRINT_CSS = `
   td{border:1px solid #d1d5db;padding:4px 5px;font-size:8.5pt;vertical-align:top}
   tbody tr:nth-child(even) td{background:#f7f7f8}
   .r{text-align:right}.c{text-align:center}.b{font-weight:bold}
-  tfoot td{background:#fff7ed;font-weight:bold}
+  /* table-row-group evita que o navegador repita o total em TODAS as páginas:
+     o rodapé passa a sair uma única vez, ao final da última página */
+  tfoot{display:table-row-group}
+  tfoot td{background:#fff7ed;font-weight:bold;border-top:2px solid #9a3412}
+  tbody tr{page-break-inside:avoid}
   .kpis{display:flex;gap:8px;margin:8px 0}
   .kpi{flex:1;border:1px solid #e5e7eb;border-radius:6px;padding:6px 8px}
   .kpi small{display:block;font-size:7pt;color:#666;text-transform:uppercase}

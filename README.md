@@ -286,7 +286,12 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 * *Kardex*: linha **AJUSTE INVENT.** com o documento da contagem, quem conciliou e o saldo recalculado.
 * *Inventário contábil*: coluna **Ajustes** entre Saídas e Saldo atual, de modo que saldo anterior + entradas − saídas + ajustes = saldo atual.
 
-No *Inventário contábil* há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente itens com movimento no período*, *somente itens zerados* ou *todos os itens cadastrados*. O filtro escolhido sai impresso no cabeçalho do PDF e no nome do arquivo CSV.
+No *Inventário contábil*:
+* o **total sai apenas na última página** da impressão (antes repetia em todas);
+* há a coluna **Período** e a coluna **Últ. mov.** (data da última entrada, saída ou ajuste do item naquele intervalo);
+* o campo **Detalhar** permite *Período consolidado* (padrão) ou **Mês a mês**, que repete cada produto por mês com o fechamento do mês — útil em relatórios de vários meses. Nesse modo, o rodapé mostra o **valor do estoque no último mês**, não a soma dos meses, porque o valor do estoque é uma foto e não um fluxo.
+
+Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente itens com movimento no período*, *somente itens zerados* ou *todos os itens cadastrados*. O filtro escolhido sai impresso no cabeçalho do PDF e no nome do arquivo CSV.
 
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
