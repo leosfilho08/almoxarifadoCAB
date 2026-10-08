@@ -15,4 +15,25 @@ router.post('/import', importData);                              // legado (JSON
 router.post('/restore', upload.array('files', 30), restoreData);  // Compass / backup do sistema
 router.post('/import-planilha', upload.single('file'), importPlanilha);
 
+// Backup automático: situação e execução imediata
+const autoBackup = require('../utils/autoBackup');
+router.get('/backup-status', (req, res) => res.json(autoBackup.situacao()));
+router.post('/backup-now', async (req, res, next) => {
+    try { res.json(await autoBackup.executarBackup(`manual (${req.user?.username || 'admin'})`)); } catch (e) { next(e); }
+});
+
+// Trilha de auditoria (consulta)
+router.get('/audit', async (req, res, next) => {
+    try {
+        const AuditLog = require('../models/AuditLog');
+        const filtro = {};
+        if (req.query.entidade) filtro.entidade = String(req.query.entidade);
+        if (req.query.acao) filtro.acao = String(req.query.acao);
+        if (req.query.q) filtro.descricao = { $regex: String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+        const limite = Math.min(500, Number(req.query.limit) || 200);
+        const docs = await AuditLog.find(filtro).sort({ quando: -1 }).limit(limite).lean();
+        res.json(docs.map((d) => ({ ...d, id: String(d._id) })));
+    } catch (e) { next(e); }
+});
+
 module.exports = router;

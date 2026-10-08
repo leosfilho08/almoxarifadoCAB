@@ -295,6 +295,25 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
+### Segurança
+* **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
+* **Troca obrigatória de senha padrão:** quem entrar com senha padrão ou fraca (ex.: `admin/admin`, `operador/123`) precisa trocá-la antes de usar o sistema. Regras: 8+ caracteres, letras e números, sem conter o nome de usuário e fora da lista de senhas óbvias. Qualquer usuário troca a própria senha em *menu do usuário → Alterar minha senha*.
+* **Segredo dos tokens gerado automaticamente:** se o `.env` ainda tiver o `JWT_SECRET` de exemplo, o servidor gera um segredo forte e grava no `.env` na primeira inicialização (quem estava logado precisa entrar de novo, uma única vez).
+* **Cabeçalhos de proteção HTTP** (nosniff, bloqueio de embutir em outro site, política de referência).
+
+### Backup automático e verificado
+O próprio servidor faz o backup **todos os dias a partir das 22h** (configurável com `BACKUP_HOUR`) e guarda 30 dias (`BACKUP_KEEP_DAYS`) em `backend/backups` (ou `BACKUP_DIR`). Se o computador estava desligado na hora marcada, o backup é feito assim que ele volta.
+
+Cada arquivo é **relido e conferido com o banco** logo depois de gravado. Em *Administração → Backup e configurações* aparecem o último backup, se foi conferido, o histórico e um alerta vermelho se passar de 30 horas sem backup verificado. O botão **Fazer backup agora** gera um na hora.
+
+O backup passou a incluir as **contagens de inventário** e a **trilha de auditoria**, que antes ficavam de fora. Recomendação: copie a pasta de backups periodicamente para outro local (pen drive, nuvem ou outro computador) — backup no mesmo disco não protege contra defeito do disco.
+
+### Auditoria
+*Administração → Auditoria* mostra **quem fez o quê, quando e de onde**: cadastro, alteração e exclusão de produtos, categorias, fornecedores, setores e patrimônio (com o valor antes e depois, ex.: `price: 20 → 23,5`), notas fiscais, autorização e negação de pedidos, devoluções, conciliação de inventário, logins, tentativas falhas e trocas de senha. O histórico é guardado por 2 anos.
+
+### Logs do servidor
+Os registros do servidor ficam em `backend/logs/gap-AAAA-MM-DD.log` (30 dias), com data, hora e nível — úteis para investigar um problema depois que ele aconteceu.
+
 ### Painel de Aprovações (perfil Aprovador)
 Quem tem o perfil **Aprovador** entra e já cai na fila de decisões: cada pedido mostra setor, quem solicitou, origem (inclusive “Via QR do setor”), itens e **o estoque disponível de cada item**, com os botões **Autorizar** e **Negar**. Também é possível marcar vários e **autorizar em lote**. Pedidos parados há 48 h ou mais aparecem destacados, e o painel avisa quando o estoque é insuficiente.
 
@@ -318,7 +337,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 37 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 50 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:

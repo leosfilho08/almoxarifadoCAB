@@ -3,6 +3,7 @@ const ProductEntry = require('../models/ProductEntry');
 const Product = require('../models/Product');
 const createGenericController = require('./genericController');
 const { perPack, isFractionable } = require('../utils/stock');
+const { registrarAuditoria } = require('../utils/audit');
 
 // Inicializa o controlador genérico
 const ENTRY_POPULATE = [
@@ -33,6 +34,7 @@ productEntryController.create = async (req, res, next) => {
         // Soma ao estoque pelo MESMO cálculo usado na edição e na exclusão:
         // itens comprados na unidade menor (ex.: 339 g) são convertidos para a unidade de estoque.
         await applyStockDiff([], entry.items);
+        registrarAuditoria(req, { acao: 'criar', entidade: 'nota fiscal', entidadeId: entry._id, descricao: `Lançou a NF ${entry.invoiceNumber} (${entry.items.length} item(ns))` });
 
         // Atualiza o último preço de compra (sempre o preço da unidade de estoque)
         if (entry.items.length) {

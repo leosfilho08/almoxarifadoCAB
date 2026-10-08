@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role, OrderStatus } from '../types';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import logoWhite from '../logo-cab-white.png';
 import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
@@ -28,6 +29,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const navRef = useRef<HTMLDivElement>(null);
 
     const pode = (p: any) => hasPermission(user as any, p);
+    const [trocandoSenha, setTrocandoSenha] = useState(false);
     // Menu montado pelas PERMISSÕES do usuário (o servidor valida de novo em cada rota)
     const isAdmin = pode(PERMISSIONS.ORDER_READ_ALL) || pode(PERMISSIONS.PRODUCT_WRITE) || pode(PERMISSIONS.REPORT_READ);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending).length, [orders]);
@@ -61,6 +63,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                 name: 'Administração', icon: <IconSettings className="h-4 w-4" />, links: [
                     { name: 'Usuários', view: 'users', icon: <IconUsers className="h-4 w-4" /> },
                     { name: 'Backup e configurações', view: 'settings', icon: <IconSettings className="h-4 w-4" /> },
+                    { name: 'Auditoria', view: 'audit', icon: <IconFile className="h-4 w-4" /> },
                 ],
             },
         ]
@@ -74,7 +77,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const PERM_POR_VIEW: Record<string, string> = {
         products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
-        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE,
+        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
@@ -161,6 +164,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                             </button>
                             {userMenu && (
                                 <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl animate-slide-up">
+                                    <button onClick={() => { setTrocandoSenha(true); }} className="mb-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
                                     <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Aparência</p>
                                     <ThemeSelector />
                                     <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
@@ -207,7 +211,8 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                     </div>
                 </div>
             )}
-        </header>
+        <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
+            </header>
     );
 };
 

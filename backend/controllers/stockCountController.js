@@ -9,6 +9,7 @@ const StockCount = require('../models/StockCount');
 const Product = require('../models/Product');
 const toClient = require('../utils/toClient');
 const { perPack, isFractionable } = require('../utils/stock');
+const { registrarAuditoria } = require('../utils/audit');
 
 const POPULATE = [
     { path: 'items.productId', select: 'name description unit quantity looseQuantity fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
@@ -207,6 +208,7 @@ exports.apply = async (req, res, next) => {
         }
         if (escritas.length) await Product.bulkWrite(escritas);
 
+        registrarAuditoria(req, { acao: 'conciliar', entidade: 'inventário', entidadeId: contagem._id, descricao: `Conciliou "${contagem.name}": ${resumo.length} ajuste(s)` });
         contagem.status = 'Conciliado';
         contagem.closedAt = new Date();
         contagem.closedBy = req.user.id;

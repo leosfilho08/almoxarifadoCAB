@@ -6,6 +6,8 @@ export enum Role {
 export interface User {
     /** Permissões efetivas do papel (vêm do login) */
     permissions?: string[];
+    /** Senha padrão/fraca: a interface obriga a troca antes de continuar */
+    mustChangePassword?: boolean;
     id: string;
     name: string;
     username: string;

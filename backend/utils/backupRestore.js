@@ -28,6 +28,8 @@ const COLLECTIONS = {
     patrimonyresponsibles: 'Responsáveis de patrimônio',
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
+    stockcounts: 'Contagens de inventário',
+    auditlogs: 'Trilha de auditoria',
 };
 
 // Ordem de restauração: dependências primeiro
@@ -36,6 +38,8 @@ const RESTORE_ORDER = Object.keys(COLLECTIONS);
 // Apelidos aceitos (nomes de arquivos / chaves do backup antigo)
 const ALIASES = {
     user: 'users', usuarios: 'users',
+    stockcount: 'stockcounts', inventarios: 'stockcounts', contagens: 'stockcounts',
+    auditlog: 'auditlogs', auditoria: 'auditlogs',
     category: 'categories', categorias: 'categories',
     sector: 'sectors', setores: 'sectors',
     supplier: 'suppliers', fornecedores: 'suppliers',

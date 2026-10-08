@@ -4,3 +4,5 @@ backend/backups/
 frontend/dist/
 *.log
 .DS_Store
+backend/backups/
+backend/logs/

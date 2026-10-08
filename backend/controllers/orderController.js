@@ -4,6 +4,7 @@ const createGenericController = require('./genericController');
 const toClient = require('../utils/toClient');
 const { isFractionable, simulateWithdrawal } = require('../utils/stock');
 const { can, PERMISSIONS } = require('../config/permissions');
+const { registrarAuditoria } = require('../utils/audit');
 
 // Populate enxuto: somente os campos que a interface realmente usa (reduz o tamanho da resposta)
 const ORDER_POPULATE = [
@@ -181,6 +182,7 @@ orderController.updateStatus = async (req, res, next) => {
             camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
         }
         await Order.updateOne({ _id: orderId }, { $set: camposStatus });
+        registrarAuditoria(req, { acao: status === 'Autorizado' ? 'autorizar' : status === 'Negado' ? 'negar' : 'alterar', entidade: 'pedido', entidadeId: orderId, descricao: `Pedido #${String(orderId).slice(-6).toUpperCase()} → ${status}` });
         res.json(await findPopulated(orderId));
     } catch (error) {
         next(error);
@@ -339,6 +341,7 @@ orderController.addReturn = async (req, res, next) => {
             },
         })));
 
+        registrarAuditoria(req, { acao: 'devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Devolução no pedido #${String(order._id).slice(-6).toUpperCase()} (${items.length} item(ns))${entry.reason ? `: ${entry.reason}` : ''}` });
         res.status(201).json(await findPopulated(order._id));
     } catch (error) {
         next(error);
@@ -383,6 +386,7 @@ orderController.removeReturn = async (req, res, next) => {
         // Remove o registro regravando a lista (compatível com qualquer versão do MongoDB)
         const remaining = (order.returns || []).filter((r) => String(r._id) !== String(ret._id));
         await Order.updateOne({ _id: order._id }, { $set: { returns: remaining } });
+        registrarAuditoria(req, { acao: 'estornar_devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Estornou devolução do pedido #${String(order._id).slice(-6).toUpperCase()}` });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);

@@ -125,6 +125,16 @@ export const applyStockCount = (id: string): Promise<{ message: string; adjustme
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });
 
+// --- Segurança, backup e auditoria ---
+export const changePassword = (currentPassword: string, newPassword: string): Promise<{ message: string }> =>
+    apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+export const getBackupStatus = (): Promise<any> => apiFetch('/admin/backup-status');
+export const runBackupNow = (): Promise<any> => apiFetch('/admin/backup-now', { method: 'POST', body: JSON.stringify({}) });
+export const getAuditLog = (params: { q?: string; entidade?: string; limit?: number } = {}): Promise<any[]> => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
+    return apiFetch(`/admin/audit${qs ? `?${qs}` : ''}`);
+};
+
 // --- Administração de dados ---
 export const downloadBackup = async (): Promise<void> => {
     const res = await fetch(`${BASE_URL}/admin/export`, { headers: { Authorization: `Bearer ${getToken()}` } });

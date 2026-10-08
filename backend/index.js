@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('./config/ensureSecret').ensureJwtSecret();   // gera segredo forte se o .env tiver o de exemplo
 require('./config/mongoosePlugins'); // precisa vir antes de qualquer model
 
 const path = require('path');
@@ -9,6 +10,9 @@ const compression = require('compression');
 const connectDB = require('./config/db');
 const { seedDatabase } = require('./config/seeder');
 const { normalizeLegacyData } = require('./config/migrations');
+const { securityHeaders, avisosDeConfiguracao } = require('./utils/security');
+const { iniciarBackupAutomatico } = require('./utils/autoBackup');
+const log = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -19,6 +23,8 @@ app.disable('x-powered-by');
 app.set('trust proxy', true);
 
 // ── Middlewares ────────────────────────────────────────────────────────────────
+app.disable('x-powered-by');
+app.use(securityHeaders);                      // cabeçalhos de proteção HTTP
 app.use(compression({ threshold: 1024 }));  // gzip nas respostas (JSON grandes ficam ~80% menores)
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -74,6 +80,8 @@ app.use(errorHandler);
     await connectDB();
     await seedDatabase();
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
+    iniciarBackupAutomatico();   // backup diário verificado
+    for (const aviso of avisosDeConfiguracao()) log.warn(`Configuração: ${aviso}`);
 
     // Garante os índices (performance de listagens e relatórios)
     const mongoose = require('mongoose');

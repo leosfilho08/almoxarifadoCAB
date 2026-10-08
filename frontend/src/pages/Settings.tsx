@@ -5,6 +5,7 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader, Segmented } from '../components/ui/Common';
+import { BackupStatusCard } from '../components/BackupStatusCard';
 import { ThemeSelector } from '../components/ThemeToggle';
 import { IconSettings, IconDownload, IconUpload, IconRefresh, IconFile, IconBuilding, IconCheck, IconAlert } from '../components/ui/Icons';
 import { getDbStatus } from '../lib/api';
@@ -63,6 +64,7 @@ const Settings: React.FC = () => {
     return (
         <div className="space-y-6">
             <PageHeader title="Backup e configurações" subtitle="Aparência, cópias de segurança, restauração do MongoDB e importação da planilha patrimonial." icon={<IconSettings />} />
+            <BackupStatusCard />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <Card>

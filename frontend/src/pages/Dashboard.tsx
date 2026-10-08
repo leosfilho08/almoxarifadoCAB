@@ -16,6 +16,7 @@ const Users = lazy(() => import('./Users'));
 const Settings = lazy(() => import('./Settings'));
 const ProductEntries = lazy(() => import('./ProductEntries'));
 const Inventory = lazy(() => import('./Inventory'));
+const AuditLog = lazy(() => import('./AuditLog'));
 const Labels = lazy(() => import('./Labels'));
 const Patrimonies = lazy(() => import('./Patrimonies'));
 const PatrimonyFichas = lazy(() => import('./PatrimonyFichas'));
@@ -60,6 +61,7 @@ const Dashboard: React.FC = () => {
             case 'suppliers': return <Suppliers />;
             case 'users': return <Users />;
             case 'settings': return <Settings />;
+            case 'audit': return <AuditLog />;
             case 'new-order':
                 return <NewOrder setActiveView={setActiveView} cart={newOrderCart} setCart={setNewOrderCart} selectedSector={newOrderSector} setSelectedSector={setNewOrderSector} />;
             case 'reports': return <Reports />;
