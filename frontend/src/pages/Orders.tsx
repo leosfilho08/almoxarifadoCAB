@@ -303,6 +303,10 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             {order.itemsUpdatedAt && pending && <Badge variant="info">Itens atualizados</Badge>}
                                             {order.receipt?.confirmedAt && <Badge variant="success">Recebido</Badge>}
                                             {order.deliveredAt && !order.receipt?.confirmedAt && <Badge variant="warning">Aguardando confirmação</Badge>}
+                                            {order.status === OrderStatus.Authorized && order.stockMode === 'reserva' && !order.stockReleasedAt && (() => {
+                                                const dias = Math.floor((Date.now() - new Date(order.authorizedAt || order.createdAt).getTime()) / 86400000);
+                                                return <Badge variant={dias >= 7 ? 'danger' : 'info'}>Reservado · aguardando retirada{dias ? ` há ${dias} dia(s)` : ''}</Badge>;
+                                            })()}
                                             {returnStatus(order) === 'partial' && <Badge variant="info">Devolução parcial</Badge>}
                                             {returnStatus(order) === 'total' && <Badge variant="indigo">Devolvido</Badge>}
                                         </div>

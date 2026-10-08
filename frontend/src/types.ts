@@ -24,6 +24,8 @@ export interface Product {
     unit: string;
     price?: number;
     isActive?: boolean;
+    /** Reservado para pedidos autorizados não retirados (unidades básicas) */
+    reservedUnits?: number;
     /** Código de barras (EAN/GTIN) — permite lançar com leitor */
     barcode?: string;
     /** Retirada fracionada: unidade menor (ex.: "Folha") */
@@ -86,6 +88,8 @@ export interface Order {
     receiptToken?: string;
     receipt?: { confirmedAt: Date; confirmedByName: string; method: 'qr' | 'assinatura' | 'balcao'; signature?: string };
     origin?: 'sistema' | 'qr';
+    stockMode?: 'reserva' | 'baixa_na_aprovacao';
+    stockReleasedAt?: Date;
     requesterName?: string;
     requesterContact?: string;
 }

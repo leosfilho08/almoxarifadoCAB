@@ -12,6 +12,16 @@
 const crypto = require('crypto');
 const Order = require('../models/Order');
 const toClient = require('../utils/toClient');
+const reserva = require('../utils/reservation');
+const { registrarAuditoria } = require('../utils/audit');
+
+/** Faz a baixa no estoque na primeira vez que o pedido é entregue (pedidos com reserva). */
+const garantirBaixa = async (order, usuarioId) => {
+    if (order.stockMode !== 'reserva' || order.stockReleasedAt) return;
+    await reserva.baixar(order);
+    order.stockReleasedAt = new Date();
+    if (!order.deliveredAt) { order.deliveredAt = new Date(); if (usuarioId) order.deliveredBy = usuarioId; }
+};
 
 const novoToken = () => crypto.randomBytes(9).toString('base64url');
 
@@ -53,11 +63,17 @@ exports.markDelivered = async (req, res, next) => {
             return res.status(400).json({ message: 'Só é possível entregar pedidos autorizados.' });
         }
         if (!order.receiptToken) order.receiptToken = novoToken();
+        try {
+            await garantirBaixa(order, req.user.id);           // BAIXA no estoque (a reserva vira saída)
+        } catch (e) {
+            return res.status(e.statusCode || 400).json({ message: e.message });
+        }
         if (!order.deliveredAt) {
             order.deliveredAt = new Date();
             order.deliveredBy = req.user.id;
         }
         await order.save({ validateBeforeSave: false });
+        registrarAuditoria(req, { acao: 'entregar', entidade: 'pedido', entidadeId: order._id, descricao: `Entregou o pedido #${String(order._id).slice(-6).toUpperCase()} (baixa no estoque)` });
 
         const populado = await Order.findById(order._id).populate(ORDER_POPULATE).lean();
         res.json({ order: toClient(populado), receiptToken: order.receiptToken, receiptPath: `/receber/${order.receiptToken}` });
@@ -80,6 +96,7 @@ exports.confirmAtCounter = async (req, res, next) => {
         if (order.status !== 'Autorizado') return res.status(400).json({ message: 'Pedido não está autorizado.' });
         if (order.receipt?.confirmedAt) return res.status(400).json({ message: 'Este pedido já teve o recebimento confirmado.' });
 
+        try { await garantirBaixa(order, req.user.id); } catch (e) { return res.status(e.statusCode || 400).json({ message: e.message }); }
         if (!order.deliveredAt) { order.deliveredAt = new Date(); order.deliveredBy = req.user.id; }
         order.receipt = {
             confirmedAt: new Date(),
@@ -128,6 +145,7 @@ exports.confirmPublicReceipt = async (req, res, next) => {
             ip: req.ip,
             userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
         };
+        try { await garantirBaixa(order); } catch (e) { return res.status(e.statusCode || 400).json({ message: e.message }); }
         if (!order.deliveredAt) order.deliveredAt = new Date();
         await order.save({ validateBeforeSave: false });
 

@@ -83,6 +83,11 @@ export const DeliveryModal: React.FC<{ order: Order | null; onClose: () => void 
                 </div>
             ) : (
                 <div className="space-y-4">
+                    {order.stockMode === 'reserva' && !order.stockReleasedAt && (
+                        <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                            O material estava <b>reservado</b>. Ao abrir esta entrega, a <b>baixa no estoque</b> foi feita.
+                        </p>
+                    )}
                     <Segmented value={modo} onChange={setModo} options={[
                         { value: 'qr', label: 'Celular de quem retira' },
                         { value: 'balcao', label: 'Assinar aqui no balcão' },

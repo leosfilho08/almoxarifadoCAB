@@ -12,7 +12,7 @@ const { perPack, isFractionable } = require('../utils/stock');
 const { registrarAuditoria } = require('../utils/audit');
 
 const POPULATE = [
-    { path: 'items.productId', select: 'name description unit quantity looseQuantity fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
+    { path: 'items.productId', select: 'name description unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
     { path: 'startedBy', select: 'name' },
     { path: 'closedBy', select: 'name' },
     { path: 'items.countedBy', select: 'name' },
@@ -151,7 +151,7 @@ exports.countItem = async (req, res, next) => {
         await contagem.save();
         // Devolve só o item alterado: a tela não precisa recarregar a lista inteira
         const atualizado = await StockCount.findById(contagem._id)
-            .populate([{ path: 'items.productId', select: 'name unit quantity looseQuantity fractionUnit unitsPerPack price category barcode description', populate: { path: 'category', select: 'name' } }, { path: 'items.countedBy', select: 'name' }])
+            .populate([{ path: 'items.productId', select: 'name unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price category barcode description', populate: { path: 'category', select: 'name' } }, { path: 'items.countedBy', select: 'name' }])
             .lean();
         const itemAtualizado = (atualizado.items || []).find((i) => String(i.productId?._id || i.productId) === productId);
         res.json({

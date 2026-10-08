@@ -14,7 +14,7 @@ import { StatCard, EmptyState } from '../components/ui/Common';
 import { IconBox, IconClipboard, IconAlert, IconBuilding, IconEdit, IconCart, IconCheck, IconX, IconArrowUp, IconArrowDown, IconChevronRight, IconClock } from '../components/ui/Icons';
 import { brl, dateTimeBR, shortId } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
-import { describeItem } from '../lib/units';
+import { describeItem, saiuDoEstoque, dataDaSaida } from '../lib/units';
 import { stockEquivalent } from '../lib/units';
 import { UnitType } from '../types';
 
@@ -58,7 +58,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
         const since = Date.now() - 30 * 864e5;
         const acc = new Map<string, { label: string; value: number }>();
         for (const o of orders) {
-            if (o.status !== OrderStatus.Authorized || new Date(o.authorizedAt || o.createdAt).getTime() < since) continue;
+            if (!saiuDoEstoque(o) || dataDaSaida(o).getTime() < since) continue;
             for (const i of o.items) {
                 if (!i.productId) continue;
                 const cur = acc.get(i.productId.id) || { label: i.productId.name, value: 0 };

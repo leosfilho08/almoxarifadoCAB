@@ -303,10 +303,17 @@ const Inventory: React.FC = () => {
                                         <div className="w-28 shrink-0 text-right">
                                             <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">No sistema</p>
                                             {mostrarSistema ? (
-                                                <p className="text-base font-black text-gray-800">
-                                                    {item.expectedQuantity}{item.expectedLoose ? ` + ${item.expectedLoose}` : ''}
-                                                    <span className="ml-1 text-[11px] font-semibold uppercase text-gray-500">{p.unit}</span>
-                                                </p>
+                                                <>
+                                                    <p className="text-base font-black text-gray-800">
+                                                        {item.expectedQuantity}{item.expectedLoose ? ` + ${item.expectedLoose}` : ''}
+                                                        <span className="ml-1 text-[11px] font-semibold uppercase text-gray-500">{p.unit}</span>
+                                                    </p>
+                                                    {p.reservedUnits > 0 && (
+                                                        <p className="text-[10px] font-semibold text-amber-700" title="Separado para pedidos autorizados; continua na prateleira e entra na contagem">
+                                                            inclui {Math.round((p.reservedUnits / perPack(p)) * 100) / 100} reservado(s)
+                                                        </p>
+                                                    )}
+                                                </>
                                             ) : <p className="text-sm font-semibold text-gray-400">oculto</p>}
                                         </div>
                                         {atual.status === 'Em contagem' ? (

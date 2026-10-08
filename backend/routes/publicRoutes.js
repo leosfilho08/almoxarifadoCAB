@@ -23,11 +23,14 @@ router.post('/request/:token', publicRequest.createRequest);
  */
 router.get('/config', (req, res) => {
     const { url, source } = getPublicUrl();
-    const port = Number(process.env.PORT) || 4000;
+    const seguro = !!(process.env.HTTPS_CERT && process.env.HTTPS_KEY);
+    const port = seguro ? Number(process.env.HTTPS_PORT) || 443 : Number(process.env.PORT) || 4000;
+    const esquema = seguro ? 'https' : 'http';
+    const padrao = seguro ? 443 : 80;
     res.json({
         publicUrl: url,
         source, // 'env' = definido no .env | 'auto' = detectado | 'none'
-        candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `http://${a.address}${port === 80 ? '' : `:${port}`}` })),
+        candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `${esquema}://${a.address}${port === padrao ? '' : `:${port}`}` })),
     });
 });
 

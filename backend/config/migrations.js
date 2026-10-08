@@ -51,6 +51,14 @@ const normalizeLegacyData = async () => {
         ).catch(() => ({ modifiedCount: 0 }));
         if (bens?.modifiedCount) resultados.push(`patrimônios: ${bens.modifiedCount}`);
 
+        // Pedidos autorizados antes da reserva já tiveram baixa na aprovação
+        const antigos = await Order.find({ status: 'Autorizado', stockMode: { $exists: false } }).select('_id authorizedAt createdAt').lean();
+        if (antigos.length) {
+            await Order.bulkWrite(antigos.map((o) => ({ updateOne: { filter: { _id: o._id }, update: { $set: { stockMode: 'baixa_na_aprovacao', stockReleasedAt: o.authorizedAt || o.createdAt } } } })));
+            resultados.push(`pedidos antigos marcados como já baixados: ${antigos.length}`);
+        }
+        await Product.updateMany({ reservedUnits: { $exists: false } }, { $set: { reservedUnits: 0 } });
+
         // Setores criados antes do pedido por QR precisam de um código
         const semToken = await Sector.find({ $or: [{ requestToken: { $exists: false } }, { requestToken: '' }, { requestToken: null }] }).select('_id').lean();
         if (semToken.length) {

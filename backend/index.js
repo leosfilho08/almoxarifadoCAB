@@ -96,6 +96,32 @@ app.use(errorHandler);
             else console.log('  Aviso: não foi possível detectar o IP da rede. Defina PUBLIC_URL no .env para os QR Codes.');
         }
     };
+    /*
+     * HTTPS opcional: com HTTPS_CERT e HTTPS_KEY no .env (arquivos .pem), o sistema responde
+     * em https:// e senhas/tokens deixam de trafegar em texto aberto na rede.
+     * HTTPS_PORT (padrão 443) recebe as conexões seguras; a porta normal redireciona para ela.
+     */
+    const certificado = process.env.HTTPS_CERT && process.env.HTTPS_KEY;
+    if (certificado) {
+        try {
+            const fs = require('fs');
+            const https = require('https');
+            const opcoes = { cert: fs.readFileSync(process.env.HTTPS_CERT), key: fs.readFileSync(process.env.HTTPS_KEY) };
+            const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 443;
+            https.createServer(opcoes, app).listen(HTTPS_PORT, '0.0.0.0', () => log.info(`HTTPS ativo na porta ${HTTPS_PORT}`));
+            // A porta antiga continua respondendo, mas manda para o endereço seguro
+            const http = require('http');
+            http.createServer((req, res) => {
+                const host = String(req.headers.host || '').replace(/:\d+$/, '');
+                res.writeHead(301, { Location: `https://${host}${HTTPS_PORT === 443 ? '' : `:${HTTPS_PORT}`}${req.url}` });
+                res.end();
+            }).listen(PORT, '0.0.0.0', () => log.info(`Porta ${PORT} redirecionando para HTTPS`));
+            return;
+        } catch (e) {
+            log.error(`Não foi possível ativar o HTTPS (${e.message}). Seguindo em HTTP.`);
+        }
+    }
+
     app.listen(PORT, '0.0.0.0', onListen(PORT));
     if (WEB_PORT && WEB_PORT !== PORT) app.listen(WEB_PORT, '0.0.0.0', onListen(WEB_PORT));
 })();

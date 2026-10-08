@@ -9,9 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "build:fast": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p .",
     "prebuild": "node scripts/gen-dark-overrides.mjs",
-    "predev": "node scripts/gen-dark-overrides.mjs"
+    "predev": "node scripts/gen-dark-overrides.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "jsqr": "^1.4.0",
@@ -31,6 +32,7 @@
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^2.1.9"
   }
 }

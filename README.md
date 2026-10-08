@@ -295,6 +295,21 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
+### Reserva de estoque (baixa na entrega)
+* **Autorizar** um pedido agora **reserva** o material: ele sai do *disponível* (ninguém mais consegue pedir), mas **continua no saldo físico**, porque ainda está na prateleira. Assim a contagem de inventário bate com o sistema.
+* **Entregar** (botão *Entregar* no pedido) faz a **baixa** de verdade. Entregar duas vezes não baixa duas vezes.
+* **Excluir** um pedido autorizado que não foi retirado **libera a reserva**.
+* **Devolução** só depois da retirada (antes disso, basta excluir o pedido).
+* Na lista de produtos aparece “N reservado(s)”; nos pedidos, o selo **Reservado · aguardando retirada há X dias** (vermelho a partir de 7 dias); no inventário, “inclui N reservado(s)”.
+* Pedido pelo QR e o seletor de produtos mostram só o **disponível** (físico − reservado).
+* Nos relatórios, a saída conta **na data da entrega**. Pedidos autorizados antes desta versão já tinham tido baixa na aprovação e foram marcados assim automaticamente (não são descontados de novo).
+
+### HTTPS (opcional)
+Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
+
+### Verificação antes de atualizar
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **55 testes do servidor**, checagem de tipos, **20 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
 * **Troca obrigatória de senha padrão:** quem entrar com senha padrão ou fraca (ex.: `admin/admin`, `operador/123`) precisa trocá-la antes de usar o sistema. Regras: 8+ caracteres, letras e números, sem conter o nome de usuário e fora da lista de senhas óbvias. Qualquer usuário troca a própria senha em *menu do usuário → Alterar minha senha*.
@@ -337,7 +352,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 50 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 55 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:

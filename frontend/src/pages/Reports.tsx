@@ -13,7 +13,7 @@ import { getStockMovementReport, getStockAdjustments, StockMovementReport } from
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
 import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
 import { printReport, downloadCSV, csvNum } from '../lib/print';
-import { toPackQty, stockEquivalent, isFractionable } from '../lib/units';
+import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
 
 type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony';
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
@@ -258,8 +258,8 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
         }
         const exits = new Map<string, { date: Date; qty: number; raw: number; unitType: UnitType; doc: string; who: string; sectorId: string }[]>();
         for (const o of orders) {
-            if (o.status !== OrderStatus.Authorized) continue;
-            const d = new Date(o.authorizedAt || o.createdAt);
+            if (!saiuDoEstoque(o)) continue;          // reservado e não retirado ainda está na prateleira
+            const d = dataDaSaida(o);
             for (const i of o.items) {
                 const id = refId(i.productId); if (!id) continue;
                 const p = productById.get(id) || (i.productId as Product);
@@ -432,8 +432,8 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
             }
             const agg = new Map<string, { items: number; value: number; orders: Set<string> }>();
             for (const o of orders) {
-                if (o.status !== OrderStatus.Authorized) continue;
-                const d = new Date(o.authorizedAt || o.createdAt);
+                if (!saiuDoEstoque(o)) continue;
+                const d = dataDaSaida(o);
                 if (d < start || d > end) continue;
                 const sid = refId(o.sectorId);
                 const a = agg.get(sid) || { items: 0, value: 0, orders: new Set<string>() };

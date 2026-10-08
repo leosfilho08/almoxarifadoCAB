@@ -10,6 +10,7 @@ const Sector = require('../models/Sector');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const { isFractionable, perPack, totalUnits } = require('../utils/stock');
+const { disponivel } = require('../utils/reservation');
 const { validarNomeSolicitante } = require('../utils/requesterName');
 
 // Limite simples por setor/IP: evita envios repetidos por engano ou brincadeira
@@ -36,7 +37,7 @@ exports.getCatalog = async (req, res, next) => {
         if (!setor) return res.status(404).json({ message: 'Este código de setor não é válido. Peça um cartaz novo ao almoxarifado.' });
 
         const produtos = await Product.find({ isActive: { $ne: false } })
-            .select('name description unit quantity category fractionUnit unitsPerPack looseQuantity')
+            .select('name description unit quantity category fractionUnit unitsPerPack looseQuantity reservedUnits')
             .populate('category', 'name').sort({ name: 1 }).lean();
 
         // Nomes já usados neste setor: viram sugestões no formulário (evita variações do mesmo nome)
@@ -54,10 +55,10 @@ exports.getCatalog = async (req, res, next) => {
                 description: p.description,
                 unit: p.unit,
                 categoryName: p.category?.name || 'Sem categoria',
-                available: p.quantity > 0 || (p.looseQuantity || 0) > 0,
-                // Saldo disponível, para o formulário mostrar e limitar o pedido
-                availablePacks: p.quantity || 0,
-                availableFractions: totalUnits(p),                  // total em unidades menores
+                available: disponivel(p) > 0,
+                // Disponível = físico − reservado para pedidos autorizados ainda não retirados
+                availablePacks: Math.floor(disponivel(p) / perPack(p)),
+                availableFractions: disponivel(p),                  // total em unidades menores
                 looseQuantity: isFractionable(p) ? p.looseQuantity || 0 : 0,
                 fractionUnit: isFractionable(p) ? p.fractionUnit : '',
                 unitsPerPack: isFractionable(p) ? p.unitsPerPack : 1,
@@ -99,7 +100,7 @@ exports.createRequest = async (req, res, next) => {
         if (itens.length > 50) return res.status(400).json({ message: 'Máximo de 50 itens por pedido.' });
 
         const produtos = await Product.find({ _id: { $in: itens.map((i) => i.productId) }, isActive: { $ne: false } })
-            .select('name unit quantity looseQuantity fractionUnit unitsPerPack').lean();
+            .select('name unit quantity looseQuantity fractionUnit unitsPerPack reservedUnits').lean();
         if (produtos.length !== new Set(itens.map((i) => i.productId)).size) {
             return res.status(400).json({ message: 'Um dos produtos não está mais disponível. Atualize a página.' });
         }
@@ -116,12 +117,12 @@ exports.createRequest = async (req, res, next) => {
         }
         for (const [id, pedido] of pedidoPorProduto) {
             const p = porId.get(id);
-            const disponivel = totalUnits(p);
-            if (pedido > disponivel) {
-                const emEmbalagens = Math.floor(disponivel / perPack(p));
+            const livre = disponivel(p);
+            if (pedido > livre) {
+                const emEmbalagens = Math.floor(livre / perPack(p));
                 const texto = isFractionable(p)
-                    ? `${emEmbalagens} ${p.unit} (${disponivel} ${p.fractionUnit})`
-                    : `${disponivel} ${p.unit}`;
+                    ? `${emEmbalagens} ${p.unit} (${livre} ${p.fractionUnit})`
+                    : `${livre} ${p.unit}`;
                 return res.status(400).json({ message: `${p.name}: o estoque disponível é ${texto}. Ajuste a quantidade e envie de novo.` });
             }
         }

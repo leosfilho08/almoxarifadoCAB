@@ -1,0 +1,31 @@
+# Verificação automática a cada envio ao GitHub (aba "Actions" do repositório).
+# Se algo quebrar, o GitHub marca o envio com um X vermelho e avisa por e-mail.
+name: Verificar
+on:
+  push:
+  pull_request:
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Servidor — dependências e testes
+        working-directory: backend
+        run: |
+          npm ci || npm install
+          npm test
+      - name: Interface — dependências
+        working-directory: frontend
+        run: npm ci || npm install
+      - name: Interface — tipos
+        working-directory: frontend
+        run: npx tsc --noEmit -p .
+      - name: Interface — testes
+        working-directory: frontend
+        run: npx vitest run
+      - name: Interface — compilação
+        working-directory: frontend
+        run: npm run build

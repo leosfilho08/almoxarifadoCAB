@@ -70,7 +70,9 @@ const computeInNode = async (start, end) => {
     const User = require('../models/User');
     const Supplier = require('../models/Supplier');
     const [orders, entriesInRange, entriesUpToEnd, products, sectors, users, suppliers] = await Promise.all([
-        Order.find({ status: 'Autorizado', isActive: { $ne: false }, $or: [{ authorizedAt: { $gte: start, $lte: end } }, { authorizedAt: null, createdAt: { $gte: start, $lte: end } }] }).lean(),
+        Order.find({ status: 'Autorizado', isActive: { $ne: false },
+            $nor: [{ stockMode: 'reserva', stockReleasedAt: { $exists: false } }],   // reservado e não retirado ainda não é saída
+            $or: [{ stockReleasedAt: { $gte: start, $lte: end } }, { stockReleasedAt: null, authorizedAt: { $gte: start, $lte: end } }, { stockReleasedAt: null, authorizedAt: null, createdAt: { $gte: start, $lte: end } }] }).lean(),
         ProductEntry.find({ issueDate: { $gte: start, $lte: end } }).lean(),
         ProductEntry.find({ issueDate: { $lte: end } }).select('items').lean(),
         Product.find({}).select('name unit price quantity fractionUnit unitsPerPack looseQuantity').lean(),
@@ -94,7 +96,7 @@ const computeInNode = async (start, end) => {
 
     const exits = [];
     for (const o of orders) {
-        const date = o.authorizedAt || o.createdAt;
+        const date = o.stockReleasedAt || o.authorizedAt || o.createdAt;
         for (const i of o.items) {
             const p = P.get(String(i.productId)) || {};
             exits.push({
@@ -212,7 +214,9 @@ exports.stockMovement = async (req, res, next) => {
 
         const exitPipeline = [
             { $match: { status: 'Autorizado', isActive: { $ne: false } } },
-            { $addFields: { exitDate: { $ifNull: ['$authorizedAt', '$createdAt'] } } },
+            // Saída = quando saiu do estoque (entrega). Pedidos antigos: data da autorização.
+            { $match: { $nor: [{ stockMode: 'reserva', stockReleasedAt: { $exists: false } }] } },
+            { $addFields: { exitDate: { $ifNull: ['$stockReleasedAt', { $ifNull: ['$authorizedAt', '$createdAt'] }] } } },
             { $match: { exitDate: { $gte: start, $lte: end } } },
             { $unwind: '$items' },
             { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'product',

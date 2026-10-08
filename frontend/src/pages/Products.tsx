@@ -624,6 +624,11 @@ const Products: React.FC = () => {
                 {r.p.quantity.toLocaleString('pt-BR')}
             </span>
             <span className="ml-1 text-xs font-semibold uppercase text-gray-500">{r.p.unit}</span>
+            {(r.p as any).reservedUnits > 0 && (
+                <p className="text-[11px] font-semibold text-amber-700" title="Separado para pedidos autorizados que ainda não foram retirados">
+                    {Math.round(((r.p as any).reservedUnits / perPack(r.p)) * 100) / 100} reservado(s)
+                </p>
+            )}
             {isFractionable(r.p) && (
                 <p className="text-[11px] font-semibold text-primary-700">
                     {r.p.looseQuantity ? `+ ${r.p.looseQuantity} ${r.p.fractionUnit}` : `${perPack(r.p)} ${r.p.fractionUnit}/${r.p.unit}`}

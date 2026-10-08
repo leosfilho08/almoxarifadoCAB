@@ -11,6 +11,9 @@ const productSchema = new mongoose.Schema({
     barcode: { type: String, trim: true, default: '' }, // EAN/GTIN — permite lançar com leitor de código de barras
     fractionUnit: { type: String, trim: true, default: '' },
     unitsPerPack: { type: Number, min: 1, default: 1 },
+    // Reservado para pedidos autorizados ainda não retirados (em unidades básicas).
+    // Continua no saldo físico, mas não pode ser pedido por outro setor.
+    reservedUnits: { type: Number, default: 0, min: 0 },
     looseQuantity: { type: Number, min: 0, default: 0 }, // frações avulsas de embalagens abertas
     isActive: { type: Boolean, default: true, index: true },
 });

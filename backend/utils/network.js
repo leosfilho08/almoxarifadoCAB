@@ -33,9 +33,12 @@ const listLanAddresses = () => {
 const getPublicUrl = () => {
     const configured = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
     if (configured) return { url: configured, source: 'env' };
-    const port = Number(process.env.PORT) || 4000;
+    // Com HTTPS ligado, os QR Codes passam a usar https:// e a porta segura
+    const seguro = !!(process.env.HTTPS_CERT && process.env.HTTPS_KEY);
+    const port = seguro ? Number(process.env.HTTPS_PORT) || 443 : Number(process.env.PORT) || 4000;
+    const padrao = seguro ? 443 : 80;
     const best = listLanAddresses()[0];
-    if (best) return { url: `http://${best.address}${port === 80 ? '' : `:${port}`}`, source: 'auto' };
+    if (best) return { url: `${seguro ? 'https' : 'http'}://${best.address}${port === padrao ? '' : `:${port}`}`, source: 'auto' };
     return { url: '', source: 'none' };
 };
 
