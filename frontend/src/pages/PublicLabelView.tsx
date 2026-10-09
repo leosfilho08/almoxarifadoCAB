@@ -17,6 +17,7 @@ interface LabelData {
         looseQuantity?: number;
         totalInFractions?: number;
         inStock?: boolean;
+        photoUrl?: string;
     };
     order: {
         id: string;
@@ -132,6 +133,11 @@ const PublicLabelView: React.FC = () => {
                             <div>
                                 <span className="text-[#94a3b8] text-xs font-semibold uppercase tracking-wider">Descrição</span>
                                 <p className="text-white mt-1">{product.description}</p>
+                            </div>
+                        )}
+                        {product.photoUrl && (
+                            <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
+                                <img src={product.photoUrl} alt={product.name} className="mx-auto h-56 w-full object-contain" />
                             </div>
                         )}
                         {/* Saldo em estoque — a etiqueta de prateleira é lida na frente do material */}

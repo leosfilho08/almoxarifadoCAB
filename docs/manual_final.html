@@ -186,10 +186,11 @@
     <tr><td><b>Unidade</b></td><td>Como o produto é guardado: Pacote, Caixa, Quilo, Litro, Unidade.</td></tr>
     <tr><td><b>Preço</b></td><td>Sempre o preço da unidade de estoque (por quilo, por pacote). Atualizado a cada nota.</td></tr>
     <tr><td><b>Código de barras</b></td><td>Opcional. Permite lançar notas e contar inventário com leitor.</td></tr>
+    <tr><td><b>Foto</b></td><td><b>Tirar foto</b> (câmera do celular), <b>Enviar arquivo</b> ou <b>Buscar pelo código de barras</b> (sugestão de uma base pública; confira se é o mesmo produto antes de salvar). Aceita JPG, PNG, WebP e foto do celular, até 10 MB e no mínimo 300 × 300 px. O sistema deixa a foto quadrada sem cortar o produto (ou <b>Aproximar</b>, se preferir), reduz para cerca de 50 KB e remove dados ocultos como a localização. <b>Excluir foto</b> remove.</td></tr>
     <tr><td><b>Permitir fração</b></td><td>Marque para produtos vendidos por peso, volume ou metragem, ou que podem sair em parte. Informe a unidade menor e quantas cabem em uma unidade (1000 gramas em 1 quilo, 500 folhas em 1 resma).</td></tr>
   </tbody>
 </table>
-<p>Na lista, o estoque aparece com o que está <b>reservado</b> para pedidos aprovados ainda não retirados.</p>
+<p>Na lista, cada produto tem a miniatura da foto, e o filtro <b>Só sem foto</b> ajuda a completar o catálogo aos poucos. O estoque aparece com o que está <b>reservado</b> para pedidos aprovados ainda não retirados. A foto também aparece para quem pede (com login e pelo QR) e na ficha aberta pela etiqueta.</p>
 
 <h2>11. Entradas: nota fiscal, XML, cupom fiscal e compra fracionada</h2>
 <h4>a) Importar o XML (caminho mais completo)</h4>
@@ -276,7 +277,7 @@
 </ul>
 
 <h2>19. Backup automático e restauração</h2>
-<p>O servidor faz <b>backup todos os dias a partir das 22h</b> e guarda 30 dias. Se o computador estava desligado, o backup sai quando ele volta. Cada arquivo é <b>conferido com o banco</b> logo depois de gravado.</p>
+<p>As <b>fotos dos produtos</b> também entram no backup (pasta <code>fotos</code>), e voltam sozinhas se forem apagadas do servidor. O servidor faz <b>backup todos os dias a partir das 22h</b> e guarda 30 dias. Se o computador estava desligado, o backup sai quando ele volta. Cada arquivo é <b>conferido com o banco</b> logo depois de gravado.</p>
 <div class="passo"><span class="n">1</span>Em <b>Administração → Backup e configurações</b>, veja o último backup, o histórico e o selo <b>Conferido</b>. Uma faixa vermelha aparece se passar de 30 horas sem backup.</div>
 <div class="passo"><span class="n">2</span><b>Fazer backup agora</b> gera um na hora.</div>
 <div class="passo"><span class="n">3</span>Para restaurar, arraste os arquivos e escolha <b>Mesclar</b> ou <b>Substituir</b>.</div>

@@ -308,7 +308,7 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
 
 ### Verificação antes de atualizar
-`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **55 testes do servidor**, checagem de tipos, **20 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **61 testes do servidor**, checagem de tipos, **20 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
 
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
@@ -352,7 +352,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 55 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 61 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
@@ -388,6 +388,17 @@ Rode **`./diagnostico-rede.sh`** (Linux) ou **`DIAGNOSTICO-REDE.bat`** (Windows)
 No aparelho que não abre, teste `http://IP-DO-SERVIDOR:4000/api/public/saude`: aparecendo `"ok"`, a rede funciona. Não abrindo com o computador já liberado, o aparelho está em outra rede ou o roteador isola os aparelhos (“isolamento de clientes”, comum em Wi-Fi de visitantes).
 
 O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a porta liberada.
+
+### Fotos dos produtos
+No cadastro do produto: **Tirar foto** (câmera do celular), **Enviar arquivo**, **Buscar pelo código de barras** e **Excluir foto**.
+
+* **Regras:** JPG, PNG, WebP ou foto do celular; até **10 MB**; mínimo **300 × 300 px**. Fora disso, aparece a mensagem com o motivo.
+* **Preparo automático, no próprio navegador** (o envio fica leve mesmo em Wi-Fi fraco): gira conforme a posição do celular, deixa **quadrada sem cortar o produto** (fundo branco; ou *Aproximar*), gera **600 × 600 px** e miniatura de **200 × 200 px** em WebP (~50 KB) e **remove os dados ocultos** (localização, modelo do aparelho, data).
+* **Busca pelo código de barras:** consulta a base aberta **Open Food Facts** (boa para limpeza, copa e higiene) e, se houver `COSMOS_TOKEN` no `.env`, a base brasileira **Cosmos/Bluesoft** (cadastro gratuito). Só **sugere**: quem cadastra confere e confirma. Requer internet no servidor; o resto funciona sem.
+* **Onde aparece:** miniatura na lista de produtos (com o filtro *Só sem foto*), no pedido com login, no pedido pelo QR e na ficha aberta pela etiqueta.
+* **Armazenamento:** `backend/uploads/produtos` (ou `PHOTOS_DIR`). O backup automático mantém cópia em `backups/fotos`, e o sistema recupera sozinho, ao iniciar, fotos que sumirem do disco.
+
+A lista de **unidades** foi completada (Quilo, Grama, Litro, Mililitro, Metro, Centímetro, Fardo, Dúzia...) e a unidade atual do produto passou a aparecer sempre na edição — antes, um produto em uma unidade fora da lista abria como "Unidade" e podia ser trocado sem aviso ao salvar.
 
 ### Acessibilidade e celular
 * Todo campo com título tem o rótulo **ligado ao campo** (leitores de tela anunciam o nome; clicar no título coloca o cursor no campo), inclusive as dicas.

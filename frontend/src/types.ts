@@ -24,6 +24,8 @@ export interface Product {
     unit: string;
     price?: number;
     isActive?: boolean;
+    /** Foto do produto (600×600) e miniatura (200×200) */
+    photo?: { url?: string; thumbUrl?: string; source?: string; sizeKB?: number; updatedAt?: string };
     /** Reservado para pedidos autorizados não retirados (unidades básicas) */
     reservedUnits?: number;
     /** Código de barras (EAN/GTIN) — permite lançar com leitor */

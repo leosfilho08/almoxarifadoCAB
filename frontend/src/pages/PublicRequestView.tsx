@@ -153,7 +153,12 @@ const PublicRequestView: React.FC = () => {
                         return (
                             <li key={p.id} className={`rounded-2xl border bg-white p-3 ${atual ? 'border-primary-400 ring-1 ring-primary-200' : 'border-gray-200'}`}>
                                 <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
+                                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
+                                        {p.thumbUrl
+                                            ? <img src={p.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+                                            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
                                         <p className="font-bold text-gray-900 break-words">{p.name}</p>
                                         <p className="text-xs text-gray-500">{p.categoryName} · {unidade}</p>
                                         <p className={`mt-0.5 text-xs font-bold ${max <= 3 ? 'text-amber-700' : 'text-emerald-700'}`}>

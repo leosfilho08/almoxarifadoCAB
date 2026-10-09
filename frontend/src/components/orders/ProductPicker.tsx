@@ -74,7 +74,12 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                             return (
                                 <li key={p.id} className="rounded-xl border border-gray-200 bg-white p-3 hover:border-primary-300 transition-colors">
                                     <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0">
+                                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                                            {p.photo?.thumbUrl
+                                                ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+                                                : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-gray-900 leading-tight">{p.name}</p>
                                             <p className="mt-0.5 text-xs text-gray-500 line-clamp-1">{p.description}</p>
                                         </div>

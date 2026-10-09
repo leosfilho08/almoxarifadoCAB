@@ -53,6 +53,10 @@ api.use((req, res) => res.status(404).json({ message: `Rota da API não encontra
 
 app.use('/api', api);
 
+// Fotos dos produtos (públicas: aparecem também no pedido pelo QR e na etiqueta)
+const fotosProdutos = require('./utils/productPhotos');
+app.use(fotosProdutos.URL_BASE, express.static(fotosProdutos.PASTA, { maxAge: '30d', immutable: true, fallthrough: false }));
+
 // ── Frontend (build de produção) ──────────────────────────────────────────────
 // Se existir a pasta frontend/dist, o próprio backend entrega o sistema:
 // basta acessar http://IP-DO-SERVIDOR:PORT
@@ -81,6 +85,8 @@ app.use(errorHandler);
     await seedDatabase();
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
     iniciarBackupAutomatico();   // backup diário verificado
+    // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
+    fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA).then((n) => n && log.info(`Fotos recuperadas do backup: ${n}`));
     for (const aviso of avisosDeConfiguracao()) log.warn(`Configuração: ${aviso}`);
 
     // Garante os índices (performance de listagens e relatórios)

@@ -9,6 +9,8 @@ import { brl, normalize, shortId, round2 } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
+import { ProductPhotoEditor } from '../components/ProductPhotoEditor';
+import { uploadProductPhoto } from '../lib/api';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +20,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
-import { UNITS_OF_MEASURE, FRACTION_UNITS } from '../constants';
+import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
 
@@ -30,6 +32,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
     const [unit, setUnit] = useState(product?.unit || 'Unidade');
     const [price, setPrice] = useState(product?.price || 0);
     const [barcode, setBarcode] = useState(product?.barcode || '');
+    const [fotoPendente, setFotoPendente] = useState<any>(null);   // produto novo: foto sobe logo após criar
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
     const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
     const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
@@ -62,7 +65,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 toast.error('Informe a unidade fracionada (ex.: Folha).');
                 return;
             }
-            await onSave(product ? { ...product, ...productData } : productData);
+            await onSave(product ? { ...product, ...productData } : { ...productData, __fotoPendente: fotoPendente });
         } finally {
             setIsSaving(false);
         }
@@ -131,7 +134,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                         required 
                         disabled={isSaving}
                     >
-                        {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
+                        {unidadesComAtual(unit).map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>
                     <div className="col-span-2 lg:col-span-1">
                         <Input 
@@ -150,6 +153,13 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
             </div>
 
             {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} ignoreId={product?.id} />}
+
+            <ProductPhotoEditor
+                productId={product?.id}
+                photoUrl={product?.photo?.url}
+                barcode={barcode.replace(/\D/g, '') || product?.barcode}
+                onPending={setFotoPendente}
+            />
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
@@ -507,6 +517,15 @@ const ProductHistoryModal: React.FC<{
 
 
 type StockFilter = 'all' | 'in' | 'low' | 'out';
+
+/** Miniatura do produto na lista (carrega só quando aparece na tela). */
+const Miniatura: React.FC<{ p: Product }> = ({ p }) => (
+    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+        {p.photo?.thumbUrl
+            ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+    </div>
+);
 type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
 const LOW_KEY = 'gap-low-stock';
 
@@ -526,12 +545,13 @@ const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
 const Products: React.FC = () => {
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
-    const { products, categories, productEntries, suppliers, productPriceStats, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
+    const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
 
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('all');
     const [stockFilter, setStockFilter] = useState<StockFilter>(() => (sessionStorage.getItem('gap-products-stock') as StockFilter) || 'all');
     const [sort, setSort] = useState<SortKey>('name');
+    const [semFoto, setSemFoto] = useState(false);
     const [perPage, setPerPage] = useState(50);
     const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -570,7 +590,8 @@ const Products: React.FC = () => {
     const filtered = useMemo(() => {
         const list = byCategory.filter((r) =>
             (stockFilter === 'all' || (stockFilter === 'in' && r.status !== 'out') || (stockFilter === 'low' && r.status === 'low') || (stockFilter === 'out' && r.status === 'out'))
-            && (!q || r.text.includes(q)));
+            && (!q || r.text.includes(q))
+            && (!semFoto || !r.p.photo?.url));
         const cmp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
         switch (sort) {
             case 'stock-asc': return list.sort((a, b) => a.eq - b.eq || cmp(a.p.name, b.p.name));
@@ -579,7 +600,7 @@ const Products: React.FC = () => {
             case 'category': return list.sort((a, b) => cmp(a.categoryName, b.categoryName) || cmp(a.p.name, b.p.name));
             default: return list.sort((a, b) => cmp(a.p.name, b.p.name));
         }
-    }, [byCategory, stockFilter, q, sort]);
+    }, [byCategory, stockFilter, q, sort, semFoto]);
 
     const totals = useMemo(() => ({
         filteredValue: round2(filtered.reduce((s, r) => s + r.value, 0)),
@@ -594,8 +615,17 @@ const Products: React.FC = () => {
     }, [rows]);
 
     const handleSave = async (productData: any) => {
-        if ('id' in productData) await updateProduct(productData);
-        else await addProduct(productData);
+        const { __fotoPendente, ...dados } = productData;
+        if ('id' in dados) await updateProduct(dados);
+        else {
+            const criado: any = await addProduct(dados);
+            // Produto novo com foto escolhida no cadastro: envia agora que existe o id
+            const id = criado?.id || criado?._id;
+            if (__fotoPendente && id) {
+                try { await uploadProductPhoto(id, __fotoPendente.foto.foto, __fotoPendente.foto.miniatura, __fotoPendente.origem); await refresh(['products'] as any); }
+                catch (e: any) { toast.error(`Produto salvo, mas a foto não: ${e.message}`); }
+            }
+        }
         setIsModalOpen(false);
         setEditingProduct(undefined);
     };
@@ -675,6 +705,10 @@ const Products: React.FC = () => {
                         { value: 'low', label: <>Baixo <span className="ml-1 text-xs opacity-60">{counts.low}</span></> },
                         { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs opacity-60">{counts.out}</span></> },
                     ]} />
+                    <label className="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap">
+                        <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />
+                        Só sem foto <span className="text-xs text-gray-400">({rows.filter((r) => !r.p.photo?.url).length})</span>
+                    </label>
                     <div className="flex items-center gap-3 sm:ml-auto">
                         {hasFilters && <button onClick={clear} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
                         <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={exportCsv} disabled={!filtered.length}>Exportar</Button>
@@ -705,11 +739,16 @@ const Products: React.FC = () => {
                                     {pg.pageItems.map((r) => (
                                         <tr key={r.p.id} className={cn(r.status === 'out' && 'opacity-80')}>
                                             <td className="!py-2.5">
+                                                <div className="flex items-center gap-3">
+                                                <Miniatura p={r.p} />
+                                                <div className="min-w-0">
                                                 <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
                                                 <p className="text-xs text-gray-500 break-words">
                                                     <span className="font-mono">REF {shortId(r.p.id)}</span>
                                                     {r.p.description && r.p.description !== r.p.name && <> · {r.p.description}</>}
                                                 </p>
+                                                </div>
+                                                </div>
                                             </td>
                                             <td className="text-sm text-gray-600">{r.categoryName}</td>
                                             <td><StockCell r={r} /></td>
@@ -727,6 +766,7 @@ const Products: React.FC = () => {
                         <ul className="md:hidden divide-y divide-gray-100">
                             {pg.pageItems.map((r) => (
                                 <li key={r.p.id} className="flex items-start gap-3 px-4 py-3">
+                                    <Miniatura p={r.p} />
                                     <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', r.status === 'out' ? 'bg-rose-500' : r.status === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
                                     <div className="min-w-0 flex-1">
                                         <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>

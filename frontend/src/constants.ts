@@ -16,7 +16,24 @@ export const UNITS_OF_MEASURE: string[] = [
     'Saco',
     'Frasco',
     'Peça',
+    'Fardo',
+    'Quilo',
+    'Grama',
+    'Mililitro',
+    'Centímetro',
+    'Metro quadrado',
+    'Dúzia',
+    'Bloco',
+    'Tubo',
+    'Lata',
+    'Garrafa',
+    'Cartela',
+    'Folha',
+    'Conjunto',
 ];
+
+/** Lista de unidades garantindo que a unidade atual do produto apareça (nunca troca sem aviso). */
+export const unidadesComAtual = (atual?: string) => (atual && !UNITS_OF_MEASURE.includes(atual) ? [atual, ...UNITS_OF_MEASURE] : UNITS_OF_MEASURE);
 
 // Sugestões de unidade fracionada (retirada parcial de uma embalagem)
 export const FRACTION_UNITS: string[] = ['Folha', 'Unidade', 'Metro', 'Litro', 'Mililitro', 'Grama', 'Rolo', 'Peça', 'Envelope', 'Saco'];

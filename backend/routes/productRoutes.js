@@ -73,4 +73,13 @@ router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, 
     }
 });
 
+// Fotos dos produtos
+const multer = require('multer');
+const fotos = require('../controllers/productPhotoController');
+const uploadFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 2 } });
+router.get('/photo-suggestion', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.suggest);
+router.get('/photo-proxy', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.proxy);
+router.post('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), uploadFoto.fields([{ name: 'photo', maxCount: 1 }, { name: 'thumb', maxCount: 1 }]), fotos.upload);
+router.delete('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.remove);
+
 module.exports = router;

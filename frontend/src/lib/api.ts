@@ -125,6 +125,26 @@ export const applyStockCount = (id: string): Promise<{ message: string; adjustme
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });
 
+// --- Fotos dos produtos ---
+export const uploadProductPhoto = async (productId: string, foto: Blob, miniatura: Blob, origem: 'manual' | 'camera' | 'codigo_de_barras') => {
+    const form = new FormData();
+    const ext = (b: Blob) => (b.type === 'image/webp' ? 'webp' : 'jpg');
+    form.append('photo', foto, `foto.${ext(foto)}`);
+    form.append('thumb', miniatura, `miniatura.${ext(miniatura)}`);
+    form.append('source', origem);
+    return apiFetch(`/products/${productId}/photo`, { method: 'POST', body: form }) as Promise<{ photo: any }>;
+};
+export const deleteProductPhoto = (productId: string) => apiFetch(`/products/${productId}/photo`, { method: 'DELETE' });
+export const suggestProductPhoto = (ean: string): Promise<{ sugestoes: { url: string; fonte: string; nome: string }[]; message?: string }> =>
+    apiFetch(`/products/photo-suggestion?ean=${encodeURIComponent(ean)}`);
+/** Baixa a imagem sugerida pelo servidor (os sites de origem não liberam leitura direta pelo navegador). */
+export const fetchSuggestedImage = async (url: string): Promise<Blob> => {
+    const token = getToken();
+    const r = await fetch(`${BASE_URL}/products/photo-proxy?url=${encodeURIComponent(url)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Não foi possível baixar a imagem sugerida.');
+    return r.blob();
+};
+
 // --- Segurança, backup e auditoria ---
 export const changePassword = (currentPassword: string, newPassword: string): Promise<{ message: string }> =>
     apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
@@ -227,7 +247,7 @@ export const confirmPublicReceipt = (token: string, confirmedByName: string, sig
 export interface PublicCatalog {
     sector: { id: string; name: string };
     knownRequesters?: { name: string; contact: string }[];
-    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; availablePacks: number; availableFractions: number; looseQuantity: number; fractionUnit: string; unitsPerPack: number }[];
+    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; availablePacks: number; availableFractions: number; looseQuantity: number; fractionUnit: string; unitsPerPack: number; thumbUrl?: string }[];
 }
 export const getPublicCatalog = (token: string): Promise<PublicCatalog> =>
     fetch(`${BASE_URL}/public/request/${encodeURIComponent(token)}`).then(async (r) => {

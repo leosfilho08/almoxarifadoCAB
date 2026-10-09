@@ -163,6 +163,7 @@ router.get('/label/:productId', async (req, res, next) => {
                 looseQuantity: product.looseQuantity || 0,
                 totalInFractions: require('../utils/stock').totalUnits(product),
                 inStock: (product.quantity || 0) > 0 || (product.looseQuantity || 0) > 0,
+                photoUrl: product.photo?.url || '',
             },
             order: orderInfo
         });

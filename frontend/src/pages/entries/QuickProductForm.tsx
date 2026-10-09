@@ -19,7 +19,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
-import { UNITS_OF_MEASURE } from '../../constants';
+import { UNITS_OF_MEASURE, unidadesComAtual } from '../../constants';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
 import { PaginatedEntryItemsTable } from './EntryItemsTable';
@@ -129,7 +129,7 @@ export const QuickProductForm: React.FC<{
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                      <Input label="Qtd. na Entrada" type="number" value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required min="1" disabled={isSaving} />
                      <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>
-                        {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
+                        {unidadesComAtual(unit).map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>
                      <Input label="Preço de Custo (R$)" type="number" value={price} onChange={e => setPrice(parseFloat(e.target.value) || 0)} required min="0" step="0.0001" disabled={isSaving}
                         hint={allowFraction && fractionUnit ? `Preço por ${unit} (a compra pode ser lançada em ${fractionUnit})` : undefined} />

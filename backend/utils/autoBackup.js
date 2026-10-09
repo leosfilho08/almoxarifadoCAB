@@ -62,10 +62,11 @@ const executarBackup = async (motivo = 'automático') => {
         fs.writeFileSync(arquivo, toEJSONString(conteudo));   // EJSON preserva ObjectId e datas
 
         const checagem = await verificar(arquivo);
+        const totalFotos = require('./productPhotos').espelharNoBackup(PASTA);   // cópia das fotos (só as novas)
         const tamanho = fs.statSync(arquivo).size;
         const registro = {
             quando: new Date().toISOString(), motivo, arquivo: path.basename(arquivo), tamanhoKB: Math.round(tamanho / 1024),
-            registros: checagem.total, verificado: checagem.ok, divergencias: checagem.divergencias, duracaoMs: Date.now() - inicio,
+            registros: checagem.total, fotos: totalFotos, verificado: checagem.ok, divergencias: checagem.divergencias, duracaoMs: Date.now() - inicio,
         };
         status.ultimo = registro;
         if (checagem.ok) status.ultimoOk = registro;

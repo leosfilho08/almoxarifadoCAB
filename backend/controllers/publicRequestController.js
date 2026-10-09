@@ -37,7 +37,7 @@ exports.getCatalog = async (req, res, next) => {
         if (!setor) return res.status(404).json({ message: 'Este código de setor não é válido. Peça um cartaz novo ao almoxarifado.' });
 
         const produtos = await Product.find({ isActive: { $ne: false } })
-            .select('name description unit quantity category fractionUnit unitsPerPack looseQuantity reservedUnits')
+            .select('name description unit quantity category fractionUnit unitsPerPack looseQuantity reservedUnits photo')
             .populate('category', 'name').sort({ name: 1 }).lean();
 
         // Nomes já usados neste setor: viram sugestões no formulário (evita variações do mesmo nome)
@@ -62,6 +62,7 @@ exports.getCatalog = async (req, res, next) => {
                 looseQuantity: isFractionable(p) ? p.looseQuantity || 0 : 0,
                 fractionUnit: isFractionable(p) ? p.fractionUnit : '',
                 unitsPerPack: isFractionable(p) ? p.unitsPerPack : 1,
+                thumbUrl: p.photo?.thumbUrl || '',
             })),
         });
     } catch (error) {

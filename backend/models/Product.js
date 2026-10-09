@@ -8,7 +8,15 @@ const productSchema = new mongoose.Schema({
     unit: { type: String, required: true },
     price: { type: Number, min: 0, default: 0 },
     // Retirada fracionada (ex.: unit "Pacote", fractionUnit "Folha", unitsPerPack 50)
-    barcode: { type: String, trim: true, default: '' }, // EAN/GTIN — permite lançar com leitor de código de barras
+    barcode: { type: String, trim: true, default: '' },
+    // Foto (600×600) e miniatura (200×200), já processadas no navegador
+    photo: {
+        url: { type: String, default: '' },
+        thumbUrl: { type: String, default: '' },
+        source: { type: String, default: '' },          // manual | camera | codigo_de_barras
+        sizeKB: { type: Number },
+        updatedAt: { type: Date },
+    }, // EAN/GTIN — permite lançar com leitor de código de barras
     fractionUnit: { type: String, trim: true, default: '' },
     unitsPerPack: { type: Number, min: 1, default: 1 },
     // Reservado para pedidos autorizados ainda não retirados (em unidades básicas).

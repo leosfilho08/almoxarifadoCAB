@@ -6,3 +6,4 @@ frontend/dist/
 .DS_Store
 backend/backups/
 backend/logs/
+backend/uploads/
