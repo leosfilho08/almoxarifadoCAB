@@ -8,6 +8,20 @@ const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
 const publicRequest = require('../controllers/publicRequestController');
 
+/**
+ * GET /public/saude — teste de conexão. Abra no navegador do celular:
+ * http://IP-DO-SERVIDOR:4000/api/public/saude — se aparecer "ok", a rede está funcionando.
+ */
+router.get('/saude', (req, res) => {
+    res.json({
+        ok: true,
+        sistema: 'GAP - Colégio Americano Batista',
+        horario: new Date().toISOString(),
+        seuEndereco: req.ip,
+        bancoConectado: require('mongoose').connection.readyState === 1,
+    });
+});
+
 // Recibo digital: confirmação de recebimento pelo celular de quem retirou (sem login)
 const delivery = require('../controllers/deliveryController');
 router.get('/receipt/:token', delivery.getPublicReceipt);

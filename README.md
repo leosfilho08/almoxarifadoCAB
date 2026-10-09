@@ -382,6 +382,13 @@ Outros ganhos de velocidade:
 * **Conferência do total:** informe o valor impresso no documento e o sistema mostra na hora se bate com os itens lançados, ou a diferença.
 * **Importação de XML:** continua sendo o caminho mais completo (traz também os itens) e aceita NF-e (modelo 55) e NFC-e (modelo 65).
 
+### O sistema não abre nos outros aparelhos
+Rode **`./diagnostico-rede.sh`** (Linux) ou **`DIAGNOSTICO-REDE.bat`** (Windows). Ele testa, em ordem: se o sistema está rodando, se aceita conexões da rede, o endereço do computador (inclusive conflito com o roteador) e o **firewall** — a causa mais comum. Com `./diagnostico-rede.sh --liberar`, a porta é liberada **apenas para a rede local**.
+
+No aparelho que não abre, teste `http://IP-DO-SERVIDOR:4000/api/public/saude`: aparecendo `"ok"`, a rede funciona. Não abrindo com o computador já liberado, o aparelho está em outra rede ou o roteador isola os aparelhos (“isolamento de clientes”, comum em Wi-Fi de visitantes).
+
+O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a porta liberada.
+
 ### Acessibilidade e celular
 * Todo campo com título tem o rótulo **ligado ao campo** (leitores de tela anunciam o nome; clicar no título coloca o cursor no campo), inclusive as dicas.
 * Botões de ação com área de toque de pelo menos 36 px (Usuários e Setores tinham 26 px).

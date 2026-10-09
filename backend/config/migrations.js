@@ -51,6 +51,19 @@ const normalizeLegacyData = async () => {
         ).catch(() => ({ modifiedCount: 0 }));
         if (bens?.modifiedCount) resultados.push(`patrimônios: ${bens.modifiedCount}`);
 
+        // Índice duplicado da auditoria (versão 3.1): impedia a criação do índice que apaga
+        // registros com mais de 2 anos. Remove o antigo para o correto ser criado.
+        try {
+            const AuditLog = require('../models/AuditLog');
+            const indices = await AuditLog.collection.indexes();
+            const antigo = indices.find((i) => i.name === 'quando_1' && !i.expireAfterSeconds);
+            if (antigo) {
+                await AuditLog.collection.dropIndex('quando_1');
+                await AuditLog.createIndexes();
+                resultados.push('índice da auditoria corrigido');
+            }
+        } catch { /* coleção ainda não existe */ }
+
         // Pedidos autorizados antes da reserva já tiveram baixa na aprovação
         const antigos = await Order.find({ status: 'Autorizado', stockMode: { $exists: false } }).select('_id authorizedAt createdAt').lean();
         if (antigos.length) {

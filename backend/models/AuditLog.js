@@ -14,7 +14,7 @@ const auditLogSchema = new mongoose.Schema({
     usuarioId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     usuarioNome: { type: String, default: '' },
     ip: { type: String, default: '' },
-    quando: { type: Date, default: Date.now, index: true },
+    quando: { type: Date, default: Date.now },   // índices declarados abaixo (um só por campo/ordem)
 });
 
 auditLogSchema.index({ quando: -1 });
