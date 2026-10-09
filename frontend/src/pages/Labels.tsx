@@ -324,7 +324,7 @@ const Labels: React.FC = () => {
                             <summary className="cursor-pointer font-semibold text-gray-700">Calibrar impressora</summary>
                             <p className="mt-2 text-xs text-gray-500">Se a impressão sair deslocada, ajuste em milímetros (fica salvo para este formato).</p>
                             <div className="mt-2 grid grid-cols-2 gap-2">
-                                <Input label="↕ Vertical" type="number" step="0.5" value={offset.top} onChange={(e) => setOffset('top', parseFloat(e.target.value) || 0)} />
+                                <Input label="↕ Vertical (mm)" type="number" step="0.5" value={offset.top} onChange={(e) => setOffset('top', parseFloat(e.target.value) || 0)} />
                                 <Input label="↔ Horizontal" type="number" step="0.5" value={offset.left} onChange={(e) => setOffset('left', parseFloat(e.target.value) || 0)} />
                             </div>
                         </details>
@@ -343,11 +343,11 @@ const Labels: React.FC = () => {
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
                                                 <label className="flex items-center gap-1">Cópias
-                                                    <input type="number" min={1} max={500} value={it.copies} onChange={(e) => update(it.id, { copies: Math.max(1, parseInt(e.target.value, 10) || 1) })} className="field !w-16 !px-2 !py-1 text-center" />
+                                                    <input type="number" min={1} max={500} value={it.copies} aria-label={`Cópias de ${nameOf(it.id)}`} onChange={(e) => update(it.id, { copies: Math.max(1, parseInt(e.target.value, 10) || 1) })} className="field !w-16 !px-2 !py-1 text-center" />
                                                 </label>
                                                 {mode === 'shelf' && qtyMode === 'custom' && (
                                                     <label className="flex items-center gap-1">Qtd.
-                                                        <input value={it.qty ?? String(p?.quantity ?? '')} onChange={(e) => update(it.id, { qty: e.target.value.slice(0, 8) })} className="field !w-16 !px-2 !py-1 text-center" />
+                                                        <input aria-label={`Quantidade na etiqueta de ${nameOf(it.id)}`} value={it.qty ?? String(p?.quantity ?? '')} onChange={(e) => update(it.id, { qty: e.target.value.slice(0, 8) })} className="field !w-16 !px-2 !py-1 text-center" />
                                                         <span className="font-semibold">{unitShort(p?.unit)}</span>
                                                     </label>
                                                 )}

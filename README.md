@@ -39,7 +39,7 @@ Sistema web para pedidos de material, controle de estoque, entradas por nota fis
 
 ---
 
-> **Manual do usuário:** `docs/GAP-Manual-do-Usuario.pdf` — passo a passo do **Solicitante** (pedido por QR e com login, retirada fracionada, acompanhar pedidos, confirmar recebimento) e do **Administrador** (produtos, entradas/cupom fiscal, pedidos, etiquetas, inventário, patrimônio, relatórios, setores, usuários e backup), com rotina sugerida e solução de problemas. Imprima e deixe uma cópia no balcão.
+> **Manual do usuário (versão 3.2, 11 páginas):** `docs/GAP-Manual-do-Usuario.pdf` — passo a passo do **Solicitante** (pedido por QR e com login, retirada fracionada, acompanhar pedidos, confirmar recebimento) e do **Administrador** (produtos, entradas/cupom fiscal, pedidos, etiquetas, inventário, patrimônio, relatórios, setores, usuários e backup), com rotina sugerida e solução de problemas. Imprima e deixe uma cópia no balcão.
 
 ## 2. Requisitos
 
@@ -381,6 +381,12 @@ Outros ganhos de velocidade:
 * **Leitor de código de barras:** bipe o EAN no campo do topo de “Adicionar itens” e o produto é selecionado (cadastre o EAN no produto em *Produtos → Código de barras*). O XML também grava o EAN automaticamente.
 * **Conferência do total:** informe o valor impresso no documento e o sistema mostra na hora se bate com os itens lançados, ou a diferença.
 * **Importação de XML:** continua sendo o caminho mais completo (traz também os itens) e aceita NF-e (modelo 55) e NFC-e (modelo 65).
+
+### Acessibilidade e celular
+* Todo campo com título tem o rótulo **ligado ao campo** (leitores de tela anunciam o nome; clicar no título coloca o cursor no campo), inclusive as dicas.
+* Botões de ação com área de toque de pelo menos 36 px (Usuários e Setores tinham 26 px).
+* Nos cartões de resumo, o valor **nunca é cortado** no celular: o ícone sobe e o número diminui.
+* Abas com muitas opções rolam no celular com um esmaecimento à direita indicando que há mais.
 
 ### Listas longas com busca
 Os seletores com muitos itens passaram a ter **ordem alfabética e campo de busca** (sem acento, com destaque do trecho encontrado e navegação pelo teclado): **categoria** no cadastro de produto, **vincular a produto existente** e **categoria do item novo** na importação de XML, **produto** no relatório Kardex, **setor, local e responsável** do patrimônio (no cadastro e nos filtros), e **a contagem** na tela de Inventário — nesta, as contagens **Em contagem** aparecem em um grupo no topo, com situação, data, quem abriu e o progresso.

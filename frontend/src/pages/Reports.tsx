@@ -119,7 +119,7 @@ const MovementReport: React.FC = () => {
                     <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => setRef(shiftPeriod(type, ref, -1))} aria-label="Período anterior"><IconChevronLeft className="h-4 w-4" /></Button>
                         {type === 'week'
-                            ? <input type="date" className="field w-44" value={toInputDate(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(e.target.value))} />
+                            ? <input type="date" className="field w-44" aria-label="Data de referência do período" value={toInputDate(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(e.target.value))} />
                             : <input type="month" className="field w-44" value={toInputMonth(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(`${e.target.value}-01`))} />}
                         <Button variant="outline" size="sm" onClick={() => setRef(shiftPeriod(type, ref, 1))} aria-label="Próximo período"><IconChevronRight className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="sm" onClick={() => setRef(new Date())}>Atual</Button>

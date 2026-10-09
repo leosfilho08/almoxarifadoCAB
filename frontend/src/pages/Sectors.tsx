@@ -207,10 +207,10 @@ const Sectors: React.FC = () => {
                         <li key={sector.id} className="p-4 flex flex-wrap justify-between items-center gap-2">
                             <span className="text-gray-800 font-medium">{sector.name}</span>
                             <div className="flex flex-wrap gap-2">
-                                <Button variant="outline" className="px-2 py-1 text-xs" onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
-                                <Button variant="ghost" className="px-2 py-1 text-xs" loading={gerando === sector.id} onClick={() => novoCodigo(sector)}>Novo código</Button>
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(sector)}>Editar</Button>
-                                <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingSector(sector)}>Excluir</Button>
+                                <Button variant="outline" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
+                                <Button variant="ghost" className="min-h-[36px] px-3 py-1.5 text-xs" loading={gerando === sector.id} onClick={() => novoCodigo(sector)}>Novo código</Button>
+                                <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openEditModal(sector)}>Editar</Button>
+                                <Button variant="danger" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => setDeletingSector(sector)}>Excluir</Button>
                             </div>
                         </li>
                     ))}

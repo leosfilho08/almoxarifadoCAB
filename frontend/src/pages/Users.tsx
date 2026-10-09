@@ -258,9 +258,9 @@ const Users: React.FC = () => {
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{user.username}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{user.role}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                            <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
-                                            <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
-                                            <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
+                                            <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
+                                            <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
+                                            <Button variant="danger" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
                                         </td>
                                     </tr>
                                 ))}
@@ -279,9 +279,9 @@ const Users: React.FC = () => {
                             <p className="text-sm text-gray-500">@{user.username}</p>
                             <p className="text-sm text-gray-600 font-semibold mt-1">Nível: {user.role}</p>
                             <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap gap-2">
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
-                                <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
+                                <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
+                                <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
+                                <Button variant="danger" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
                             </div>
                         </div>
                     </Card>

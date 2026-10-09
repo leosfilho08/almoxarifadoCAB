@@ -31,14 +31,15 @@ export const StatCard: React.FC<{ title: string; value: React.ReactNode; descrip
     };
     const Comp: any = onClick ? 'button' : 'div';
     return (
-        <Comp onClick={onClick} className={cn('group w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-sm p-5 flex items-start gap-4', onClick && 'hover:border-primary-300 hover:shadow-md transition-all')}>
-            {icon && <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', tones[tone])}>{icon}</div>}
-            <div className="min-w-0 flex-1">
+        <Comp onClick={onClick} className={cn('group w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-2 sm:gap-4', onClick && 'hover:border-primary-300 hover:shadow-md transition-all')}>
+            {icon && <div className={cn('flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl', tones[tone])} aria-hidden="true">{icon}</div>}
+            <div className="min-w-0 w-full flex-1">
                 <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">{title}</p>
+                    <p className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">{title}</p>
                     {action}
                 </div>
-                <p className="mt-1 text-2xl font-black text-gray-900">{value}</p>
+                {/* valor nunca é cortado: diminui no celular e quebra a linha se precisar */}
+                <p className="mt-1 text-lg sm:text-2xl font-black text-gray-900 break-words leading-tight tabular-nums">{value}</p>
                 {description && <p className="mt-0.5 text-xs text-gray-500">{description}</p>}
             </div>
         </Comp>
@@ -46,10 +47,10 @@ export const StatCard: React.FC<{ title: string; value: React.ReactNode; descrip
 };
 
 export const Segmented = <T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: NoInfer<T>) => void; options: { value: NoInfer<T>; label: React.ReactNode }[]; className?: string }) => (
-    <div className={cn('inline-flex rounded-xl bg-gray-100 p-1 border border-gray-200', className)} role="tablist">
+    <div className={cn('inline-flex max-w-full overflow-x-auto overscroll-x-contain rounded-xl bg-gray-100 p-1 border border-gray-200 [scrollbar-width:thin] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]', className)} role="tablist">
         {options.map((o) => (
             <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
-                className={cn('px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap',
+                className={cn('px-3.5 py-1.5 min-h-[36px] text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0',
                     value === o.value ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-600 hover:text-gray-900')}>
                 {o.label}
             </button>
