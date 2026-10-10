@@ -96,8 +96,9 @@ export interface StockMovementReport {
 export const getStockAdjustments = (start: Date, end: Date): Promise<any[]> =>
     apiFetch(`/reports/adjustments?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
 
-export const getStockMovementReport = (start: Date, end: Date): Promise<StockMovementReport> =>
-    apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+export const getStockMovementReport = (start: Date, end: Date, filtros: { sector?: string; category?: string; supplier?: string } = {}): Promise<StockMovementReport> =>
+    apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`
+        + Object.entries(filtros).filter(([, v]) => v).map(([k, v]) => `&${k}=${v}`).join(''));
 
 // --- Inventário (contagem física) ---
 export interface StockCountItem {

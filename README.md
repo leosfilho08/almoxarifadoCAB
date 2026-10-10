@@ -308,7 +308,7 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
 
 ### Verificação antes de atualizar
-`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **61 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **66 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
 
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
@@ -352,7 +352,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 61 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 66 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
@@ -388,6 +388,14 @@ Rode **`./diagnostico-rede.sh`** (Linux) ou **`DIAGNOSTICO-REDE.bat`** (Windows)
 No aparelho que não abre, teste `http://IP-DO-SERVIDOR:4000/api/public/saude`: aparecendo `"ok"`, a rede funciona. Não abrindo com o computador já liberado, o aparelho está em outra rede ou o roteador isola os aparelhos (“isolamento de clientes”, comum em Wi-Fi de visitantes).
 
 O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a porta liberada.
+
+### Relatórios: motor único, filtros e Excel
+* **Motor único no servidor** (`backend/utils/reportEngine.js`): inventário contábil, Kardex e consumo por setor passaram a ser calculados no servidor, com as mesmas regras de saldo, consumo, devolução, ajuste de inventário, compra fracionada e custo médio. Antes eram calculados no navegador, com regras duplicadas. Na troca, os dois cálculos foram comparados sobre os mesmos dados: **inventário contábil e Kardex idênticos** (12 produtos × 6 colunas; 16 movimentos linha a linha) e consumo por setor com diferença de R$ 0,02 por arredondamento (o novo arredonda só no total). O motor também corrige a **compra fracionada nas entradas**, que o cálculo antigo contava na unidade errada (100 folhas como 100 pacotes).
+* **Filtros** em *Saídas e reposições*: setor, categoria e fornecedor (o fornecedor afeta as reposições). As somas por setor e por categoria fecham com o total.
+* **Período rápido**: Este mês, Mês passado, Últimos 3 meses, Este ano, Ano passado.
+* **Kardex de vários produtos** ou de uma categoria inteira, num só PDF ou planilha.
+* **Excel de verdade (.xlsx)** em todos os relatórios de estoque e na lista de compras: números somáveis, título, cabeçalho congelado e filtro automático. A biblioteca é carregada só ao exportar.
+* **Número de página** ("Página X de Y") no rodapé dos PDFs.
 
 ### Ponto de reposição e lista de compras
 * No cadastro do produto, **Ponto de reposição** (opcional, na unidade de estoque): abaixo dele o produto aparece como estoque baixo. Vazio usa o limite geral.

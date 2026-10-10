@@ -10,11 +10,33 @@ import { SearchSelect } from '../components/ui/SearchSelect';
 import { PurchaseSuggestion } from '../components/PurchaseSuggestion';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
-import { getStockMovementReport, getStockAdjustments, StockMovementReport } from '../lib/api';
+import { getStockMovementReport, getStockAdjustments, StockMovementReport, apiFetch } from '../lib/api';
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
 import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
-import { printReport, downloadCSV, csvNum } from '../lib/print';
+import { printReport, downloadCSV, downloadXLSX, htmlTable, escapeHtml, csvNum } from '../lib/print';
 import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
+
+/** Atalhos de período: preenchem as datas com um clique. */
+const AtalhosPeriodo: React.FC<{ aoEscolher: (inicio: string, fim: string) => void }> = ({ aoEscolher }) => {
+    const hoje = new Date();
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const opcoes: [string, Date, Date][] = [
+        ['Este mês', new Date(hoje.getFullYear(), hoje.getMonth(), 1), hoje],
+        ['Mês passado', new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1), new Date(hoje.getFullYear(), hoje.getMonth(), 0)],
+        ['Últimos 3 meses', new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1), hoje],
+        ['Este ano', new Date(hoje.getFullYear(), 0, 1), hoje],
+        ['Ano passado', new Date(hoje.getFullYear() - 1, 0, 1), new Date(hoje.getFullYear() - 1, 11, 31)],
+    ];
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-gray-500">Período rápido:</span>
+            {opcoes.map(([rotulo, a, b]) => (
+                <button key={rotulo} type="button" onClick={() => aoEscolher(iso(a), iso(b))}
+                    className="rounded-full border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:border-primary-400 hover:text-primary-700">{rotulo}</button>
+            ))}
+        </div>
+    );
+};
 
 type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'compras';
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
@@ -28,15 +50,22 @@ const MovementReport: React.FC = () => {
     const [view, setView] = useState<MovementView>('exits');
     const [data, setData] = useState<StockMovementReport | null>(null);
     const [loading, setLoading] = useState(false);
+    const [filtros, setFiltros] = useState<{ sector: string; category: string; supplier: string }>({ sector: '', category: '', supplier: '' });
+    const { sectors: setoresLista, categories: categoriasLista, suppliers: fornecedoresLista } = useData();
     const range = useMemo(() => periodRange(type, ref), [type, ref]);
     const label = periodLabel(type, ref);
+    const descricaoFiltros = [
+        filtros.sector && `setor: ${setoresLista.find((x) => x.id === filtros.sector)?.name}`,
+        filtros.category && `categoria: ${categoriasLista.find((x) => x.id === filtros.category)?.name}`,
+        filtros.supplier && `fornecedor: ${fornecedoresLista.find((x) => x.id === filtros.supplier)?.name}`,
+    ].filter(Boolean).join(' · ');
 
     const load = useCallback(async () => {
         setLoading(true);
-        try { setData(await getStockMovementReport(range.start, range.end)); }
+        try { setData(await getStockMovementReport(range.start, range.end, filtros)); }
         catch (e: any) { toast.error(e.message); setData(null); }
         finally { setLoading(false); }
-    }, [range]);
+    }, [range, filtros]);
     useEffect(() => { load(); }, [load]);
 
     // Saídas e devoluções na mesma lista (devolução aparece em verde, com quantidade negativa)
@@ -55,7 +84,7 @@ const MovementReport: React.FC = () => {
     const netValue = data ? (data.totals.exitValue - (data.totals.returnValue || 0)) : 0;
     const ajustes = data?.adjustments || [];
 
-    const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})`;
+    const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})${descricaoFiltros ? ` · ${descricaoFiltros}` : ''}`;
     const maxDaily = Math.max(1, ...(data?.daily || []).map((d: any) => Math.max(d.exits, d.entries, d.returns || 0)));
 
     const exportRows = () => {
@@ -106,10 +135,12 @@ const MovementReport: React.FC = () => {
           <div class="kpi"><small>Itens repostos</small><strong>${fmtQty(t.entryQuantity)}</strong></div><div class="kpi"><small>Valor das reposições</small><strong>${brl(t.entryValue)}</strong></div></div>`;
         printReport(r.title, subtitle, r.headers, r.rows, { align: r.align, footer: r.footer, before: kpis });
     };
-    const doCsv = () => {
+    const doCsv = async () => {
         const r = exportRows(); if (!r) return;
         const slug = `${view}_${type === 'week' ? 'semanal' : 'mensal'}_${toInputDate(range.start)}`;
-        downloadCSV(slug, r.headers, r.csv, r.csvFooter);
+        // números do CSV vêm com vírgula decimal: converte para número de verdade no Excel
+        const paraNumero = (v: any) => (typeof v === 'string' && /^-?[\d.]+,\d+$|^-?\d+$/.test(v) ? Number(v.replace(/\./g, '').replace(',', '.')) : v);
+        await downloadXLSX(slug, r.headers, r.csv.map((l: any[]) => l.map(paraNumero)), r.csvFooter?.map(paraNumero), `${r.title} — ${label}${descricaoFiltros ? ` · ${descricaoFiltros}` : ''}`);
     };
 
     return (
@@ -126,8 +157,16 @@ const MovementReport: React.FC = () => {
                         <Button variant="ghost" size="sm" onClick={() => setRef(new Date())}>Atual</Button>
                     </div>
                     <p className="text-sm font-bold text-gray-800 xl:ml-2">{label}</p>
+                </div>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <SearchSelect value={filtros.sector} onChange={(v) => setFiltros({ ...filtros, sector: v })} clearLabel="Todos os setores" placeholder="Todos os setores"
+                        options={setoresLista.map((x) => ({ value: x.id, label: x.name }))} searchPlaceholder="Buscar setor..." />
+                    <SearchSelect value={filtros.category} onChange={(v) => setFiltros({ ...filtros, category: v })} clearLabel="Todas as categorias" placeholder="Todas as categorias"
+                        options={categoriasLista.map((x) => ({ value: x.id, label: x.name }))} searchPlaceholder="Buscar categoria..." />
+                    <SearchSelect value={filtros.supplier} onChange={(v) => setFiltros({ ...filtros, supplier: v })} clearLabel="Todos os fornecedores" placeholder="Todos os fornecedores (reposições)"
+                        options={fornecedoresLista.map((x) => ({ value: x.id, label: x.tradeName || x.name, description: x.tradeName ? x.name : undefined }))} searchPlaceholder="Buscar fornecedor..." />
                     <div className="flex gap-2 xl:ml-auto">
-                        <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={doCsv} disabled={!data || loading}>Excel (CSV)</Button>
+                        <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={doCsv} disabled={!data || loading}>Excel</Button>
                         <Button icon={<IconPrint className="h-4 w-4" />} onClick={doPdf} disabled={!data || loading}>PDF / Imprimir</Button>
                     </div>
                 </div>
@@ -241,235 +280,93 @@ const MovementReport: React.FC = () => {
 const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) => {
     const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
-    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month' });
+    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month', products: [] as string[] });
     const [busy, setBusy] = useState(false);
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
     /** Índices: entradas e saídas agrupadas por produto (uma única passada). */
-    const buildIndex = () => {
-        const entries = new Map<string, { date: Date; qty: number; price: number; doc: string; who: string }[]>();
-        for (const e of productEntries) {
-            const d = new Date(e.issueDate);
-            for (const i of e.items) {
-                const id = refId(i.productId); if (!id) continue;
-                if (!entries.has(id)) entries.set(id, []);
-                entries.get(id)!.push({ date: d, qty: i.quantity, price: i.price, doc: `NF ${e.invoiceNumber}`, who: e.supplierId?.name || 'N/D' });
-            }
-        }
-        const exits = new Map<string, { date: Date; qty: number; raw: number; unitType: UnitType; doc: string; who: string; sectorId: string }[]>();
-        for (const o of orders) {
-            if (!saiuDoEstoque(o)) continue;          // reservado e não retirado ainda está na prateleira
-            const d = dataDaSaida(o);
-            for (const i of o.items) {
-                const id = refId(i.productId); if (!id) continue;
-                const p = productById.get(id) || (i.productId as Product);
-                const ut = (i.unitType || 'pack') as UnitType;
-                if (!exits.has(id)) exits.set(id, []);
-                exits.get(id)!.push({ date: d, qty: toPackQty(p, i.quantity, ut), raw: i.quantity, unitType: ut, doc: `PED #${shortId(o.id)}`, who: o.sectorId?.name || 'N/D', sectorId: refId(o.sectorId) });
-            }
-            // Devoluções entram como saída negativa (o material voltou ao estoque)
-            for (const r of o.returns || []) {
-                const rd = new Date(r.returnedAt);
-                for (const i of r.items) {
-                    const id = refId(i.productId); if (!id) continue;
-                    const p = productById.get(id) || (i.productId as Product);
-                    const ut = (i.unitType || 'pack') as UnitType;
-                    if (!exits.has(id)) exits.set(id, []);
-                    exits.get(id)!.push({ date: rd, qty: -toPackQty(p, i.quantity, ut), raw: -i.quantity, unitType: ut, doc: `DEV #${shortId(o.id)}`, who: o.sectorId?.name || 'N/D', sectorId: refId(o.sectorId) });
-                }
-            }
-        }
-        return { entries, exits };
-    };
-
+    /**
+     * Os números vêm do MOTOR ÚNICO no servidor (mesmas regras para todos os relatórios).
+     * A tela só formata e exporta.
+     */
     const run = async (format: 'pdf' | 'csv') => {
         setBusy(true);
-        try {
-            // Ajustes de inventário entram como movimento próprio (sem eles o saldo não fecha)
-            const inicio = fromInputDate(f.start);
-            const fim = fromInputDate(f.end); fim.setHours(23, 59, 59, 999);
-            const ajustes = (tab === 'kardex' || tab === 'accounting')
-                ? await getStockAdjustments(new Date(2000, 0, 1), fim).catch(() => [])
-                : [];
-            generate(format, ajustes);
-        } catch (e: any) {
-            toast.error(e.message || 'Não foi possível gerar o relatório.');
-        } finally { setBusy(false); }
+        try { await generate(format); }
+        catch (e: any) { toast.error(e.message || 'Não foi possível gerar o relatório.'); }
+        finally { setBusy(false); }
     };
 
-    const generate = (format: 'pdf' | 'csv', ajustes: any[] = []) => {
+    const generate = async (format: 'pdf' | 'csv') => {
         const start = fromInputDate(f.start);
         const end = fromInputDate(f.end); end.setHours(23, 59, 59, 999);
         const period = `Período: ${dateBR(start)} a ${dateBR(end)}`;
-
-        // Ajustes agrupados por produto (quantidade em unidades de estoque, + sobra / − falta)
-        const ajustesPorProduto = new Map<string, { date: Date; qty: number; doc: string; who: string }[]>();
-        for (const a of ajustes) {
-            if (!ajustesPorProduto.has(a.productId)) ajustesPorProduto.set(a.productId, []);
-            ajustesPorProduto.get(a.productId)!.push({ date: new Date(a.date), qty: a.quantity, doc: `INV ${a.countName}`, who: a.closedByName || 'Inventário' });
-        }
-        const somaAjustes = (id: string, de: Date, ate: Date) =>
-            (ajustesPorProduto.get(id) || []).reduce((s, x) => (x.date >= de && x.date <= ate ? s + x.qty : s), 0);
+        const qs = `start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}${f.category !== 'all' ? `&category=${f.category}` : ''}`;
 
         if (tab === 'accounting') {
-            const { entries, exits } = buildIndex();
-            const list = products.filter((p) => p.isActive !== false && (f.category === 'all' || p.category?.id === f.category)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-
-            /** Faixas do relatório: o período inteiro, ou um bloco por mês (para períodos longos). */
-            const faixas: { rotulo: string; de: Date; ate: Date }[] = [];
-            if (f.breakdown === 'month') {
-                const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-                while (cursor <= end) {
-                    const fimMes = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0, 23, 59, 59, 999);
-                    faixas.push({
-                        rotulo: cursor.toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }),
-                        de: new Date(Math.max(cursor.getTime(), start.getTime())),
-                        ate: new Date(Math.min(fimMes.getTime(), end.getTime())),
-                    });
-                    cursor.setMonth(cursor.getMonth() + 1);
-                }
-            } else {
-                faixas.push({ rotulo: `${dateBR(start)} a ${dateBR(end)}`, de: start, ate: end });
-            }
-
-            const sum = (arr: { date: Date; qty: number }[], fn: (d: Date) => boolean) => arr.reduce((s2, x) => (fn(x.date) ? s2 + x.qty : s2), 0);
-            const ultima = (p: Product, de: Date, ate: Date) => {
-                const datas = [...(entries.get(p.id) || []), ...(exits.get(p.id) || [])]
-                    .filter((x) => x.date >= de && x.date <= ate).map((x) => x.date.getTime());
-                const ajs = (ajustesPorProduto.get(p.id) || []).filter((x) => x.date >= de && x.date <= ate).map((x) => x.date.getTime());
-                const todas = [...datas, ...ajs];
-                return todas.length ? new Date(Math.max(...todas)) : null;
-            };
-
-            let grand = 0;
-            const linhas: any[] = [];
-            faixas.forEach((faixa, idxFaixa) => {
-                const doBloco = list.map((p) => {
-                    const ent = entries.get(p.id) || [];
-                    const ex = exits.get(p.id) || [];
-                    const current = stockEquivalent(p);
-                    const finalBalance = current - sum(ent, (d) => d > faixa.ate) + sum(ex, (d) => d > faixa.ate)
-                        - somaAjustes(p.id, new Date(faixa.ate.getTime() + 1), new Date(8640000000000000));
-                    const inQ = sum(ent, (d) => d >= faixa.de && d <= faixa.ate);
-                    const outQ = sum(ex, (d) => d >= faixa.de && d <= faixa.ate);
-                    const adjQ = somaAjustes(p.id, faixa.de, faixa.ate);
-                    const initial = finalBalance - inQ + outQ - adjQ;
-                    const upTo = ent.filter((x) => x.date <= faixa.ate);
-                    const qty = upTo.reduce((s2, x) => s2 + x.qty, 0);
-                    const cost = qty > 0 ? upTo.reduce((s2, x) => s2 + x.qty * x.price, 0) / qty : p.price || 0;
-                    return { p, faixa, initial, inQ, outQ, adjQ, finalBalance, cost, total: round2(finalBalance * cost), ultimaMov: ultima(p, faixa.de, faixa.ate) };
-                }).filter((r) => {
-                    if (f.items === 'stock') return r.finalBalance > 0;
-                    if (f.items === 'zero') return r.finalBalance <= 0;
-                    if (f.items === 'moved') return r.inQ !== 0 || r.outQ !== 0 || r.adjQ !== 0;
-                    return true;
-                });
-                linhas.push(...doBloco);
-                // No modo mês a mês, o total de cada mês fecha o bloco; o geral fica só no fim
-                if (f.breakdown === 'month' && doBloco.length) {
-                    const somaMes = round2(doBloco.reduce((s2, r) => s2 + r.total, 0));
-                    linhas.push({ subtotal: true, faixa, valor: somaMes, itens: doBloco.length });
-                }
-                // O valor do estoque é uma FOTO, não um fluxo: no modo mês a mês o total
-                // geral é o fechamento do último mês, nunca a soma dos meses.
-                if (idxFaixa === faixas.length - 1) grand = round2(doBloco.reduce((s2, r) => s2 + r.total, 0));
-            });
-
-            const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
+            const r = await apiFetch(`/reports/accounting?${qs}&show=${f.items}&breakdown=${f.breakdown}`);
             const rotuloFiltro = { all: 'todos os itens', stock: 'somente itens com saldo em estoque', moved: 'somente itens com movimento no período', zero: 'somente itens zerados' }[f.items];
-            const totalItens = linhas.filter((l) => !l.subtotal).length;
-            const legenda = `${period} · ${rotuloFiltro} · ${f.breakdown === 'month' ? 'detalhado mês a mês' : 'período consolidado'} · ${totalItens} linha(s)`;
-
-            const linhaPdf = (l: any) => (l.subtotal
-                ? ['', '', `VALOR DO ESTOQUE EM ${l.faixa.rotulo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', brl(l.valor)]
-                : [l.faixa.rotulo, shortId(l.p.id), l.p.name + (isFractionable(l.p) ? ` (1 ${l.p.unit} = ${l.p.unitsPerPack} ${l.p.fractionUnit})` : ''), l.p.unit,
-                    l.ultimaMov ? dateBR(l.ultimaMov) : '-', fmtQty(l.initial), fmtQty(l.inQ), fmtQty(l.outQ), l.adjQ ? fmtQty(l.adjQ) : '-',
-                    fmtQty(l.finalBalance), brl(l.cost), brl(l.total)]);
-
-            if (format === 'pdf') printReport('Inventário de estoque (contábil)', legenda, headers, linhas.map(linhaPdf),
-                { align: ['c', 'l', 'l', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], landscape: true,
-                  footer: ['', '', '', '', '', '', '', '', '', '', f.breakdown === 'month' ? `ESTOQUE EM ${faixas[faixas.length - 1]?.rotulo}` : 'TOTAL GERAL', brl(grand)] });
-            else downloadCSV(`inventario_estoque_${f.items}_${f.breakdown}`, headers,
-                linhas.filter((l) => !l.subtotal).map((l) => [l.faixa.rotulo, shortId(l.p.id), l.p.name, l.p.unit, l.ultimaMov ? dateBR(l.ultimaMov) : '',
-                    csvNum(l.initial, 3), csvNum(l.inQ, 3), csvNum(l.outQ, 3), csvNum(l.adjQ, 3), csvNum(l.finalBalance, 3), csvNum(l.cost), csvNum(l.total)]),
-                ['', '', '', '', '', '', '', '', '', '', f.breakdown === 'month' ? `ESTOQUE EM ${faixas[faixas.length - 1]?.rotulo}` : 'TOTAL GERAL', csvNum(grand)]);
+            const mensal = f.breakdown === 'month';
+            const linhas: any[] = [];
+            for (const b of r.blocos) {
+                for (const l of b.linhas) linhas.push({ ...l, periodo: b.periodo });
+                if (mensal && b.linhas.length) linhas.push({ subtotal: true, periodo: b.periodo, valor: b.valorEstoque, itens: b.linhas.length });
+            }
+            const totalLinhas = linhas.filter((l) => !l.subtotal).length;
+            const rotuloTotal = mensal ? `ESTOQUE EM ${r.blocos[r.blocos.length - 1]?.periodo || ''}` : 'TOTAL GERAL';
+            const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
+            const legenda = `${period} · ${rotuloFiltro} · ${mensal ? 'detalhado mês a mês' : 'período consolidado'} · ${totalLinhas} linha(s)`;
+            if (format === 'pdf') {
+                printReport('Inventário de estoque (contábil)', legenda, headers, linhas.map((l) => (l.subtotal
+                    ? ['', '', `VALOR DO ESTOQUE EM ${l.periodo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', brl(l.valor)]
+                    : [l.periodo, l.codigo, l.nome + (l.fracao ? ` (${l.fracao})` : ''), l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '-',
+                        fmtQty(l.saldoAnterior), fmtQty(l.entradas), fmtQty(l.saidas), l.ajustes ? fmtQty(l.ajustes) : '-', fmtQty(l.saldoFinal), brl(l.custoMedio), brl(l.total)])),
+                    { align: ['c', 'l', 'l', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], landscape: true, footer: ['', '', '', '', '', '', '', '', '', '', rotuloTotal, brl(r.valorFinal)] });
+            } else {
+                await downloadXLSX(`inventario_estoque_${f.items}_${f.breakdown}`, headers,
+                    linhas.filter((l) => !l.subtotal).map((l) => [l.periodo, l.codigo, l.nome, l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '',
+                        l.saldoAnterior, l.entradas, l.saidas, l.ajustes, l.saldoFinal, l.custoMedio, l.total]),
+                    ['', '', '', '', '', '', '', '', '', '', rotuloTotal, r.valorFinal], `Inventário de estoque (contábil) — ${legenda}`);
+            }
         }
 
         if (tab === 'kardex') {
-            const p = productById.get(f.product);
-            if (!p) { toast.error('Selecione um produto.'); return; }
-            const { entries, exits } = buildIndex();
-            const ent = entries.get(p.id) || [];
-            const ex = exits.get(p.id) || [];
-            let balance = ent.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0)
-                - ex.filter((x) => x.date < start).reduce((s, x) => s + x.qty, 0)
-                + somaAjustes(p.id, new Date(0), new Date(start.getTime() - 1));
-            const moves = [
-                ...ent.filter((x) => x.date >= start && x.date <= end).map((x) => ({ ...x, type: 'ENTRADA', in: x.qty, out: 0, label: '' })),
-                ...ex.filter((x) => x.date >= start && x.date <= end).map((x) => x.qty < 0
-                    ? ({ ...x, price: 0, type: 'DEVOLUÇÃO', in: -x.qty, out: 0, label: x.unitType === 'fraction' ? `${-x.raw} ${p.fractionUnit}` : '' })
-                    : ({ ...x, price: 0, type: 'SAÍDA', in: 0, out: x.qty, label: x.unitType === 'fraction' ? `${x.raw} ${p.fractionUnit}` : '' })),
-                ...(ajustesPorProduto.get(p.id) || []).filter((x) => x.date >= start && x.date <= end).map((x) => ({
-                    ...x, price: 0, type: 'AJUSTE INVENT.', in: x.qty > 0 ? x.qty : 0, out: x.qty < 0 ? -x.qty : 0, label: '',
-                })),
-            ].sort((a, b) => a.date.getTime() - b.date.getTime());
+            const ids = f.products.length ? f.products : [];
+            if (!ids.length && f.category === 'all') { toast.error('Escolha um ou mais produtos, ou uma categoria.'); return; }
+            const lista = await apiFetch(`/reports/kardex?${qs}${ids.length ? `&products=${ids.join(',')}` : ''}`);
+            if (!lista.length) { toast.error('Nenhum produto encontrado para o Kardex.'); return; }
             const headers = ['Data', 'Tipo', 'Documento', 'Origem/Destino', 'Entrada', 'Preço NF', 'Saída', 'Saldo'];
-            const rows: (string | number)[][] = [[dateBR(start), 'SALDO INICIAL', '-', 'Abertura', '-', '-', '-', fmtQty(balance)]];
-            for (const m of moves) {
-                balance += m.in - m.out;
-                rows.push([dateBR(m.date), m.type, m.doc, m.who, m.in ? `${fmtQty(m.in)}${m.type === 'DEVOLUÇÃO' && m.label ? ` (${m.label})` : ''}` : '-', m.price ? brl(m.price, 4) : '-', m.out ? `${fmtQty(m.out)}${m.label ? ` (${m.label})` : ''}` : '-', fmtQty(balance)]);
+            const linhasDe = (k: any) => [
+                [dateBR(start), 'SALDO INICIAL', '-', 'Abertura', '-', '-', '-', fmtQty(k.saldoInicial)],
+                ...k.linhas.map((m: any) => [dateBR(new Date(m.data)), m.tipo, m.documento, m.origemDestino,
+                    m.entrada ? `${fmtQty(m.entrada)}${m.detalhe && m.tipo === 'DEVOLUÇÃO' ? ` (${m.detalhe})` : m.detalhe && m.tipo === 'ENTRADA' ? ` (${m.detalhe})` : ''}` : '-',
+                    m.precoNF ? brl(m.precoNF, 4) : '-', m.saida ? `${fmtQty(m.saida)}${m.detalhe ? ` (${m.detalhe})` : ''}` : '-', fmtQty(m.saldo)]),
+            ];
+            if (format === 'pdf') {
+                // um produto por bloco; vários produtos saem em sequência no mesmo PDF
+                const html = lista.map((k: any) => `<h2 style="margin:14px 0 4px;font-size:12pt">${escapeHtml(k.nome)} <span style="font-weight:normal;color:#6b7280">· unidade: ${escapeHtml(k.unidade)} · saldo final ${fmtQty(k.saldoFinal)}</span></h2>`
+                    + htmlTable(headers, linhasDe(k), { align: ['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r'] })).join('');
+                printReport(lista.length === 1 ? `Ficha Kardex — ${lista[0].nome}` : `Fichas Kardex — ${lista.length} produtos`, period, [], [], { before: html });
+            } else {
+                const linhas: any[] = [];
+                for (const k of lista) {
+                    linhas.push([k.nome, dateBR(start), 'SALDO INICIAL', '', '', '', '', '', k.saldoInicial]);
+                    for (const m of k.linhas) linhas.push([k.nome, dateBR(new Date(m.data)), m.tipo, m.documento, m.origemDestino, m.entrada || '', m.precoNF || '', m.saida || '', m.saldo]);
+                }
+                await downloadXLSX(lista.length === 1 ? `kardex_${lista[0].nome}` : 'kardex_varios', ['Produto', ...headers], linhas, undefined, `Kardex — ${period}`);
             }
-            if (format === 'pdf') printReport(`Ficha Kardex — ${p.name}`, `${period} · unidade: ${p.unit}`, headers, rows, { align: ['l', 'l', 'l', 'l', 'r', 'r', 'r', 'r'] });
-            else downloadCSV(`kardex_${shortId(p.id)}`, headers, rows);
         }
 
         if (tab === 'sectors') {
-            const { entries } = buildIndex();
-            const avg = new Map<string, number>();
-            for (const [id, list] of entries) {
-                const q = list.reduce((s, x) => s + x.qty, 0);
-                avg.set(id, q ? list.reduce((s, x) => s + x.qty * x.price, 0) / q : 0);
+            const r = await apiFetch(`/reports/sector-consumption?${qs}`);
+            const headers = ['Setor', 'Pedidos', 'Quantidade (unid. de estoque)', 'Valor requisitado', '% do total'];
+            if (format === 'pdf') {
+                printReport('Consumo por setor', `${period}${f.category !== 'all' ? ` · categoria: ${categories.find((c) => c.id === f.category)?.name}` : ''} · já descontadas as devoluções`,
+                    headers, r.linhas.map((l: any) => [l.setor, l.pedidos, fmtQty(l.quantidade), brl(l.valor), `${l.percentual.toFixed(1)}%`]),
+                    { align: ['l', 'r', 'r', 'r', 'r'], footer: ['TOTAL', '', '', brl(r.total), '100%'], landscape: false });
+            } else {
+                await downloadXLSX('consumo_setores', headers, r.linhas.map((l: any) => [l.setor, l.pedidos, l.quantidade, l.valor, l.percentual]), ['TOTAL', '', '', r.total, 100], `Consumo por setor — ${period}`);
             }
-            const agg = new Map<string, { items: number; value: number; orders: Set<string> }>();
-            for (const o of orders) {
-                if (!saiuDoEstoque(o)) continue;
-                const d = dataDaSaida(o);
-                if (d < start || d > end) continue;
-                const sid = refId(o.sectorId);
-                const a = agg.get(sid) || { items: 0, value: 0, orders: new Set<string>() };
-                a.orders.add(o.id);
-                for (const i of o.items) {
-                    const id = refId(i.productId);
-                    const p = productById.get(id);
-                    const packQ = toPackQty(p, i.quantity, (i.unitType || 'pack') as UnitType);
-                    a.items += i.quantity;
-                    a.value = round2(a.value + round2(packQ * (avg.get(id) || p?.price || 0)));
-                }
-                agg.set(sid, a);
-            }
-            for (const o of orders) {
-                if (o.status !== OrderStatus.Authorized) continue;
-                for (const r of o.returns || []) {
-                    const d = new Date(r.returnedAt);
-                    if (d < start || d > end) continue;
-                    const a = agg.get(refId(o.sectorId));
-                    if (!a) continue;
-                    for (const i of r.items) {
-                        const id = refId(i.productId);
-                        const p = productById.get(id);
-                        const packQ = toPackQty(p, i.quantity, (i.unitType || 'pack') as UnitType);
-                        a.items -= i.quantity;
-                        a.value = round2(a.value - round2(packQ * (avg.get(id) || p?.price || 0)));
-                    }
-                }
-            }
-            const rows = sectors.map((s) => ({ s, a: agg.get(s.id) })).filter((x) => x.a).sort((x, y) => y.a!.value - x.a!.value);
-            const total = rows.reduce((t, x) => round2(t + x.a!.value), 0);
-            const headers = ['Setor', 'Pedidos', 'Itens retirados', 'Valor requisitado', '% do total'];
-            const data = rows.map((x) => [x.s.name, x.a!.orders.size, x.a!.items, brl(x.a!.value), `${total ? ((x.a!.value / total) * 100).toFixed(1) : 0}%`]);
-            if (format === 'pdf') printReport('Consumo por setor', period, headers, data, { align: ['l', 'r', 'r', 'r', 'r'], footer: ['TOTAL', '', '', brl(total), '100%'], landscape: false });
-            else downloadCSV('consumo_setores', headers, rows.map((x) => [x.s.name, x.a!.orders.size, x.a!.items, csvNum(x.a!.value), csvNum(total ? (x.a!.value / total) * 100 : 0, 1)]), ['TOTAL', '', '', csvNum(total), '100']);
         }
 
         if (tab === 'patrimony') {
@@ -495,12 +392,13 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
     return (
         <Card className="p-5 space-y-5">
             <p className="text-sm text-gray-600">{desc[tab]}</p>
+            {tab !== 'patrimony' && <AtalhosPeriodo aoEscolher={(ini, fimP) => setF({ ...f, start: ini, end: fimP })} />}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {tab !== 'patrimony' && <>
                     <Input label="Data inicial" type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} />
                     <Input label="Data final" type="date" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} />
                 </>}
-                {tab === 'accounting' && (
+                {(tab === 'accounting' || tab === 'kardex' || tab === 'sectors') && (
                     <Select label="Categoria" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
                         <option value="all">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </Select>
@@ -520,13 +418,26 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                     </Select>
                 )}
                 {tab === 'kardex' && (
-                    <SearchSelect
-                        label="Produto" className="md:col-span-2"
-                        value={f.product} onChange={(valor) => setF({ ...f, product: valor })}
-                        options={products.map((p) => ({ value: p.id, label: p.name, description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`, keywords: `${p.description || ''} ${p.barcode || ''}` }))}
-                        placeholder="Selecione o produto..." searchPlaceholder="Buscar por nome, descrição ou código de barras..."
-                        emptyText="Nenhum produto encontrado."
-                    />
+                    <div className="md:col-span-4 space-y-2">
+                        <SearchSelect
+                            label="Adicionar produto ao Kardex (ou deixe vazio e escolha só a categoria)"
+                            value="" onChange={(valor) => valor && !f.products.includes(valor) && setF({ ...f, products: [...f.products, valor] })}
+                            options={products.filter((p) => !f.products.includes(p.id)).map((p) => ({ value: p.id, label: p.name, description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`, keywords: `${p.description || ''} ${p.barcode || ''}` }))}
+                            placeholder="Buscar e adicionar produto..." searchPlaceholder="Buscar por nome, descrição ou código de barras..."
+                            emptyText="Nenhum produto encontrado."
+                        />
+                        {f.products.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                {f.products.map((id) => (
+                                    <span key={id} className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-sm text-primary-800">
+                                        {products.find((p) => p.id === id)?.name || id}
+                                        <button type="button" aria-label="Remover" onClick={() => setF({ ...f, products: f.products.filter((x) => x !== id) })} className="font-bold text-primary-500 hover:text-red-600">×</button>
+                                    </span>
+                                ))}
+                                <button type="button" onClick={() => setF({ ...f, products: [] })} className="text-xs font-semibold text-gray-500 hover:text-red-600">limpar</button>
+                            </div>
+                        )}
+                    </div>
                 )}
                 {tab === 'patrimony' && <>
                     <Select label="Setor" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value })}>
@@ -538,7 +449,7 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 </>}
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
-                <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} loading={busy} onClick={() => run('csv')}>Excel (CSV)</Button>
+                <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} loading={busy} onClick={() => run('csv')}>{tab === 'patrimony' ? 'Excel (CSV)' : 'Excel'}</Button>
                 <Button icon={<IconPrint className="h-4 w-4" />} loading={busy} onClick={() => run('pdf')}>Gerar PDF</Button>
             </div>
         </Card>

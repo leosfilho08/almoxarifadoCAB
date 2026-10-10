@@ -8,7 +8,7 @@ import { EmptyState, Spinner, StatCard } from './ui/Common';
 import { IconDownload, IconPrint, IconAlert, IconCart, IconBox } from './ui/Icons';
 import { getPurchaseSuggestion } from '../lib/api';
 import { brl, dateBR } from '../lib/format';
-import { printReport, downloadCSV, csvNum } from '../lib/print';
+import { printReport, downloadXLSX } from '../lib/print';
 
 /**
  * Lista de compras sugerida: o que está no ponto de reposição e quanto comprar
@@ -58,9 +58,9 @@ export const PurchaseSuggestion: React.FC = () => {
                     <Card>
                         <div className="flex flex-wrap items-center justify-end gap-2 border-b border-gray-100 p-3">
                             <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} disabled={!dados.linhas.length}
-                                onClick={() => downloadCSV('lista_de_compras', ['Produto', 'Categoria', 'Disponível', 'Ponto de reposição', 'Consumo', 'Dura', 'Comprar', 'Preço ref.', 'Valor', 'Último fornecedor'],
-                                    dados.linhas.map((l: any) => [l.name, l.category, csvNum(l.disponivel, 2), l.pontoReposicao, csvNum(l.consumoNoPeriodo, 2), l.diasRestantes ?? '', l.sugerido, csvNum(l.precoReferencia), csvNum(l.valorEstimado), l.ultimoFornecedor]),
-                                    ['', '', '', '', '', '', '', 'TOTAL', csvNum(dados.valorTotal), ''])}>CSV</Button>
+                                onClick={() => downloadXLSX('lista_de_compras', ['Produto', 'Categoria', 'Unidade', 'Disponível', 'Ponto de reposição', 'Consumo no período', 'Dura (dias)', 'Comprar', 'Preço ref.', 'Valor', 'Último fornecedor'],
+                                    dados.linhas.map((l: any) => [l.name, l.category, l.unit, l.disponivel, l.pontoReposicao, l.consumoNoPeriodo, l.diasRestantes ?? '', l.sugerido, l.precoReferencia, l.valorEstimado, l.ultimoFornecedor]),
+                                    ['', '', '', '', '', '', '', '', 'TOTAL', dados.valorTotal, ''], `Lista de compras sugerida — cobertura de ${dias} dias, consumo dos últimos ${janela} dias`)}>Excel</Button>
                             <Button size="sm" variant="outline" icon={<IconPrint className="h-4 w-4" />} disabled={!dados.linhas.length}
                                 onClick={() => printReport('Lista de compras sugerida', `Cobertura de ${dias} dias · consumo dos últimos ${janela} dias · ${dados.totalItens} item(ns)`,
                                     ['Produto', 'Categoria', 'Disponível', 'Ponto', 'Consumo', 'Dura', 'Comprar', 'Preço ref.', 'Valor', 'Último fornecedor'], linhasRelatorio(),

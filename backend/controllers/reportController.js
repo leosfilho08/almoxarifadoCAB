@@ -65,7 +65,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  * Usado automaticamente quando o servidor MongoDB não suporta algum operador
  * (ex.: MongoDB anterior à 5.0 ou bancos compatíveis como FerretDB).
  */
-const computeInNode = async (start, end) => {
+const computeInNode = async (start, end, filtros = {}) => {
     const Sector = require('../models/Sector');
     const User = require('../models/User');
     const Supplier = require('../models/Supplier');
@@ -75,11 +75,19 @@ const computeInNode = async (start, end) => {
             $or: [{ stockReleasedAt: { $gte: start, $lte: end } }, { stockReleasedAt: null, authorizedAt: { $gte: start, $lte: end } }, { stockReleasedAt: null, authorizedAt: null, createdAt: { $gte: start, $lte: end } }] }).lean(),
         ProductEntry.find({ issueDate: { $gte: start, $lte: end } }).lean(),
         ProductEntry.find({ issueDate: { $lte: end } }).select('items').lean(),
-        Product.find({}).select('name unit price quantity fractionUnit unitsPerPack looseQuantity').lean(),
+        Product.find({}).select('name unit price quantity fractionUnit unitsPerPack looseQuantity category').lean(),
         Sector.find({}).select('name').lean(),
         User.find({}).select('name').lean(),
         Supplier.find({}).select('name').lean(),
     ]);
+    // Filtros opcionais: setor (saídas e devoluções), categoria (tudo) e fornecedor (reposições)
+    const daCategoria = (pid) => !filtros.categoryId || String(products.find((p) => String(p._id) === String(pid))?.category || '') === filtros.categoryId;
+    if (filtros.sectorId) for (let k = orders.length - 1; k >= 0; k--) if (String(orders[k].sectorId) !== filtros.sectorId) orders.splice(k, 1);
+    if (filtros.categoryId) {
+        for (const o of orders) { o.items = (o.items || []).filter((i) => daCategoria(i.productId)); for (const r of o.returns || []) r.items = (r.items || []).filter((i) => daCategoria(i.productId)); }
+        for (const e of entriesInRange) e.items = (e.items || []).filter((i) => daCategoria(i.productId));
+    }
+    if (filtros.supplierId) for (let k = entriesInRange.length - 1; k >= 0; k--) if (String(entriesInRange[k].supplierId) !== filtros.supplierId) entriesInRange.splice(k, 1);
     const P = new Map(products.map((p) => [String(p._id), p]));
     const S = new Map(sectors.map((x) => [String(x._id), x.name]));
     const U = new Map(users.map((x) => [String(x._id), x.name]));
@@ -128,7 +136,9 @@ const computeInNode = async (start, end) => {
         .sort((a, b) => b.totalQuantity - a.totalQuantity || b.replenishments - a.replenishments);
     const dailyEntries = [...dailyE].map(([_id, qty]) => ({ _id, qty }));
 
-    const withReturns = await Order.find({ status: 'Autorizado', 'returns.returnedAt': { $gte: start, $lte: end } }).lean();
+    let withReturns = await Order.find({ status: 'Autorizado', 'returns.returnedAt': { $gte: start, $lte: end } }).lean();
+    if (filtros.sectorId) withReturns = withReturns.filter((o) => String(o.sectorId) === filtros.sectorId);
+    if (filtros.categoryId) for (const o of withReturns) for (const r of o.returns || []) r.items = (r.items || []).filter((i) => daCategoria(i.productId));
     const returnsRaw = [];
     for (const o of withReturns) for (const r of o.returns || []) {
         if (!(r.returnedAt >= start && r.returnedAt <= end)) continue;
@@ -211,6 +221,9 @@ exports.adjustments = async (req, res, next) => {
 exports.stockMovement = async (req, res, next) => {
     try {
         const { start, end } = parseRange(req);
+        const oid = (v) => (/^[a-f0-9]{24}$/i.test(String(v || '')) ? String(v) : undefined);
+        const filtros = { sectorId: oid(req.query.sector), categoryId: oid(req.query.category), supplierId: oid(req.query.supplier) };
+        const temFiltro = !!(filtros.sectorId || filtros.categoryId || filtros.supplierId);
 
         const exitPipeline = [
             { $match: { status: 'Autorizado', isActive: { $ne: false } } },
@@ -321,6 +334,7 @@ exports.stockMovement = async (req, res, next) => {
 
         let exits, replenished, dailyEntries, avgCost, returnsRaw;
         try {
+            if (temFiltro) throw Object.assign(new Error('filtro'), { filtro: true });   // com filtro: cálculo em Node, que aceita filtros
             [exits, replenished, dailyEntries, avgCost, returnsRaw] = await Promise.all([
                 Order.aggregate(exitPipeline).allowDiskUse(true),
                 ProductEntry.aggregate(entryPipeline).allowDiskUse(true),
@@ -329,8 +343,8 @@ exports.stockMovement = async (req, res, next) => {
                 Order.aggregate(returnsPipeline).allowDiskUse(true),
             ]);
         } catch (aggError) {
-            console.warn(`Relatório: agregação não suportada por este MongoDB (${aggError.message}). Usando cálculo alternativo.`);
-            ({ exits, replenished, dailyEntries, avgCost, returnsRaw } = await computeInNode(start, end));
+            if (!aggError.filtro) console.warn(`Relatório: agregação não suportada por este MongoDB (${aggError.message}). Usando cálculo alternativo.`);
+            ({ exits, replenished, dailyEntries, avgCost, returnsRaw } = await computeInNode(start, end, filtros));
         }
 
         // Enriquecimento com custo (médio ponderado; na falta, último preço)
@@ -352,7 +366,11 @@ exports.stockMovement = async (req, res, next) => {
         });
 
         // Ajustes de inventário do período (contagens conciliadas)
-        const ajustesBrutos = await inventoryAdjustments(start, end);
+        let ajustesBrutos = (filtros.sectorId || filtros.supplierId) ? [] : await inventoryAdjustments(start, end);
+        if (filtros.categoryId && ajustesBrutos.length) {
+            const daCat = new Set((await Product.find({ category: filtros.categoryId }).select('_id').lean()).map((p) => String(p._id)));
+            ajustesBrutos = ajustesBrutos.filter((a) => daCat.has(a.productId));
+        }
         const adjustmentRows = ajustesBrutos.map((a) => {
             const custo = avgCost.get(a.productId) || a.price || 0;
             return { ...a, unitCost: round2(custo), totalValue: round2(custo * a.quantity) };

@@ -23,6 +23,7 @@ export const BASE_PRINT_CSS = `
   .r{text-align:right}.c{text-align:center}.b{font-weight:bold}
   /* table-row-group evita que o navegador repita o total em TODAS as páginas:
      o rodapé passa a sair uma única vez, ao final da última página */
+  @page{@bottom-right{content:"Página " counter(page) " de " counter(pages);font:8pt Arial,sans-serif;color:#6b7280}}
   tfoot{display:table-row-group}
   tfoot td{background:#fff7ed;font-weight:bold;border-top:2px solid #9a3412}
   tbody tr{page-break-inside:avoid}
@@ -66,8 +67,9 @@ export const htmlTable = (headers: string[], rows: (string | number)[][], opts: 
 export const printReport = (title: string, subtitle: string, headers: string[], rows: (string | number)[][], opts: { align?: string[]; footer?: (string | number)[]; landscape?: boolean; before?: string } = {}) =>
     printHtml({
         title, subtitle, landscape: opts.landscape ?? true,
-        bodyHtml: `${reportHeader(title, subtitle)}${opts.before || ''}${htmlTable(headers, rows, opts)}
-          <div class="foot"><span>Colégio Americano Batista — CNPJ 10.981.876/0001-10</span><span>${rows.length} registro(s)</span></div>`,
+        // Sem colunas (ex.: Kardex de vários produtos, que monta as próprias tabelas), não imprime tabela vazia
+        bodyHtml: `${reportHeader(title, subtitle)}${opts.before || ''}${headers.length ? htmlTable(headers, rows, opts) : ''}
+          <div class="foot"><span>Colégio Americano Batista — CNPJ 10.981.876/0001-10</span><span>${headers.length ? `${rows.length} registro(s)` : ''}</span></div>`,
     });
 
 /** CSV com BOM e ";" (abre corretamente no Excel em português). */
@@ -82,3 +84,27 @@ export const downloadCSV = (filename: string, headers: string[], rows: (string |
 
 /** Formata número para CSV em padrão brasileiro. */
 export const csvNum = (n: number, digits = 2) => (Number(n) || 0).toFixed(digits).replace('.', ',');
+
+
+/**
+ * Exporta para Excel de verdade (.xlsx): acentos e números corretos, colunas com largura,
+ * cabeçalho em negrito e congelado. A biblioteca é carregada só quando alguém exporta.
+ * Valores numéricos devem vir como número (não como texto formatado) para o Excel somar.
+ */
+export const downloadXLSX = async (
+    nome: string, cabecalho: string[], linhas: (string | number | null)[][], rodape?: (string | number | null)[], titulo?: string,
+) => {
+    const XLSX = await import('xlsx');
+    const dados: any[][] = [];
+    if (titulo) dados.push([titulo], []);
+    dados.push(cabecalho, ...linhas);
+    if (rodape) dados.push([], rodape);
+    const ws = XLSX.utils.aoa_to_sheet(dados);
+    ws['!cols'] = cabecalho.map((c, i) => ({ wch: Math.min(60, Math.max(c.length + 2, ...linhas.slice(0, 300).map((l) => String(l[i] ?? '').length + 2))) }));
+    const linhaCabecalho = titulo ? 2 : 0;
+    ws['!freeze'] = { xSplit: 0, ySplit: linhaCabecalho + 1 } as any;
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: linhaCabecalho, c: 0 }, e: { r: linhaCabecalho + linhas.length, c: cabecalho.length - 1 } }) };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Relatório');
+    XLSX.writeFile(wb, `${nome.replace(/[^\w\-]+/g, '_')}.xlsx`);
+};
