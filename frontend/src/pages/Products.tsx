@@ -11,6 +11,7 @@ import { SearchSelect } from '../components/ui/SearchSelect';
 import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { ProductPhotoEditor } from '../components/ProductPhotoEditor';
 import { uploadProductPhoto } from '../lib/api';
+import { UnitsCleanupModal } from '../components/UnitsCleanupModal';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -32,7 +33,8 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
     const [unit, setUnit] = useState(product?.unit || 'Unidade');
     const [price, setPrice] = useState(product?.price || 0);
     const [barcode, setBarcode] = useState(product?.barcode || '');
-    const [fotoPendente, setFotoPendente] = useState<any>(null);   // produto novo: foto sobe logo após criar
+    const [fotoPendente, setFotoPendente] = useState<any>(null);
+    const [reorderPoint, setReorderPoint] = useState<string>(product?.reorderPoint != null ? String(product.reorderPoint) : '');   // produto novo: foto sobe logo após criar
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
     const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
     const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
@@ -56,6 +58,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 unit, 
                 price,
                 barcode: barcode.replace(/\D/g, ''),
+                reorderPoint: reorderPoint === '' ? null : Math.max(0, Number(reorderPoint) || 0),
                 // Retirada fracionada (ex.: pacote com 50 folhas)
                 fractionUnit: allowFraction ? fractionUnit.trim() : '',
                 unitsPerPack: allowFraction ? Math.max(2, Math.floor(unitsPerPack) || 2) : 1,
@@ -160,6 +163,10 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 barcode={barcode.replace(/\D/g, '') || product?.barcode}
                 onPending={setFotoPendente}
             />
+
+            <Input label={`Ponto de reposição (em ${unit || 'unidades'}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
+                onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder="Vazio = usa o limite geral"
+                hint="Abaixo deste saldo o produto aparece como estoque baixo e entra na lista de compras. Ex.: papel A4 = 20 pacotes; grampeador = 2." />
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
@@ -533,7 +540,8 @@ const LOW_KEY = 'gap-low-stock';
 const stockStatus = (p: Product, threshold: number): 'out' | 'low' | 'ok' => {
     const eq = stockEquivalent(p);
     if (eq <= 0) return 'out';
-    if (eq < threshold) return 'low';
+    // ponto de reposição do próprio produto; sem ele, o limite geral
+    if (eq <= (p.reorderPoint ?? threshold - 1)) return 'low';
     return 'ok';
 };
 
@@ -552,6 +560,7 @@ const Products: React.FC = () => {
     const [stockFilter, setStockFilter] = useState<StockFilter>(() => (sessionStorage.getItem('gap-products-stock') as StockFilter) || 'all');
     const [sort, setSort] = useState<SortKey>('name');
     const [semFoto, setSemFoto] = useState(false);
+    const [padronizando, setPadronizando] = useState(false);
     const [perPage, setPerPage] = useState(50);
     const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -671,6 +680,7 @@ const Products: React.FC = () => {
         <div className="space-y-5">
             <PageHeader title="Produtos em estoque" subtitle="Consulte, filtre e mantenha o inventário do almoxarifado." icon={<IconBox />}
                 actions={isAdmin && <>
+                    <Button variant="outline" onClick={() => setPadronizando(true)}>Padronizar unidades</Button>
                     <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>Categorias</Button>
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditingProduct(undefined); setIsModalOpen(true); }}>Novo produto</Button>
                 </>} />
@@ -678,7 +688,7 @@ const Products: React.FC = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard title="Valor em estoque" value={brl(hasFilters ? totals.filteredValue : totals.grandValue)} description={hasFilters ? `Filtro atual · total geral ${brl(totals.grandValue)}` : 'Custo médio ponderado'} icon={<IconBox />} />
                 <StatCard title="Com estoque" value={counts.in} description="Produtos disponíveis" icon={<IconArrowUp />} tone="emerald" onClick={() => setStockFilter('in')} />
-                <StatCard title="Estoque baixo" value={counts.low} description={`Abaixo de ${threshold}`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
+                <StatCard title="Estoque baixo" value={counts.low} description={`No ponto de reposição (geral: ${threshold})`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
                 <StatCard title="Sem estoque" value={counts.out} description="Zerados" icon={<IconArrowDown />} tone="rose" onClick={() => setStockFilter('out')} />
             </div>
 
@@ -795,6 +805,7 @@ const Products: React.FC = () => {
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
                 {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
+            <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
             <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />
             <DeleteConfirmationModal product={deletingProduct} onClose={() => setDeletingProduct(null)} onConfirm={async (id) => { await deleteProduct(id); }} />

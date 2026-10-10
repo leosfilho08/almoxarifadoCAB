@@ -25,6 +25,50 @@ router.get('/', authenticateToken, async (req, res, next) => {
         next(error);
     }
 });
+// Padronização de unidades: o que está em uso e unificação de sinônimos (ex.: "UN" e "Unidade")
+const { mapUnit } = require('../utils/unitMapping');
+const { registrarAuditoria } = require('../utils/audit');
+router.get('/units-summary', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const Product = require('../models/Product');
+        const produtos = await Product.find({ isActive: { $ne: false } }).select('name unit').lean();
+        const grupos = new Map();
+        for (const p of produtos) {
+            const u = String(p.unit || '').trim() || '(vazio)';
+            if (!grupos.has(u)) grupos.set(u, { unit: u, count: 0, exemplos: [] });
+            const g = grupos.get(u); g.count++; if (g.exemplos.length < 3) g.exemplos.push(p.name);
+        }
+        const lista = [...grupos.values()].map((g) => {
+            const sugerida = mapUnit(g.unit === '(vazio)' ? '' : g.unit);
+            return { ...g, sugestao: sugerida.source === 'nota' && sugerida.unit !== g.unit ? sugerida.unit : null };
+        }).sort((a, b) => b.count - a.count);
+        res.json(lista);
+    } catch (e) { next(e); }
+});
+router.post('/units-merge', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const Product = require('../models/Product');
+        const de = (Array.isArray(req.body?.from) ? req.body.from : []).map((u) => String(u)).filter(Boolean);
+        const para = String(req.body?.to || '').trim();
+        if (!de.length || !para) return res.status(400).json({ message: 'Informe as unidades de origem e a unidade final.' });
+        if (para.length > 40) return res.status(400).json({ message: 'Nome de unidade muito longo.' });
+        const filtro = { unit: { $in: de.map((u) => (u === '(vazio)' ? '' : u)) } };
+        const r = await Product.updateMany(filtro, { $set: { unit: para } });
+        registrarAuditoria(req, { acao: 'unificar_unidades', entidade: 'produto', descricao: `Unificou unidades ${de.map((u) => `"${u}"`).join(', ')} → "${para}" (${r.modifiedCount} produto(s))` });
+        res.json({ message: `${r.modifiedCount} produto(s) passaram a usar "${para}".`, alterados: r.modifiedCount });
+    } catch (e) { next(e); }
+});
+
+// Fotos dos produtos
+const multer = require('multer');
+const fotos = require('../controllers/productPhotoController');
+const uploadFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 2 } });
+router.get('/photo-suggestion', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.suggest);
+router.get('/photo-proxy', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.proxy);
+router.post('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), uploadFoto.fields([{ name: 'photo', maxCount: 1 }, { name: 'thumb', maxCount: 1 }]), fotos.upload);
+router.delete('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.remove);
+
+
 router.get('/:id', authenticateToken, productController.getById);
 
 // Acesso de admin para criar, atualizar e deletar
@@ -72,14 +116,5 @@ router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, 
         next(error);
     }
 });
-
-// Fotos dos produtos
-const multer = require('multer');
-const fotos = require('../controllers/productPhotoController');
-const uploadFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 2 } });
-router.get('/photo-suggestion', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.suggest);
-router.get('/photo-proxy', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.proxy);
-router.post('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), uploadFoto.fields([{ name: 'photo', maxCount: 1 }, { name: 'thumb', maxCount: 1 }]), fotos.upload);
-router.delete('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.remove);
 
 module.exports = router;

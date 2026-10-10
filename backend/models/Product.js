@@ -9,6 +9,9 @@ const productSchema = new mongoose.Schema({
     price: { type: Number, min: 0, default: 0 },
     // Retirada fracionada (ex.: unit "Pacote", fractionUnit "Folha", unitsPerPack 50)
     barcode: { type: String, trim: true, default: '' },
+    // Ponto de reposição: abaixo deste saldo (na unidade de estoque) o produto entra na lista de compras.
+    // Vazio = usa o limite geral do sistema.
+    reorderPoint: { type: Number, min: 0 },
     // Foto (600×600) e miniatura (200×200), já processadas no navegador
     photo: {
         url: { type: String, default: '' },

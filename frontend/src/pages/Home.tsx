@@ -45,7 +45,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
 
     const active = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending), [orders]);
-    const lowStock = useMemo(() => active.filter((p) => p.quantity < threshold).sort((a, b) => a.quantity - b.quantity), [active, threshold]);
+    const lowStock = useMemo(() => active.filter((p) => (p.reorderPoint != null ? p.quantity <= p.reorderPoint : p.quantity < threshold)).sort((a, b) => a.quantity - b.quantity), [active, threshold]);
     const stockValue = useMemo(() => active.reduce((s, p) => s + (p.price || 0) * p.quantity, 0), [active]);
 
     const statusData = useMemo(() => [

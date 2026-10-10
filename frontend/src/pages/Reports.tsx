@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { SearchSelect } from '../components/ui/SearchSelect';
+import { PurchaseSuggestion } from '../components/PurchaseSuggestion';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
 import { getStockMovementReport, getStockAdjustments, StockMovementReport } from '../lib/api';
@@ -15,7 +16,7 @@ import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format
 import { printReport, downloadCSV, csvNum } from '../lib/print';
 import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
 
-type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony';
+type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'compras';
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
 
 const fmtQty = (n: number) => num(n, Number.isInteger(n) ? 0 : 2);
@@ -552,13 +553,14 @@ const Reports: React.FC = () => {
             <div className="mb-5 overflow-x-auto">
                 <Segmented value={tab} onChange={setTab} options={[
                     { value: 'movement', label: 'Saídas e reposições' },
+                    { value: 'compras', label: 'Lista de compras' },
                     { value: 'accounting', label: 'Inventário contábil' },
                     { value: 'kardex', label: 'Kardex' },
                     { value: 'sectors', label: 'Consumo por setor' },
                     { value: 'patrimony', label: 'Patrimônio' },
                 ]} />
             </div>
-            {tab === 'movement' ? <MovementReport /> : <ClassicReports key={tab} tab={tab} />}
+            {tab === 'movement' ? <MovementReport /> : tab === 'compras' ? <PurchaseSuggestion /> : <ClassicReports key={tab} tab={tab as any} />}
         </div>
     );
 };

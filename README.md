@@ -308,7 +308,7 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
 
 ### Verificação antes de atualizar
-`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **61 testes do servidor**, checagem de tipos, **20 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **61 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
 
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
@@ -388,6 +388,16 @@ Rode **`./diagnostico-rede.sh`** (Linux) ou **`DIAGNOSTICO-REDE.bat`** (Windows)
 No aparelho que não abre, teste `http://IP-DO-SERVIDOR:4000/api/public/saude`: aparecendo `"ok"`, a rede funciona. Não abrindo com o computador já liberado, o aparelho está em outra rede ou o roteador isola os aparelhos (“isolamento de clientes”, comum em Wi-Fi de visitantes).
 
 O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a porta liberada.
+
+### Ponto de reposição e lista de compras
+* No cadastro do produto, **Ponto de reposição** (opcional, na unidade de estoque): abaixo dele o produto aparece como estoque baixo. Vazio usa o limite geral.
+* *Relatórios → **Lista de compras***: produtos no ponto de reposição e a quantidade sugerida para cobrir N dias, pelo **consumo real** (saídas entregues menos devoluções, nos últimos 90 dias por padrão). Conta: `consumo diário × dias de cobertura − disponível`, nunca menos que o necessário para voltar ao ponto. Mostra quantos dias o estoque dura, o último fornecedor e o último preço; urgentes primeiro; exporta PDF e CSV.
+
+### Repetir pedido
+Em um pedido já atendido, **Repetir pedido** coloca os itens no carrinho, usando o cadastro atual e o **disponível de agora** (físico − reservado). O que precisou ser reduzido ou ficou de fora (sem estoque ou fora do catálogo) aparece num aviso.
+
+### Padronizar unidades
+Botão em *Produtos*: lista todas as unidades em uso (com quantidade de produtos e exemplos), sugere o nome padrão para siglas de nota (UN → Unidade, PCT → Pacote, CX → Caixa) e unifica as marcadas. Só o nome muda; estoque e quantidades ficam iguais. Fica registrado na auditoria.
 
 ### Fotos dos produtos
 No cadastro do produto: **Tirar foto** (câmera do celular), **Enviar arquivo**, **Buscar pelo código de barras** e **Excluir foto**.

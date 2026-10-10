@@ -65,7 +65,7 @@ const Dashboard: React.FC = () => {
             case 'new-order':
                 return <NewOrder setActiveView={setActiveView} cart={newOrderCart} setCart={setNewOrderCart} selectedSector={newOrderSector} setSelectedSector={setNewOrderSector} />;
             case 'reports': return <Reports />;
-            case 'orders': return <Orders setActiveView={setActiveView} />;
+            case 'orders': return <Orders setActiveView={setActiveView} onRepeat={(itens, setor) => { setNewOrderCart(itens as any); if (setor) setNewOrderSector(setor); }} />;
             case 'home':
             default: return <Home setActiveView={setActiveView} cartCount={newOrderCart.length} />;
         }

@@ -133,6 +133,7 @@
     <tr><td><b>Negado</b></td><td>Não aprovado. Procure o responsável para entender o motivo.</td></tr>
   </tbody>
 </table>
+<p><b>Pede sempre as mesmas coisas?</b> Em um pedido já atendido, clique em <b>Repetir pedido</b>: os itens vão para o carrinho, ajustados ao que está disponível agora. Confira e envie.</p>
 <p><b>Esqueceu um item?</b> Enquanto estiver Pendente, use <b>Adicionar itens</b> no próprio pedido. Se o produto já estiver lá, as quantidades são somadas.</p>
 
 <h2>6. Retirar o material e confirmar o recebimento</h2>
@@ -185,11 +186,13 @@
     <tr><td><b>Categoria</b></td><td>Escolha na lista com busca.</td></tr>
     <tr><td><b>Unidade</b></td><td>Como o produto é guardado: Pacote, Caixa, Quilo, Litro, Unidade.</td></tr>
     <tr><td><b>Preço</b></td><td>Sempre o preço da unidade de estoque (por quilo, por pacote). Atualizado a cada nota.</td></tr>
+    <tr><td><b>Ponto de reposição</b></td><td>Opcional. Abaixo deste saldo o produto aparece como <b>estoque baixo</b> e entra na <b>lista de compras</b>. Cada item tem o seu: papel A4 pode ser 20 pacotes, grampeador 2. Vazio usa o limite geral.</td></tr>
     <tr><td><b>Código de barras</b></td><td>Opcional. Permite lançar notas e contar inventário com leitor.</td></tr>
     <tr><td><b>Foto</b></td><td><b>Tirar foto</b> (câmera do celular), <b>Enviar arquivo</b> ou <b>Buscar pelo código de barras</b> (sugestão de uma base pública; confira se é o mesmo produto antes de salvar). Aceita JPG, PNG, WebP e foto do celular, até 10 MB e no mínimo 300 × 300 px. O sistema deixa a foto quadrada sem cortar o produto (ou <b>Aproximar</b>, se preferir), reduz para cerca de 50 KB e remove dados ocultos como a localização. <b>Excluir foto</b> remove.</td></tr>
     <tr><td><b>Permitir fração</b></td><td>Marque para produtos vendidos por peso, volume ou metragem, ou que podem sair em parte. Informe a unidade menor e quantas cabem em uma unidade (1000 gramas em 1 quilo, 500 folhas em 1 resma).</td></tr>
   </tbody>
 </table>
+<p><b>Padronizar unidades</b> (botão na tela de Produtos) mostra todas as unidades em uso e quantos produtos usam cada uma, e unifica nomes da mesma unidade — "UN", "UND" e "Unidade" viram "Unidade". Siglas de nota conhecidas já vêm com sugestão. Só o nome muda; o estoque não. Cuidado: unifique apenas a <b>mesma</b> unidade (caixa e unidade são coisas diferentes).</p>
 <p>Na lista, cada produto tem a miniatura da foto, e o filtro <b>Só sem foto</b> ajuda a completar o catálogo aos poucos. O estoque aparece com o que está <b>reservado</b> para pedidos aprovados ainda não retirados. A foto também aparece para quem pede (com login e pelo QR) e na ficha aberta pela etiqueta.</p>
 
 <h2>11. Entradas: nota fiscal, XML, cupom fiscal e compra fracionada</h2>
@@ -254,6 +257,7 @@
 <table>
   <thead><tr><th style="width:28%">Relatório</th><th>Destaques</th></tr></thead>
   <tbody>
+    <tr><td><b>Lista de compras</b></td><td>O que está no ponto de reposição e quanto comprar para cobrir os próximos dias, pelo consumo real (saídas menos devoluções). Mostra quantos dias o estoque dura, o último fornecedor e o último preço. Urgentes (zerados ou que acabam em menos de 7 dias) aparecem primeiro. Exporta PDF e CSV para a cotação.</td></tr>
     <tr><td><b>Saídas e reposições</b></td><td>Semanal ou mensal; saídas contam <b>na data da entrega</b>; devoluções em verde; ajustes de inventário em vermelho.</td></tr>
     <tr><td><b>Inventário contábil</b></td><td>Colunas Período e <b>Últ. mov.</b>; <b>Detalhar mês a mês</b> com fechamento de cada mês; <b>Mostrar</b> só com estoque, com movimento, zerados ou todos; o <b>total sai só na última página</b>.</td></tr>
     <tr><td><b>Kardex</b></td><td>Histórico de um produto, movimento a movimento, incluindo ajustes de inventário.</td></tr>
@@ -291,7 +295,7 @@
   <thead><tr><th style="width:20%">Quando</th><th>O que fazer</th></tr></thead>
   <tbody>
     <tr><td><b>Diário</b></td><td>Aprovar pendentes; entregar e confirmar recebimentos; lançar as notas do dia</td></tr>
-    <tr><td><b>Semanal</b></td><td>Conferir pedidos reservados parados; olhar o backup e copiar para outro local; relatório semanal</td></tr>
+    <tr><td><b>Semanal</b></td><td>Gerar a lista de compras; conferir pedidos reservados parados; olhar o backup e copiar para outro local; relatório semanal</td></tr>
     <tr><td><b>Mensal</b></td><td>Inventário de uma ou duas categorias; relatório mensal e consumo por setor</td></tr>
     <tr><td><b>Semestral</b></td><td>Revisar cadastro de produtos, perfis de usuários e fichas patrimoniais</td></tr>
   </tbody>

@@ -125,6 +125,13 @@ export const applyStockCount = (id: string): Promise<{ message: string; adjustme
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });
 
+// --- Lista de compras e padronização de unidades ---
+export const getPurchaseSuggestion = (p: { dias?: number; janela?: number; limite?: number; todos?: boolean } = {}): Promise<any> =>
+    apiFetch(`/reports/purchase-suggestion?dias=${p.dias || 30}&janela=${p.janela || 90}&limite=${p.limite ?? 20}${p.todos ? '&todos=1' : ''}`);
+export const getUnitsSummary = (): Promise<{ unit: string; count: number; exemplos: string[]; sugestao: string | null }[]> => apiFetch('/products/units-summary');
+export const mergeUnits = (from: string[], to: string): Promise<{ message: string; alterados: number }> =>
+    apiFetch('/products/units-merge', { method: 'POST', body: JSON.stringify({ from, to }) });
+
 // --- Fotos dos produtos ---
 export const uploadProductPhoto = async (productId: string, foto: Blob, miniatura: Blob, origem: 'manual' | 'camera' | 'codigo_de_barras') => {
     const form = new FormData();

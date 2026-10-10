@@ -14,6 +14,7 @@ import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/u
 import { IconClipboard, IconPlus, IconEdit, IconPrint, IconCheck, IconX, IconSearch, IconCart, IconClock, IconBuilding } from '../components/ui/Icons';
 import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
 import { ReturnModal } from '../components/orders/ReturnModal';
+import { repetirPedido } from '../lib/repeatOrder';
 import { DeliveryModal } from '../components/orders/DeliveryModal';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { returnStatus } from '../lib/returns';
@@ -212,11 +213,15 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void }> = ({ 
 };
 
 /* ─────────────────────────── Página ─────────────────────────── */
-interface OrdersProps { setActiveView?: (v: string) => void; }
+interface OrdersProps {
+    setActiveView?: (v: string) => void;
+    /** Repetir pedido: coloca os itens no carrinho do novo pedido */
+    onRepeat?: (itens: any[], setorId: string) => void;
+}
 
-const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
+const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const { user } = useAuth();
-    const { orders, sectors, updateOrderStatus } = useData();
+    const { orders, sectors, products, updateOrderStatus } = useData();
     // Tudo por PERMISSÃO (antes era "é Admin?", o que impedia o Aprovador de aprovar)
     const podeAprovar = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any);
     const podeVerTodos = hasPermission(user as any, PERMISSIONS.ORDER_READ_ALL as any);
@@ -336,6 +341,19 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         )}
                                         {podeDevolver && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
+                                        )}
+                                        {!pending && onRepeat && setActiveView && hasPermission(user as any, PERMISSIONS.ORDER_CREATE as any) && (
+                                            <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => {
+                                                const { itens, avisos } = repetirPedido(order.items as any, products);
+                                                if (!itens.length) { toast.error('Nenhum item deste pedido está disponível agora.'); return; }
+                                                onRepeat(itens, order.sectorId?.id || '');
+                                                setActiveView('new-order');
+                                                if (avisos.length) {
+                                                    toast(avisos.map((a) => a.motivo === 'ajustado'
+                                                        ? `${a.nome}: ${a.incluido} de ${a.pedido} ${a.unidade} (disponível)`
+                                                        : `${a.nome}: ${a.motivo === 'sem_estoque' ? 'sem estoque' : 'não está mais no catálogo'}`).join('\n'), { duration: 8000, icon: '⚠️' });
+                                                } else toast.success('Itens do pedido anterior no carrinho. Confira e envie.');
+                                            }}>Repetir pedido</Button>
                                         )}
                                         {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
                                         {!isAdmin && pending && <Button variant="ghost" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Ver</Button>}
