@@ -39,6 +39,39 @@ router.get('/sector-consumption', async (req, res, next) => {
     catch (e) { if (e.statusCode) return res.status(e.statusCode).json({ message: e.message }); next(e); }
 });
 
+// Painel de indicadores (direção)
+router.get('/indicators', async (req, res, next) => {
+    try {
+        const { indicadores } = require('../utils/indicators');
+        const ref = req.query.ref ? new Date(`${req.query.ref}-15T12:00:00`) : new Date();
+        res.json(await indicadores({ meses: Math.min(24, Math.max(3, Number(req.query.months) || 12)), referencia: isNaN(ref) ? new Date() : ref }));
+    } catch (e) { next(e); }
+});
+
+// Patrimônio com análise e depreciação (somente com login)
+router.get('/patrimony-analysis', async (req, res, next) => {
+    try {
+        const { analisarPatrimonio } = require('../utils/patrimonyAnalysis');
+        res.json(await analisarPatrimonio({ mesesParado: Math.min(120, Math.max(1, Number(req.query.parado) || 24)) }));
+    } catch (e) { next(e); }
+});
+router.get('/depreciation-rules', async (req, res, next) => {
+    try { res.json(await require('../utils/patrimonyAnalysis').regrasEfetivas()); } catch (e) { next(e); }
+});
+router.put('/depreciation-rules', requirePermission(PERMISSIONS.PATRIMONY_WRITE), async (req, res, next) => {
+    try {
+        const DepreciationRule = require('../models/DepreciationRule');
+        const regras = Array.isArray(req.body?.regras) ? req.body.regras : [];
+        for (const r of regras) {
+            const taxa = Number(r.annualRate); const residual = Number(r.residualPercent || 0);
+            if (!r.classification || isNaN(taxa) || taxa < 0 || taxa > 100 || residual < 0 || residual > 100) continue;
+            await DepreciationRule.updateOne({ classification: String(r.classification) }, { $set: { annualRate: taxa, residualPercent: residual } }, { upsert: true });
+        }
+        require('../utils/audit').registrarAuditoria(req, { acao: 'alterar', entidade: 'depreciação', descricao: `Atualizou ${regras.length} regra(s) de depreciação` });
+        res.json(await require('../utils/patrimonyAnalysis').regrasEfetivas());
+    } catch (e) { next(e); }
+});
+
 // Lista de compras sugerida (ponto de reposição + consumo médio)
 router.get('/purchase-suggestion', async (req, res, next) => {
     try {

@@ -29,6 +29,7 @@ const COLLECTIONS = {
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
     stockcounts: 'Contagens de inventário',
+    depreciationrules: 'Regras de depreciação',
     auditlogs: 'Trilha de auditoria',
 };
 

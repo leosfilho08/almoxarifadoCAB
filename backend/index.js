@@ -85,6 +85,7 @@ app.use(errorHandler);
     await seedDatabase();
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
     iniciarBackupAutomatico();   // backup diário verificado
+    require('./utils/monthlyEmail').iniciarEnvioMensal();   // resumo mensal para a direção (se configurado)
     // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
     fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA).then((n) => n && log.info(`Fotos recuperadas do backup: ${n}`));
     for (const aviso of avisosDeConfiguracao()) log.warn(`Configuração: ${aviso}`);

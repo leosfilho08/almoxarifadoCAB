@@ -126,6 +126,14 @@ export const applyStockCount = (id: string): Promise<{ message: string; adjustme
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });
 
+// --- Indicadores, patrimônio com análise e e-mail mensal ---
+export const getIndicators = (ref?: string, months = 12): Promise<any> => apiFetch(`/reports/indicators?months=${months}${ref ? `&ref=${ref}` : ''}`);
+export const setSectorBudget = (id: string, monthlyBudget: number | null) => apiFetch(`/sectors/${id}/budget`, { method: 'PUT', body: JSON.stringify({ monthlyBudget }) });
+export const getPatrimonyAnalysis = (parado = 24): Promise<any> => apiFetch(`/reports/patrimony-analysis?parado=${parado}`);
+export const saveDepreciationRules = (regras: any[]): Promise<any[]> => apiFetch('/reports/depreciation-rules', { method: 'PUT', body: JSON.stringify({ regras }) });
+export const getEmailStatus = (): Promise<any> => apiFetch('/admin/email-status');
+export const sendTestEmail = (para?: string): Promise<any> => apiFetch('/admin/email-test', { method: 'POST', body: JSON.stringify({ para }) });
+
 // --- Lista de compras e padronização de unidades ---
 export const getPurchaseSuggestion = (p: { dias?: number; janela?: number; limite?: number; todos?: boolean } = {}): Promise<any> =>
     apiFetch(`/reports/purchase-suggestion?dias=${p.dias || 30}&janela=${p.janela || 90}&limite=${p.limite ?? 20}${p.todos ? '&todos=1' : ''}`);

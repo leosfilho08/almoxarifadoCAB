@@ -8,6 +8,8 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { PurchaseSuggestion } from '../components/PurchaseSuggestion';
+import { IndicatorsPanel } from '../components/IndicatorsPanel';
+import { PatrimonyAnalysis } from '../components/PatrimonyAnalysis';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
 import { getStockMovementReport, getStockAdjustments, StockMovementReport, apiFetch } from '../lib/api';
@@ -38,7 +40,7 @@ const AtalhosPeriodo: React.FC<{ aoEscolher: (inicio: string, fim: string) => vo
     );
 };
 
-type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'compras';
+type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'compras' | 'indicadores' | 'patrimonio_analise';
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
 
 const fmtQty = (n: number) => num(n, Number.isInteger(n) ? 0 : 2);
@@ -457,21 +459,23 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
 };
 
 const Reports: React.FC = () => {
-    const [tab, setTab] = useState<Tab>('movement');
+    const [tab, setTab] = useState<Tab>('indicadores');
     return (
         <div>
             <PageHeader title="Relatórios" subtitle="Movimentação semanal e mensal, inventário, kardex, consumo e patrimônio." icon={<IconChart />} />
             <div className="mb-5 overflow-x-auto">
                 <Segmented value={tab} onChange={setTab} options={[
+                    { value: 'indicadores', label: 'Indicadores' },
                     { value: 'movement', label: 'Saídas e reposições' },
                     { value: 'compras', label: 'Lista de compras' },
                     { value: 'accounting', label: 'Inventário contábil' },
                     { value: 'kardex', label: 'Kardex' },
                     { value: 'sectors', label: 'Consumo por setor' },
-                    { value: 'patrimony', label: 'Patrimônio' },
+                    { value: 'patrimony', label: 'Lista de bens' },
+                    { value: 'patrimonio_analise', label: 'Patrimônio' },
                 ]} />
             </div>
-            {tab === 'movement' ? <MovementReport /> : tab === 'compras' ? <PurchaseSuggestion /> : <ClassicReports key={tab} tab={tab as any} />}
+            {tab === 'indicadores' ? <IndicatorsPanel /> : tab === 'movement' ? <MovementReport /> : tab === 'compras' ? <PurchaseSuggestion /> : tab === 'patrimonio_analise' ? <PatrimonyAnalysis /> : <ClassicReports key={tab} tab={tab as any} />}
         </div>
     );
 };

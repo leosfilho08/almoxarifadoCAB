@@ -22,6 +22,16 @@ router.post('/backup-now', async (req, res, next) => {
     try { res.json(await autoBackup.executarBackup(`manual (${req.user?.username || 'admin'})`)); } catch (e) { next(e); }
 });
 
+// Relatório mensal por e-mail: situação e envio de teste
+router.get('/email-status', (req, res) => res.json(require('../utils/monthlyEmail').situacaoEmail()));
+router.post('/email-test', async (req, res) => {
+    try {
+        const para = String(req.body?.para || '').trim();
+        if (para && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(para)) return res.status(400).json({ message: 'E-mail de destino inválido.' });
+        res.json(await require('../utils/monthlyEmail').enviarResumo({ para: para || undefined }));
+    } catch (e) { res.status(e.statusCode || 502).json({ message: `Não foi possível enviar: ${e.message}` }); }
+});
+
 // Trilha de auditoria (consulta)
 router.get('/audit', async (req, res, next) => {
     try {

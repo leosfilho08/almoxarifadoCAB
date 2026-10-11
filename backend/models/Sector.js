@@ -11,6 +11,8 @@ const sectorSchema = new mongoose.Schema({
     // Pedido por QR Code, sem login (cartaz fixado no setor)
     requestToken: { type: String, default: novoToken, index: true },
     allowPublicRequests: { type: Boolean, default: true },
+    // Orçamento mensal de material (R$). Vazio = sem orçamento definido.
+    monthlyBudget: { type: Number, min: 0 },
 });
 
 sectorSchema.statics.novoToken = novoToken;

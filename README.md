@@ -308,7 +308,7 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
 
 ### Verificação antes de atualizar
-`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **66 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **71 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
 
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
@@ -352,7 +352,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 66 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 71 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
@@ -396,6 +396,20 @@ O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a por
 * **Kardex de vários produtos** ou de uma categoria inteira, num só PDF ou planilha.
 * **Excel de verdade (.xlsx)** em todos os relatórios de estoque e na lista de compras: números somáveis, título, cabeçalho congelado e filtro automático. A biblioteca é carregada só ao exportar.
 * **Número de página** ("Página X de Y") no rodapé dos PDFs.
+
+### Painel de indicadores (direção)
+*Relatórios → **Indicadores*** (aba inicial), calculado pelo mesmo motor dos relatórios — os valores batem com o consumo por setor:
+* gasto do mês com variação sobre o mês anterior e sobre o mesmo mês do ano passado; gráfico de 12 meses;
+* **gasto por setor mês a mês** e **orçamento mensal por setor** (clique em “definir”; amarelo a partir de 80%, vermelho ao estourar; fica na auditoria);
+* processo: mediana do tempo para aprovar e para retirar, % de negados, reservas paradas há 7+ dias, pedidos via QR;
+* inventário: acurácia de cada contagem conciliada e perdas por categoria.
+Exporta Excel (setores × meses) e PDF.
+
+### Patrimônio com análise e depreciação
+*Relatórios → **Patrimônio***: valor de aquisição, **depreciação linear** acumulada e **valor contábil líquido** por classificação e por setor; bens sem responsável, sem local, parados há mais de N meses e totalmente depreciados. **Regras de depreciação** editáveis por classificação (taxa anual e residual); as que não foram definidas usam taxas usuais (informática e veículos 20%, móveis/máquinas/instalações 10%, edificações 4%) e aparecem como “padrão”, a confirmar com a contabilidade. Somente com login — a ficha pública da plaqueta continua sem valores. As regras entram no backup.
+
+### Relatório mensal por e-mail
+No dia `REPORT_EMAIL_DAY` (padrão 1), a partir de `REPORT_EMAIL_HOUR` (padrão 8h), o servidor envia a `REPORT_EMAIL_TO` o resumo do mês anterior com a planilha de gasto por setor em anexo. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` no `backend/.env` (Google Workspace: `smtp.gmail.com`, porta 587 e **senha de app**). Sem isso, o envio fica desligado e nada mais é afetado. Se o servidor estava desligado no dia, envia assim que voltar. Em *Configurações*, o quadro mostra a situação e tem **Enviar teste**.
 
 ### Ponto de reposição e lista de compras
 * No cadastro do produto, **Ponto de reposição** (opcional, na unidade de estoque): abaixo dele o produto aparece como estoque baixo. Vazio usa o limite geral.
