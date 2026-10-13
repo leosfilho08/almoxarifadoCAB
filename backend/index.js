@@ -1,4 +1,8 @@
+// Variáveis já definidas no sistema (ex.: serviço, linha de comando) têm prioridade sobre os arquivos
+const variaveisDoSistema = new Set(Object.keys(process.env));
 require('dotenv').config();
+// Pasta de dados FORA do programa (fotos, backups, logs e configuração sobrevivem às atualizações)
+const avisosDados = require('./config/dataDir').prepararPastaDeDados(variaveisDoSistema);
 require('./config/ensureSecret').ensureJwtSecret();   // gera segredo forte se o .env tiver o de exemplo
 require('./config/mongoosePlugins'); // precisa vir antes de qualquer model
 
@@ -87,8 +91,14 @@ app.use(errorHandler);
     iniciarBackupAutomatico();   // backup diário verificado
     require('./utils/monthlyEmail').iniciarEnvioMensal();   // resumo mensal para a direção (se configurado)
     // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
-    fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA).then((n) => n && log.info(`Fotos recuperadas do backup: ${n}`));
+    // Fotos citadas que sumiram: primeiro do backup; depois, das pastas de versões antigas do programa
+    fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA)
+        .then((n) => { if (n) log.info(`Fotos recuperadas do backup: ${n}`); return require('./utils/photoRecovery').recuperarFotos(); })
+        .then((r) => { if (r?.recuperadas) log.info(`Fotos recuperadas de instalações antigas: ${r.recuperadas} (de ${r.faltavam})`); if (r?.aindaFaltando) log.warn(`Ainda faltam ${r.aindaFaltando} arquivo(s) de foto — veja Configurações → Pasta de dados.`); })
+        .catch((e) => log.warn(`Recuperação de fotos: ${e.message}`));
     for (const aviso of avisosDeConfiguracao()) log.warn(`Configuração: ${aviso}`);
+    log.info(`Pasta de dados: ${require('./config/dataDir').DATA_DIR}`);
+    for (const a of avisosDados) log.info(`Pasta de dados: ${a}`);
 
     // Garante os índices (performance de listagens e relatórios)
     const mongoose = require('mongoose');

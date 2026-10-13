@@ -28,6 +28,28 @@ router.get('/', authenticateToken, async (req, res, next) => {
 // Padronização de unidades: o que está em uso e unificação de sinônimos (ex.: "UN" e "Unidade")
 const { mapUnit } = require('../utils/unitMapping');
 const { registrarAuditoria } = require('../utils/audit');
+// Duplicados: listar grupos, mesclar e marcar "não são o mesmo produto"
+router.get('/duplicates', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try { res.json(await require('../utils/duplicates').encontrarDuplicados({ limite: Math.min(1, Math.max(0.5, Number(req.query.limite) || 0.75)) })); }
+    catch (e) { next(e); }
+});
+router.post('/merge', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const r = await require('../utils/duplicates').mesclar({ manterId: String(req.body?.keepId || ''), mesclarIds: Array.isArray(req.body?.mergeIds) ? req.body.mergeIds : [] });
+        require('../utils/audit').registrarAuditoria(req, { acao: 'mesclar', entidade: 'produto', entidadeId: req.body.keepId, descricao: `Mesclou ${r.mesclados.map((n) => `"${n}"`).join(', ')} em "${r.mantido}" (${r.documentosAtualizados} documento(s) atualizados)` });
+        res.json(r);
+    } catch (e) { if (e.statusCode) return res.status(e.statusCode).json({ message: e.message }); next(e); }
+});
+router.post('/:id/distinct', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const Product = require('../models/Product');
+        const outros = (Array.isArray(req.body?.others) ? req.body.others : []).filter((x) => /^[a-f0-9]{24}$/i.test(x));
+        await Product.updateOne({ _id: req.params.id }, { $addToSet: { distinctFrom: { $each: outros } } });
+        await Product.updateMany({ _id: { $in: outros } }, { $addToSet: { distinctFrom: req.params.id } });
+        res.json({ ok: true });
+    } catch (e) { next(e); }
+});
+
 router.get('/units-summary', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
     try {
         const Product = require('../models/Product');
@@ -76,8 +98,26 @@ const Order = require('../models/Order');
 const ProductEntry = require('../models/ProductEntry');
 
 // Acesso de admin para criar, atualizar e deletar
-router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), productController.create);
-router.put('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), productController.update);
+/**
+ * Impede nome IDÊNTICO a outro produto ativo (ignorando acentos, maiúsculas e pontuação).
+ * Nomes apenas parecidos continuam permitidos (o cadastro já mostra o aviso).
+ */
+const nomeUnico = async (req, res, next) => {
+    try {
+        const nome = String(req.body?.name || '');
+        if (!nome.trim()) return next();
+        const { preparar } = require('../utils/similar');
+        const chave = preparar(nome).chave;
+        const Product = require('../models/Product');
+        const candidatos = await Product.find({ isActive: { $ne: false }, _id: { $ne: req.params.id || null } }).select('name').lean();
+        const igual = candidatos.find((p) => preparar(p.name).chave === chave);
+        if (igual) return res.status(409).json({ message: `Já existe um produto com este nome: "${igual.name}". Use o existente ou diferencie o nome (marca, tamanho, cor).`, existingId: String(igual._id) });
+        next();
+    } catch (e) { next(e); }
+};
+
+router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), nomeUnico, productController.create);
+router.put('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), nomeUnico, productController.update);
 
 router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
     try {

@@ -13,14 +13,14 @@ const ensureJwtSecret = () => {
     if (!fraco(process.env.JWT_SECRET)) return false;
     const novo = crypto.randomBytes(48).toString('base64url');
     process.env.JWT_SECRET = novo;
-    const arquivo = path.join(__dirname, '..', '.env');
+    const arquivo = require('./dataDir').caminhos.config;   // gap.env na pasta de dados
     try {
         let conteudo = fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : '';
         conteudo = /^JWT_SECRET=.*$/m.test(conteudo)
             ? conteudo.replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${novo}`)
             : `${conteudo.trimEnd()}\nJWT_SECRET=${novo}\n`;
         fs.writeFileSync(arquivo, conteudo);
-        console.log('✔ JWT_SECRET forte gerado e gravado em backend/.env (quem estava logado precisa entrar de novo).');
+        console.log(`✔ JWT_SECRET forte gerado e gravado em ${arquivo} (quem estava logado precisa entrar de novo).`);
     } catch (e) {
         console.warn(`Aviso: segredo forte gerado só para esta execução (não foi possível gravar o .env: ${e.message}).`);
     }

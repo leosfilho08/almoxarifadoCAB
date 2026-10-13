@@ -192,6 +192,7 @@
     <tr><td><b>Permitir fração</b></td><td>Marque para produtos vendidos por peso, volume ou metragem, ou que podem sair em parte. Informe a unidade menor e quantas cabem em uma unidade (1000 gramas em 1 quilo, 500 folhas em 1 resma).</td></tr>
   </tbody>
 </table>
+<p><b>Revisar duplicados</b> (botão na tela de Produtos) agrupa produtos com nome idêntico ou muito parecido e mostra, para cada um, estoque, unidade, foto, código de barras e quantas notas e pedidos o usam. Para cada grupo: <b>Mesclar</b> — fica um só, com o estoque somado e as notas, pedidos e contagens passando para ele (o valor do estoque nos relatórios não muda); <b>renomear</b> direto no nome, quando são produtos diferentes mas os nomes confundem (ex.: acrescentar a marca); ou <b>Não são o mesmo produto</b>, para o grupo não voltar. O sistema só pré-marca para mesclar o que é praticamente igual (90% ou mais) e na mesma unidade. Cadastrar um produto com nome idêntico a outro passou a ser recusado.</p>
 <p><b>Padronizar unidades</b> (botão na tela de Produtos) mostra todas as unidades em uso e quantos produtos usam cada uma, e unifica nomes da mesma unidade — "UN", "UND" e "Unidade" viram "Unidade". Siglas de nota conhecidas já vêm com sugestão. Só o nome muda; o estoque não. Cuidado: unifique apenas a <b>mesma</b> unidade (caixa e unidade são coisas diferentes).</p>
 <p>Na lista, cada produto tem a miniatura da foto, e o filtro <b>Só sem foto</b> ajuda a completar o catálogo aos poucos. O estoque aparece com o que está <b>reservado</b> para pedidos aprovados ainda não retirados. A foto também aparece para quem pede (com login e pelo QR) e na ficha aberta pela etiqueta.</p>
 
@@ -283,6 +284,7 @@
 </ul>
 
 <h2>19. Backup automático e restauração</h2>
+<div class="box ok"><p><b>Pasta de dados:</b> fotos, backups, registros e configuração ficam numa pasta fixa, fora do programa (<code>GAP-dados</code>, na pasta do usuário do computador servidor). Para atualizar o sistema, basta extrair a versão nova em qualquer pasta e iniciar: as fotos e a configuração continuam lá. Em <b>Configurações → Pasta de dados</b> aparecem os caminhos e o botão <b>Procurar fotos perdidas</b>, que traz de volta fotos deixadas em pastas de versões antigas.</p></div>
 <p>As <b>fotos dos produtos</b> também entram no backup (pasta <code>fotos</code>), e voltam sozinhas se forem apagadas do servidor. O servidor faz <b>backup todos os dias a partir das 22h</b> e guarda 30 dias. Se o computador estava desligado, o backup sai quando ele volta. Cada arquivo é <b>conferido com o banco</b> logo depois de gravado.</p>
 <div class="passo"><span class="n">1</span>Em <b>Administração → Backup e configurações</b>, veja o último backup, o histórico e o selo <b>Conferido</b>. Uma faixa vermelha aparece se passar de 30 horas sem backup.</div>
 <div class="passo"><span class="n">2</span><b>Fazer backup agora</b> gera um na hora.</div>

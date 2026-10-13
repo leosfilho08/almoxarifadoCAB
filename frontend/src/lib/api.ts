@@ -134,6 +134,13 @@ export const saveDepreciationRules = (regras: any[]): Promise<any[]> => apiFetch
 export const getEmailStatus = (): Promise<any> => apiFetch('/admin/email-status');
 export const sendTestEmail = (para?: string): Promise<any> => apiFetch('/admin/email-test', { method: 'POST', body: JSON.stringify({ para }) });
 
+// --- Duplicados e pasta de dados ---
+export const getDuplicates = (limite = 0.75): Promise<any[]> => apiFetch(`/products/duplicates?limite=${limite}`);
+export const mergeProducts = (keepId: string, mergeIds: string[]): Promise<any> => apiFetch('/products/merge', { method: 'POST', body: JSON.stringify({ keepId, mergeIds }) });
+export const markDistinct = (id: string, others: string[]) => apiFetch(`/products/${id}/distinct`, { method: 'POST', body: JSON.stringify({ others }) });
+export const getDataStatus = (): Promise<any> => apiFetch('/admin/data-status');
+export const recoverPhotos = (pasta?: string): Promise<any> => apiFetch('/admin/recover-photos', { method: 'POST', body: JSON.stringify({ pasta }) });
+
 // --- Lista de compras e padronização de unidades ---
 export const getPurchaseSuggestion = (p: { dias?: number; janela?: number; limite?: number; todos?: boolean } = {}): Promise<any> =>
     apiFetch(`/reports/purchase-suggestion?dias=${p.dias || 30}&janela=${p.janela || 90}&limite=${p.limite ?? 20}${p.todos ? '&todos=1' : ''}`);

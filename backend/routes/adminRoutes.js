@@ -22,6 +22,24 @@ router.post('/backup-now', async (req, res, next) => {
     try { res.json(await autoBackup.executarBackup(`manual (${req.user?.username || 'admin'})`)); } catch (e) { next(e); }
 });
 
+// Pasta de dados e fotos perdidas em atualizações antigas
+router.get('/data-status', async (req, res, next) => {
+    try {
+        const { caminhos } = require('../config/dataDir');
+        const { fotosFaltando } = require('../utils/photoRecovery');
+        const f = await fotosFaltando();
+        res.json({ pastaDeDados: caminhos.raiz, fotos: caminhos.fotos, backups: process.env.BACKUP_DIR, config: caminhos.config, totalComFoto: f.totalComFoto, arquivosFaltando: f.faltando.length });
+    } catch (e) { next(e); }
+});
+router.post('/recover-photos', async (req, res, next) => {
+    try {
+        const extra = req.body?.pasta ? [String(req.body.pasta)] : [];
+        const r = await require('../utils/photoRecovery').recuperarFotos({ pastasExtras: extra });
+        require('../utils/audit').registrarAuditoria(req, { acao: 'recuperar_fotos', entidade: 'produto', descricao: `Recuperou ${r.recuperadas} de ${r.faltavam} arquivo(s) de foto` });
+        res.json(r);
+    } catch (e) { next(e); }
+});
+
 // Relatório mensal por e-mail: situação e envio de teste
 router.get('/email-status', (req, res) => res.json(require('../utils/monthlyEmail').situacaoEmail()));
 router.post('/email-test', async (req, res) => {

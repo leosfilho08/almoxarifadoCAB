@@ -308,7 +308,7 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
 
 ### Verificação antes de atualizar
-`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **71 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **76 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
 
 ### Segurança
 * **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
@@ -352,7 +352,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 71 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
+`cd backend && npm test` executa 76 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
@@ -396,6 +396,29 @@ O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a por
 * **Kardex de vários produtos** ou de uma categoria inteira, num só PDF ou planilha.
 * **Excel de verdade (.xlsx)** em todos os relatórios de estoque e na lista de compras: números somáveis, título, cabeçalho congelado e filtro automático. A biblioteca é carregada só ao exportar.
 * **Número de página** ("Página X de Y") no rodapé dos PDFs.
+
+### Pasta de dados (fotos e configuração sobrevivem às atualizações)
+Fotos, backups, registros e configuração ficam numa **pasta fixa fora do programa**: `~/GAP-dados` no Linux (ou `C:\Users\<usuário>\GAP-dados` no Windows), ou a pasta definida em `GAP_DATA_DIR`.
+
+```
+GAP-dados/
+  gap.env     configuração (segredo dos logins, e-mail, porta...) — vale para qualquer versão
+  fotos/      fotos dos produtos
+  backups/    backups automáticos (com cópia das fotos)
+  logs/       registros do servidor
+```
+
+**Para atualizar, basta extrair a versão nova em qualquer pasta e iniciar** — fotos, backups e configuração continuam na pasta de dados, e ninguém precisa entrar de novo. Na primeira execução desta versão, o sistema copia para a pasta de dados o que estiver na pasta do programa e **procura sozinho as fotos deixadas em pastas de versões antigas** (na pasta do usuário), trazendo de volta as que o cadastro usa. Nada é apagado das pastas antigas. Em *Configurações → Pasta de dados* aparecem os caminhos, quantas fotos estão faltando e o botão **Procurar fotos perdidas** (com a opção de indicar uma pasta).
+
+Prioridade da configuração: variáveis do sistema > `GAP-dados/gap.env` > `backend/.env` do programa.
+
+### Revisar duplicados
+Botão em *Produtos*. Agrupa produtos com **nome idêntico** (ignorando acentos, maiúsculas e pontuação) ou **muito parecido**, mostrando estoque, unidade, foto, código de barras, quantas notas e pedidos usam cada um e a semelhança com o principal. Para cada grupo:
+* **Mesclar**: fica um só. O estoque (físico e reservado) é somado; notas fiscais, pedidos, devoluções e contagens passam a apontar para ele; foto, código de barras e ponto de reposição que faltarem são aproveitados dos outros. O **valor do estoque nos relatórios não muda** (testado: R$ 360 antes e depois) e o Kardex passa a mostrar o histórico completo. Recusa unidades diferentes (padronize antes) e produtos em contagem em andamento.
+* **Renomear** direto no nome, quando são produtos diferentes mas confundem (ex.: acrescentar a marca).
+* **Não são o mesmo produto**: o grupo não volta a aparecer.
+
+A sugestão automática só pré-marca para mesclar o que é praticamente igual (≥ 90%) e na mesma unidade — cores, tamanhos e marcas diferentes ficam para quem revisa decidir. Cadastrar ou renomear um produto com **nome idêntico** a outro ativo passou a ser recusado, indicando qual é.
 
 ### Painel de indicadores (direção)
 *Relatórios → **Indicadores*** (aba inicial), calculado pelo mesmo motor dos relatórios — os valores batem com o consumo por setor:

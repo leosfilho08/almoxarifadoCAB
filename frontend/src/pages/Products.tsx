@@ -12,6 +12,7 @@ import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { ProductPhotoEditor } from '../components/ProductPhotoEditor';
 import { uploadProductPhoto } from '../lib/api';
 import { UnitsCleanupModal } from '../components/UnitsCleanupModal';
+import { DuplicatesModal } from '../components/DuplicatesModal';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -561,6 +562,7 @@ const Products: React.FC = () => {
     const [sort, setSort] = useState<SortKey>('name');
     const [semFoto, setSemFoto] = useState(false);
     const [padronizando, setPadronizando] = useState(false);
+    const [revisandoDuplicados, setRevisandoDuplicados] = useState(false);
     const [perPage, setPerPage] = useState(50);
     const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -680,6 +682,7 @@ const Products: React.FC = () => {
         <div className="space-y-5">
             <PageHeader title="Produtos em estoque" subtitle="Consulte, filtre e mantenha o inventário do almoxarifado." icon={<IconBox />}
                 actions={isAdmin && <>
+                    <Button variant="outline" onClick={() => setRevisandoDuplicados(true)}>Revisar duplicados</Button>
                     <Button variant="outline" onClick={() => setPadronizando(true)}>Padronizar unidades</Button>
                     <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>Categorias</Button>
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditingProduct(undefined); setIsModalOpen(true); }}>Novo produto</Button>
@@ -805,6 +808,7 @@ const Products: React.FC = () => {
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
                 {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
+            <DuplicatesModal isOpen={revisandoDuplicados} onClose={() => setRevisandoDuplicados(false)} onDone={() => refresh(['products', 'productEntries', 'orders'] as any)} />
             <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
             <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />
