@@ -23,6 +23,7 @@ const COLLECTIONS = {
     products: 'Produtos',
     productentries: 'Entradas de produtos (NF)',
     orders: 'Pedidos',
+    stockcounts: 'Contagens de inventário',
     patrimonysectors: 'Setores de patrimônio',
     patrimonylocations: 'Locais de patrimônio',
     patrimonyresponsibles: 'Responsáveis de patrimônio',
@@ -43,6 +44,7 @@ const ALIASES = {
     product: 'products', produtos: 'products',
     productentry: 'productentries', entradas: 'productentries',
     order: 'orders', pedidos: 'orders',
+    stockcount: 'stockcounts', contagens: 'stockcounts', inventario: 'stockcounts',
     patrimonysector: 'patrimonysectors',
     patrimonylocation: 'patrimonylocations',
     patrimonyresponsible: 'patrimonyresponsibles',
@@ -53,8 +55,9 @@ const ALIASES = {
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
+    'countedBy', 'startedBy', 'closedBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'countedAt', 'appliedAt', 'closedAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

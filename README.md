@@ -326,7 +326,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 40 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções), importação da planilha e numeração dos pedidos.
+`cd backend && npm test` executa 41 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo, devoluções e contagens de inventário), importação da planilha e numeração dos pedidos.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
