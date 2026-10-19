@@ -80,6 +80,8 @@ export interface Order {
     createdAt: Date;
     authorizedAt?: Date;
     authorizedBy?: User;
+    deniedAt?: Date;
+    deniedBy?: User;
     itemsUpdatedAt?: Date;
     returns?: OrderReturn[];
     // Entrega e recebimento (sem papel)

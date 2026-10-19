@@ -38,6 +38,8 @@ const orderSchema = new mongoose.Schema({
     requesterContact: { type: String, trim: true, default: '' },
     authorizedAt: { type: Date },
     authorizedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    deniedAt: { type: Date },
+    deniedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     comments: { type: String, default: '' },
     itemsUpdatedAt: { type: Date },
     // ── Entrega e recebimento (substitui a assinatura em papel) ──────────────

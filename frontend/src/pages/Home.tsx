@@ -18,6 +18,7 @@ import { describeItem, describeStock, qtyUnit, toPackQty } from '../lib/units';
 import { orderNo, shortItems } from '../lib/orders';
 import { stockStatus, minStockOf } from '../lib/stock';
 import { UnitType } from '../types';
+import { RECENT_ORDER_DAYS } from '../hooks/useData';
 
 interface HomeProps { setActiveView: (view: string) => void; cartCount?: number; }
 
@@ -59,11 +60,16 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
     const toRestock = useMemo(() => [...out, ...[...low].sort((a, b) => a.quantity - b.quantity)], [out, low]);
     const stockValue = useMemo(() => active.reduce((s, p) => s + (p.price || 0) * p.quantity, 0), [active]);
 
-    const statusData = useMemo(() => [
-        { label: OrderStatus.Pending, value: pending.length, color: '#f59e0b' },
-        { label: OrderStatus.Authorized, value: orders.filter((o) => o.status === OrderStatus.Authorized).length, color: '#10b981' },
-        { label: OrderStatus.Denied, value: orders.filter((o) => o.status === OrderStatus.Denied).length, color: '#f43f5e' },
-    ], [orders, pending]);
+    // Mesmo período sempre (os pedidos mais antigos só são baixados sob demanda)
+    const statusData = useMemo(() => {
+        const since = Date.now() - RECENT_ORDER_DAYS * 864e5;
+        const recent = orders.filter((o) => new Date(o.createdAt).getTime() >= since);
+        return [
+            { label: OrderStatus.Pending, value: pending.length, color: '#f59e0b' },
+            { label: OrderStatus.Authorized, value: recent.filter((o) => o.status === OrderStatus.Authorized).length, color: '#10b981' },
+            { label: OrderStatus.Denied, value: recent.filter((o) => o.status === OrderStatus.Denied).length, color: '#f43f5e' },
+        ];
+    }, [orders, pending]);
 
     // Mais retirados em VALOR (R$): caixas, unidades e pacotes não se comparam em quantidade
     const top30 = useMemo(() => {
@@ -151,7 +157,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <PieChart title="Pedidos por status" data={statusData} />
+                <PieChart title={`Pedidos por status (últimos ${RECENT_ORDER_DAYS} dias)`} data={statusData} />
                 <BarChart title="Mais retirados (últimos 30 dias)" subtitle="Em valor (custo), descontadas as devoluções" data={top30} format={(v) => brl(v)}
                     emptyText="Nenhum pedido autorizado nos últimos 30 dias." />
             </div>

@@ -302,6 +302,7 @@ Revisão feita com o sistema rodando (computador e celular, temas claro e escuro
 | **Textos** | Plurais corretos ("1 item", "3 itens", "2 Caixas") no lugar de "item(ns)" e "2 Caixa". |
 | **Gráficos** | *Mais retirados* compara em **valor (R$)** — caixas, unidades e pacotes não se comparam em quantidade; *Movimento diário* mostra todos os dias do período (dias sem movimento zerados) e tem legenda visual. |
 | **Abertura mais rápida** | Só produtos, pedidos, setores e categorias seguram a tela de "Carregando"; patrimônio, notas fiscais e usuários chegam em segundo plano (a tela que precisar deles mostra "Carregando dados desta tela..."). |
+| **Pedidos sem baixar o histórico inteiro** | Na abertura e na sincronização automática (a cada 60 s) vêm só os pedidos dos **últimos 120 dias**, mais todos os pendentes e os que tiveram autorização, entrega, devolução ou negativa no período. O histórico completo é carregado quando precisa: em *Relatórios* e *Entradas* (automático) e em *Pedidos* pelo botão **Carregar histórico completo** — ou ao buscar um pedido antigo. Pedidos negados passam a registrar **quando e por quem** foram negados. |
 
 ### Painel de Aprovações (perfil Aprovador)
 Quem tem o perfil **Aprovador** entra e já cai na fila de decisões: cada pedido mostra setor, quem solicitou, origem (inclusive “Via QR do setor”), itens e **o estoque disponível de cada item**, com os botões **Autorizar** e **Negar**. Também é possível marcar vários e **autorizar em lote**. Pedidos parados há 48 h ou mais aparecem destacados, e o painel avisa quando o estoque é insuficiente.
@@ -446,6 +447,7 @@ Todas as rotas ficam em `/api` e exigem `Authorization: Bearer <token>` (exceto 
 | PUT | `/api/orders/:id/items` | Substitui os itens de pedido pendente |
 | PATCH | `/api/orders/:id/status` | Autoriza/nega (admin) |
 | GET | `/api/reports/stock-movement?start=&end=` | Saídas, mais saída, mais reposição, série diária |
+| GET | `/api/orders?since=<data>` | Pedidos com movimentação desde a data + todos os pendentes (sem `since`: todos) |
 | GET | `/api/settings` | Configurações gerais (`lowStockDefault`: limite padrão de estoque baixo) |
 | PUT | `/api/settings` | Altera as configurações (permissão de estoque) |
 | GET | `/api/admin/export` | Backup completo (Extended JSON) |

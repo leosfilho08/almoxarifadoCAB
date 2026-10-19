@@ -21,6 +21,7 @@ import { IconRefresh } from '../components/ui/Icons';
 import { brl, dateTimeBR, shortId, normalize, plural } from '../lib/format';
 import { orderNo, shortItems } from '../lib/orders';
 import { takeQueryParam } from '../lib/router';
+import { RECENT_ORDER_DAYS } from '../hooks/useData';
 import { describeItem, unitPrice, toPackQty, describeStock } from '../lib/units';
 import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
 
@@ -242,7 +243,9 @@ interface OrdersProps { setActiveView?: (v: string) => void; }
 
 const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
     const { user } = useAuth();
-    const { orders, sectors, products, updateOrderStatus } = useData();
+    const { orders, sectors, products, updateOrderStatus, ordersComplete, loadAllOrders } = useData();
+    const [loadingHistory, setLoadingHistory] = useState(false);
+    const loadHistory = async () => { setLoadingHistory(true); try { await loadAllOrders(); } finally { setLoadingHistory(false); } };
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
     // Tudo por PERMISSÃO (antes era "é Admin?", o que impedia o Aprovador de aprovar)
     const podeAprovar = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any);
@@ -264,13 +267,16 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
     const [busy, setBusy] = useState(false);
     const q = useDebounced(normalize(search), 200);
 
-    // Link direto (?pedido=<id>), ex.: clique num pedido do Início — abre o pedido já na tela
+    // Link direto (?pedido=<id>), ex.: clique num pedido do Início — abre o pedido já na tela.
+    // Se for um pedido antigo (fora dos últimos dias carregados), busca no histórico completo.
+    const [deepLink, setDeepLink] = useState<string | null>(() => takeQueryParam('pedido'));
     useEffect(() => {
-        const id = takeQueryParam('pedido');
-        const alvo = id && orders.find((o) => o.id === id);
-        if (alvo) setViewing(alvo);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        if (!deepLink) return;
+        const alvo = orders.find((o) => o.id === deepLink);
+        if (alvo) { setViewing(alvo); setDeepLink(null); }
+        else if (!ordersComplete) loadAllOrders().then((ok) => { if (!ok) setDeepLink(null); });
+        else { toast.error('Pedido não encontrado. Ele pode ter sido excluído.'); setDeepLink(null); }
+    }, [deepLink, orders, ordersComplete, loadAllOrders]);
 
     const mine = useMemo(() => (isAdmin ? orders : orders.filter((o) => o.createdBy?.id === user?.id)), [orders, isAdmin, user]);
     const counts = useMemo(() => ({
@@ -321,7 +327,12 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
             </Card>
 
             {pg.pageItems.length === 0 ? (
-                <Card><EmptyState title="Nenhum pedido encontrado" description="Ajuste os filtros ou a busca." /></Card>
+                <Card>
+                    {ordersComplete
+                        ? <EmptyState title="Nenhum pedido encontrado" description="Ajuste os filtros ou a busca." />
+                        : <EmptyState title="Nenhum pedido encontrado" description={`A lista mostra os pedidos dos últimos ${RECENT_ORDER_DAYS} dias e todos os pendentes. Procurando um pedido mais antigo?`}
+                            action={<Button variant="outline" loading={loadingHistory} icon={<IconClock className="h-4 w-4" />} onClick={loadHistory}>Buscar no histórico completo</Button>} />}
+                </Card>
             ) : (
                 <div className="space-y-4">
                     {pg.pageItems.map((order) => {
@@ -351,6 +362,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             {order.requesterContact && <span className="text-xs text-gray-600">{order.requesterContact}</span>}
                                         </p>
                                         {order.authorizedAt && <p className="text-xs text-emerald-700">Autorizado em {dateTimeBR(order.authorizedAt)}{order.authorizedBy?.name ? ` por ${order.authorizedBy.name}` : ''}</p>}
+                                        {order.deniedAt && <p className="text-xs text-rose-700">Negado em {dateTimeBR(order.deniedAt)}{order.deniedBy?.name ? ` por ${order.deniedBy.name}` : ''}</p>}
                                         {order.receipt?.confirmedAt && (
                                             <p className="text-xs font-semibold text-emerald-700">
                                                 Recebido por {order.receipt.confirmedByName} em {dateTimeBR(order.receipt.confirmedAt)}
@@ -408,6 +420,12 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                         );
                     })}
                     <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} />
+                    {!ordersComplete && (
+                        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 pb-2 text-center text-sm text-gray-600">
+                            Mostrando os pedidos dos últimos {RECENT_ORDER_DAYS} dias e todos os pendentes.
+                            <Button size="sm" variant="ghost" loading={loadingHistory} onClick={loadHistory}>Carregar histórico completo</Button>
+                        </p>
+                    )}
                 </div>
             )}
 

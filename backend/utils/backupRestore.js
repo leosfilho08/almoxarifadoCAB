@@ -55,9 +55,9 @@ const ALIASES = {
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
-    'countedBy', 'startedBy', 'closedBy',
+    'countedBy', 'startedBy', 'closedBy', 'deniedBy', 'deliveredBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'countedAt', 'appliedAt', 'closedAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'countedAt', 'appliedAt', 'closedAt', 'deniedAt', 'deliveredAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

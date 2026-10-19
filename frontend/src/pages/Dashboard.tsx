@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import Layout from '../components/Layout';
-import { Spinner } from '../components/ui/Common';
+import { Spinner, EmptyState } from '../components/ui/Common';
+import { Button } from '../components/ui/Button';
 import type { OrderItem } from '../types';
 import { useRoute } from '../lib/router';
 import { useData } from '../context/DataContext';
@@ -44,12 +45,18 @@ const VIEW_DEPS: Record<string, CollectionKey[]> = {
     'patrimony-responsibles': PATRIMONIO,
     'patrimony-movements': [...PATRIMONIO, 'patrimonyMovements'],
 };
+// Telas que precisam do histórico completo de pedidos (o login traz só os recentes)
+const FULL_ORDER_HISTORY = new Set(['reports', 'entries']);
 const CART_KEY = 'gap-cart';
 
 const Dashboard: React.FC = () => {
     // A tela atual vem da URL: cada uma tem endereço próprio e o botão Voltar funciona
     const [activeView, setActiveView] = useRoute(sessionStorage.getItem(VIEW_KEY) || 'home');
-    const { isReady } = useData();
+    const { isReady, ordersComplete, loadAllOrders } = useData();
+    const needsAllOrders = FULL_ORDER_HISTORY.has(activeView);
+    const [historyFailed, setHistoryFailed] = useState(false);
+    const loadHistory = useCallback(() => { setHistoryFailed(false); loadAllOrders().then((ok) => setHistoryFailed(!ok)); }, [loadAllOrders]);
+    useEffect(() => { if (needsAllOrders && !ordersComplete) loadHistory(); }, [needsAllOrders, ordersComplete, loadHistory]);
     // Carrinho do "Novo pedido" persiste ao trocar de tela ou recarregar a página
     const [newOrderCart, setNewOrderCart] = useState<OrderItem[]>(() => {
         try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
@@ -92,9 +99,12 @@ const Dashboard: React.FC = () => {
     return (
         <Layout activeView={activeView} setActiveView={setActiveView}>
             <Suspense fallback={<Spinner label="Carregando tela..." className="py-24" />}>
-                {isReady(VIEW_DEPS[activeView] || [])
-                    ? <div key={activeView} className="animate-fade-in">{renderView()}</div>
-                    : <Spinner label="Carregando dados desta tela..." className="py-24" />}
+                {needsAllOrders && !ordersComplete && historyFailed
+                    ? <EmptyState className="py-24" title="Não foi possível carregar o histórico de pedidos" description="Verifique a conexão com o servidor e tente de novo."
+                        action={<Button onClick={loadHistory}>Tentar novamente</Button>} />
+                    : isReady(VIEW_DEPS[activeView] || []) && (!needsAllOrders || ordersComplete)
+                        ? <div key={activeView} className="animate-fade-in">{renderView()}</div>
+                        : <Spinner label="Carregando dados desta tela..." className="py-24" />}
             </Suspense>
         </Layout>
     );

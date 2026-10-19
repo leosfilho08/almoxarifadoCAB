@@ -40,6 +40,24 @@ const ADMIN_KEYS = Object.keys(ENDPOINTS) as CollectionKey[];
 // Coleções que a primeira tela precisa: só elas seguram a tela de "Carregando".
 // As demais (patrimônio, notas, usuários...) chegam em segundo plano.
 const CRITICAL_KEYS: CollectionKey[] = ['products', 'orders', 'sectors', 'categories'];
+
+/**
+ * Pedidos: na abertura e na sincronização vêm só os dos últimos RECENT_ORDER_DAYS dias
+ * (mais todos os pendentes e os que tiveram entrega, devolução ou decisão no período).
+ * O histórico completo é baixado sob demanda (Relatórios, Entradas, botão na tela de pedidos).
+ */
+export const RECENT_ORDER_DAYS = 120;
+const recentSince = () => new Date(Date.now() - RECENT_ORDER_DAYS * 864e5);
+const isRecentOrder = (o: Order, since: Date) => o.status === OrderStatus.Pending
+    || [o.createdAt, o.authorizedAt, o.deniedAt, o.itemsUpdatedAt, o.deliveredAt, o.receipt?.confirmedAt, ...(o.returns || []).map((r) => r.returnedAt)]
+        .some((d) => d && new Date(d) >= since);
+/** Junta a janela recente recém-baixada com o histórico antigo já em memória. */
+const mergeOrders = (current: Order[], fresh: Order[], since: Date) => {
+    const ids = new Set(fresh.map((o) => o.id));
+    // Pedido recente que não veio na resposta foi excluído; os antigos ficam como estão
+    const older = current.filter((o) => !ids.has(o.id) && !isRecentOrder(o, since));
+    return [...fresh, ...older].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+};
 const OPERATOR_KEYS: CollectionKey[] = ['products', 'sectors', 'orders', 'categories', 'suppliers'];
 const PATRIMONY_KEYS: CollectionKey[] = ['patrimonies', 'patrimonySectors', 'patrimonyLocations', 'patrimonyResponsibles'];
 
@@ -85,6 +103,10 @@ export type UseDataReturnType = DataState & {
     updateSettings: (patch: Partial<api.AppSettings>) => Promise<void>;
     /** As coleções já chegaram? (as não essenciais carregam em segundo plano) */
     isReady: (keys: CollectionKey[]) => boolean;
+    /** true quando o histórico completo de pedidos está em memória (e não só os recentes) */
+    ordersComplete: boolean;
+    /** Resolve true quando o histórico completo está carregado */
+    loadAllOrders: () => Promise<boolean>;
     isLoading: boolean;
     lastSync: Date | null;
     refresh: (keys?: CollectionKey[]) => Promise<void>;
@@ -145,6 +167,10 @@ export const useData = (): UseDataReturnType => {
     const [state, setState] = useState<DataState>(EMPTY);
     const [settings, setSettings] = useState<api.AppSettings>(DEFAULT_SETTINGS);
     const [loadedKeys, setLoadedKeys] = useState<Set<CollectionKey>>(new Set());
+    const [ordersComplete, setOrdersComplete] = useState(false);
+    const ordersFull = useRef(false);
+    const fullOrdersLoad = useRef<Promise<boolean> | null>(null);
+    const session = useRef(0); // muda a cada login/logout: respostas atrasadas da sessão anterior são descartadas
     const [isLoading, setIsLoading] = useState(true);
     const [lastSync, setLastSync] = useState<Date | null>(null);
     const allowedKeys = useRef<CollectionKey[]>([]);
@@ -156,11 +182,16 @@ export const useData = (): UseDataReturnType => {
             // Evita requisições duplicadas simultâneas da mesma coleção
             const running = inFlight.current.get(key);
             if (running) return running;
-            const p = api.getCollection<any>(ENDPOINTS[key])
+            const since = recentSince();
+            const endpoint = key === 'orders' ? `${ENDPOINTS.orders}?since=${encodeURIComponent(since.toISOString())}` : ENDPOINTS[key];
+            const p = api.getCollection<any>(endpoint)
                 .then((data) => {
                     let list = data.map(normalizeItem);
                     if (key === 'categories') list = list.sort((a: Category, b: Category) => a.name.localeCompare(b.name, 'pt-BR'));
-                    setState((prev) => ({ ...prev, [key]: list }));
+                    setState((prev) => ({
+                        ...prev,
+                        [key]: key === 'orders' && ordersFull.current ? mergeOrders(prev.orders, list, since) : list,
+                    }));
                 })
                 .catch((err) => console.error(`Falha ao carregar ${key}:`, err.message))
                 .finally(() => {
@@ -175,9 +206,31 @@ export const useData = (): UseDataReturnType => {
 
     const refresh = useCallback((keys?: CollectionKey[]) => loadKeys(keys || allowedKeys.current), [loadKeys]);
 
+    /** Baixa o histórico completo de pedidos (uma vez por sessão; depois a sincronização só mescla os recentes). */
+    const loadAllOrders = useCallback(() => {
+        if (ordersFull.current) return Promise.resolve(true);
+        if (!fullOrdersLoad.current) {
+            const mySession = session.current;
+            fullOrdersLoad.current = api.getCollection<any>(ENDPOINTS.orders)
+                .then((data) => {
+                    if (mySession !== session.current) return false;
+                    ordersFull.current = true;
+                    setState((prev) => ({ ...prev, orders: data.map(normalizeItem) }));
+                    setOrdersComplete(true);
+                    return true;
+                })
+                .catch((err) => { toast.error(`Não foi possível carregar o histórico de pedidos: ${err.message}`); return false; })
+                .finally(() => { fullOrdersLoad.current = null; });
+        }
+        return fullOrdersLoad.current;
+    }, []);
+
     // Carga inicial conforme o perfil
     useEffect(() => {
         setLoadedKeys(new Set());
+        session.current += 1;
+        ordersFull.current = false;
+        setOrdersComplete(false);
         if (!user) {
             setState(EMPTY);
             allowedKeys.current = [];
@@ -255,6 +308,8 @@ export const useData = (): UseDataReturnType => {
             }
         };
         const v = <T,>(p: Promise<T>) => p.then(() => undefined);
+        // Depois de restaurar um backup, o histórico em memória não vale mais
+        const resetOrders = () => { ordersFull.current = false; setOrdersComplete(false); };
 
         return {
             refresh,
@@ -281,7 +336,9 @@ export const useData = (): UseDataReturnType => {
             updateOrderStatus: (id: string, status: OrderStatus) => v(mutate(() => api.updateOrderStatus(id, status), ['orders', 'products'])),
             updateOrderItems: (id: string, items: OrderItem[], comments?: string) => v(mutate(() => api.updateOrderItems(id, items, comments), ['orders'])),
             addOrderItems: (id: string, items: OrderItem[]) => v(mutate(() => api.addOrderItems(id, items), ['orders'])),
-            deleteOrder: (id: string) => v(mutate(() => api.deleteDocument('orders', id), ['orders'])),
+            // Remove também da memória: pedidos antigos não voltam na sincronização (que só traz os recentes)
+            deleteOrder: (id: string) => v(mutate(() => api.deleteDocument('orders', id), ['orders'])
+                .then(() => setState((prev) => ({ ...prev, orders: prev.orders.filter((o) => o.id !== id) })))),
             addOrderReturn: (id: string, items: OrderItem[], reason: string) => v(mutate(() => api.addOrderReturn(id, items, reason), ['orders', 'products'])),
             removeOrderReturn: (id: string, returnId: string) => v(mutate(() => api.removeOrderReturn(id, returnId), ['orders', 'products'])),
 
@@ -318,13 +375,13 @@ export const useData = (): UseDataReturnType => {
             exportData: async () => {
                 try { await api.downloadBackup(); } catch (e: any) { toast.error(e.message); }
             },
-            importData: (json: string) => v(mutate(() => api.performImport(JSON.parse(json)), ADMIN_KEYS)),
+            importData: (json: string) => { resetOrders(); return v(mutate(() => api.performImport(JSON.parse(json)), ADMIN_KEYS)); },
             importPatrimoniesCSV: (file: File) => mutate(() => api.importPatrimoniesCSV(file), PATRIMONY_KEYS),
-            restoreBackup: (files: File[], mode: 'merge' | 'replace') => mutate(() => api.restoreBackup(files, mode), ADMIN_KEYS),
+            restoreBackup: (files: File[], mode: 'merge' | 'replace') => { resetOrders(); return mutate(() => api.restoreBackup(files, mode), ADMIN_KEYS); },
             importPlanilha: (file?: File) => mutate(() => api.importPlanilha(file), PATRIMONY_KEYS),
         };
     }, [loadKeys, refresh]);
 
-    return useMemo(() => ({ ...state, productPriceStats, settings, isReady, isLoading, lastSync, ...actions }),
-        [state, productPriceStats, settings, isReady, isLoading, lastSync, actions]) as UseDataReturnType;
+    return useMemo(() => ({ ...state, productPriceStats, settings, isReady, ordersComplete, loadAllOrders, isLoading, lastSync, ...actions }),
+        [state, productPriceStats, settings, isReady, ordersComplete, loadAllOrders, isLoading, lastSync, actions]) as UseDataReturnType;
 };

@@ -10,6 +10,7 @@ const ORDER_POPULATE = [
     { path: 'sectorId', select: 'name isActive' },
     { path: 'createdBy', select: 'name username role' },
     { path: 'authorizedBy', select: 'name username' },
+    { path: 'deniedBy', select: 'name username' },
     { path: 'deliveredBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
     { path: 'returns.items.productId', select: 'name unit price fractionUnit unitsPerPack' },
@@ -59,11 +60,26 @@ const assertProductsExist = async (items) => {
 /**
  * GET /orders — Admin vê todos; Operador vê apenas os próprios pedidos.
  * Aceita ?limit=N (padrão: todos) para telas que precisam apenas dos mais recentes.
+ * Aceita ?since=<data>: só os pedidos com alguma movimentação desde a data, mais todos os
+ * pendentes — a interface carrega assim na abertura e na sincronização, sem baixar o histórico inteiro.
  */
 orderController.getAll = async (req, res, next) => {
     try {
         const filter = { isActive: { $ne: false } };
         if (!podeVerTodos(req)) filter.createdBy = req.user.id;
+        const since = req.query.since ? new Date(String(req.query.since)) : null;
+        if (since && !isNaN(since)) {
+            filter.$or = [
+                { status: 'Pendente' },
+                { createdAt: { $gte: since } },
+                { authorizedAt: { $gte: since } },
+                { deniedAt: { $gte: since } },
+                { itemsUpdatedAt: { $gte: since } },
+                { deliveredAt: { $gte: since } },
+                { 'receipt.confirmedAt': { $gte: since } },
+                { 'returns.returnedAt': { $gte: since } },
+            ];
+        }
 
         let query = Order.find(filter).sort({ createdAt: -1 }).populate(ORDER_POPULATE);
         const limit = parseInt(req.query.limit, 10);
@@ -179,6 +195,9 @@ orderController.updateStatus = async (req, res, next) => {
             camposStatus.authorizedBy = req.user.id;
             // já deixa pronto o link/QR de confirmação de recebimento (sem papel)
             camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
+        } else if (status === 'Negado') {
+            camposStatus.deniedAt = new Date();
+            camposStatus.deniedBy = req.user.id;
         }
         await Order.updateOne({ _id: orderId }, { $set: camposStatus });
         res.json(await findPopulated(orderId));
