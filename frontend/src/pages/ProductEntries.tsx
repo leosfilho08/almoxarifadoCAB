@@ -10,7 +10,9 @@ import { FiscalCouponBox } from '../components/FiscalCouponBox';
 import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced, PageHeader, EmptyState } from '../components/ui/Common';
-import { IconFile, IconUpload, IconPlus } from '../components/ui/Icons';
+import { IconFile, IconUpload, IconPlus, IconBox, IconCheck } from '../components/ui/Icons';
+import { qtyUnit, unitFor } from '../lib/units';
+import { orderNo } from '../lib/orders';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -62,7 +64,7 @@ const PackageIcon = () => (
 );
 
 const ArrowLeftIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
     </svg>
 );
@@ -92,39 +94,36 @@ const PaginatedEntryItemsTable: React.FC<{
     const startIndex = (currentPage - 1) * itemsPerPage;
     const currentItems = items.slice(startIndex, startIndex + itemsPerPage);
 
-    const getProductName = (p: Product) => p?.name || 'Produto Removido/Desconhecido';
+    const getProductName = (p: Product) => p?.name || 'Produto removido';
+    const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-    if (items.length === 0) return <p className="text-sm text-center text-gray-500 py-4">Nenhum item na lista.</p>;
+    // Lista vazia: quem usa a tabela mostra o próprio estado vazio
+    if (items.length === 0) return null;
 
     return (
         <div className="flex flex-col space-y-2">
-            <div className="overflow-x-auto border rounded-md shadow-sm">
-                <table className="min-w-full divide-y divide-gray-200">
-                    <thead className="bg-gray-50">
+            <div className="overflow-x-auto">
+                <table className="table-base">
+                    <thead>
                         <tr>
-                            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Produto</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Qtd.</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Preço Unit.</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
-                            {!readOnly && onRemove && <th className="px-4 py-2 w-10"></th>}
+                            <th>Produto</th>
+                            <th className="!text-right">Qtd.</th>
+                            <th className="!text-right">Custo unit.</th>
+                            <th className="!text-right">Total</th>
+                            {!readOnly && onRemove && <th className="w-12"><span className="sr-only">Remover</span></th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                         {currentItems.map((item, idx) => (
-                            <tr key={`${item.productId?.id || 'unknown'}-${idx}`} className={`transition-colors ${
-                                idx % 2 === 0 ? 'bg-white hover:bg-blue-50/30' : 'bg-gray-50/60 hover:bg-blue-50/30'
-                            }`}>
-                                <td className="px-4 py-2 text-sm text-gray-900">{getProductName(item.productId)}</td>
-                                <td className="px-4 py-2 text-sm text-gray-500 text-right">{item.quantity}</td>
-                                <td className="px-4 py-2 text-sm text-gray-500 text-right">
-                                    {item.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                                </td>
-                                <td className="px-4 py-2 text-sm font-semibold text-gray-700 text-right">
-                                    {(item.quantity * item.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                                </td>
+                            <tr key={`${item.productId?.id || 'unknown'}-${idx}`}>
+                                <td className="text-gray-900">{getProductName(item.productId)}</td>
+                                <td className="text-right whitespace-nowrap">{item.quantity.toLocaleString('pt-BR')}{item.productId?.unit ? ` ${unitFor(item.quantity, item.productId.unit)}` : ''}</td>
+                                <td className="text-right">{money(item.price)}</td>
+                                <td className="text-right font-semibold text-gray-900">{money(item.quantity * item.price)}</td>
                                 {!readOnly && onRemove && item.productId && (
-                                    <td className="px-4 py-2 text-center">
-                                        <button type="button" onClick={() => onRemove(item.productId.id)} className="text-red-500 hover:text-red-700 transition-colors">
+                                    <td className="text-center">
+                                        <button type="button" onClick={() => onRemove(item.productId.id)} aria-label={`Remover ${getProductName(item.productId)}`} title="Remover"
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors">
                                             <TrashIcon className="h-4 w-4" />
                                         </button>
                                     </td>
@@ -134,32 +133,16 @@ const PaginatedEntryItemsTable: React.FC<{
                     </tbody>
                 </table>
             </div>
-            
+
             {totalPages > 1 && (
-                <div className="flex justify-between items-center text-sm px-1 pt-1">
+                <div className="flex justify-between items-center text-sm px-3 pb-2">
                     <span className="text-gray-600">
-                        Mostrando {startIndex + 1}-{Math.min(startIndex + itemsPerPage, items.length)} de {items.length} itens
+                        {startIndex + 1}–{Math.min(startIndex + itemsPerPage, items.length)} de {items.length} itens
                     </span>
-                    <div className="space-x-1">
-                        <Button 
-                            type="button" 
-                            variant="secondary" 
-                            className="!px-2 !py-1 text-xs" 
-                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                            disabled={currentPage === 1}
-                        >
-                            Anterior
-                        </Button>
-                        <span className="px-2 text-gray-600 font-medium">{currentPage} / {totalPages}</span>
-                        <Button 
-                            type="button" 
-                            variant="secondary" 
-                            className="!px-2 !py-1 text-xs" 
-                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                            disabled={currentPage === totalPages}
-                        >
-                            Próxima
-                        </Button>
+                    <div className="flex items-center gap-1">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Anterior</Button>
+                        <span className="px-2 text-gray-700 font-medium">{currentPage} / {totalPages}</span>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Próxima</Button>
                     </div>
                 </div>
             )}
@@ -217,7 +200,7 @@ const QuickProductForm: React.FC<{
                 setQuantity(1);
                 
                 // Feedback visual
-                setSuccessMsg('Produto salvo com sucesso! Adicione o próximo.');
+                setSuccessMsg('Produto cadastrado e incluído na nota. Cadastre o próximo.');
                 setTimeout(() => setSuccessMsg(''), 3000);
                 
                 // Foca no primeiro campo
@@ -235,50 +218,35 @@ const QuickProductForm: React.FC<{
     return (
         <div className="space-y-6">
             {successMsg && (
-                <div className="bg-green-100 text-green-800 p-3 rounded-md text-center text-sm font-semibold animate-pulse border border-green-200">
+                <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-800">
                     {successMsg}
                 </div>
             )}
-            
-            <div className="grid grid-cols-1 gap-6">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                     <Input ref={nameInputRef} label="Nome do Produto" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} placeholder="Ex: Caneta Azul" />
-                     <Select label="Categoria" value={category} onChange={e => setCategory(e.target.value)} required disabled={isSaving}>
+
+            <div className="grid grid-cols-1 gap-5">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <Input ref={nameInputRef} label="Nome do produto" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} placeholder="Ex.: Caneta azul" autoFocus />
+                    <Select label="Categoria" value={category} onChange={e => setCategory(e.target.value)} required disabled={isSaving}>
                         <option value="" disabled>Selecione uma categoria</option>
                         {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
                     </Select>
                 </div>
 
-                <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex: Caixa com 50 unidades" />
-                
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                     <Input label="Qtd. na Entrada" type="number" value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required min="1" disabled={isSaving} />
-                     <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>
+                <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex.: Caixa com 50 unidades" />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <Input label="Quantidade nesta nota" type="number" value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required min="1" disabled={isSaving} />
+                    <Select label="Unidade" value={unit} onChange={e => setUnit(e.target.value)} required disabled={isSaving}>
                         {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>
-                     <Input label="Preço de Custo (R$)" type="number" value={price} onChange={e => setPrice(parseFloat(e.target.value) || 0)} required min="0" step="0.0001" disabled={isSaving} />
+                    <Input label="Custo unitário (R$)" type="number" value={price} onChange={e => setPrice(parseFloat(e.target.value) || 0)} required min="0" step="0.0001" disabled={isSaving} />
                 </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-gray-100 mt-4">
-                <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving} className="sm:w-auto w-full !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0 font-bold rounded-xl">Cancelar</Button>
-                <Button 
-                    type="button" 
-                    variant="secondary" 
-                    className="bg-primary-600 text-white hover:bg-primary-600 focus:ring-primary-500 border-transparent sm:w-auto w-full"
-                    onClick={() => handleSaveAction(false)} 
-                    disabled={isSaving}
-                >
-                    Salvar e Continuar
-                </Button>
-                <Button 
-                    type="button" 
-                    onClick={() => handleSaveAction(true)} 
-                    disabled={isSaving}
-                    className="sm:w-auto w-full"
-                >
-                    Salvar e Voltar
-                </Button>
+            <div className="flex flex-col sm:flex-row justify-end gap-2 pt-5 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
+                <Button type="button" variant="outline" onClick={() => handleSaveAction(false)} loading={isSaving}>Salvar e cadastrar outro</Button>
+                <Button type="button" onClick={() => handleSaveAction(true)} loading={isSaving}>Salvar e voltar à nota</Button>
             </div>
         </div>
     );
@@ -347,46 +315,48 @@ const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, availableP
         }
     };
 
+    const nSelected = Object.keys(selectedItems).length;
     const footer = (
-        <div className="flex justify-end space-x-2">
-            <Button variant="secondary" onClick={onClose} className="!bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0 font-bold rounded-xl">Cancelar</Button>
-            <Button onClick={handleAddClick} disabled={Object.keys(selectedItems).length === 0}>
-                Adicionar Selecionados ({Object.keys(selectedItems).length})
+        <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+            <Button onClick={handleAddClick} disabled={nSelected === 0}>
+                {nSelected ? `Adicionar ${nSelected === 1 ? '1 produto' : `${nSelected} produtos`}` : 'Adicionar à nota'}
             </Button>
         </div>
     );
     
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Adicionar Produtos em Massa" footer={footer}>
+        <Modal isOpen={isOpen} onClose={onClose} title="Adicionar vários produtos" subtitle="Marque os produtos e informe quantidade e custo de cada um" footer={footer}>
             <div className="space-y-4">
                 <Input
                     placeholder="Buscar produto..."
+                    aria-label="Buscar produto"
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
                     icon={<SearchIcon />}
                     autoFocus
                 />
-                <div className="max-h-80 overflow-y-auto border-t border-b divide-y -mx-6 px-6">
+                <div className="max-h-80 overflow-y-auto border-y border-gray-100 divide-y divide-gray-100 -mx-5 px-5" tabIndex={0} aria-label="Produtos disponíveis">
                     {filteredProducts.length > 0 ? filteredProducts.map(product => {
                         const selectedItem = selectedItems[product.id];
                         return (
-                            <div key={product.id} className={`p-3 ${selectedItem ? 'bg-blue-50' : ''}`}>
+                            <div key={product.id} className={`p-3 ${selectedItem ? 'bg-primary-50' : ''}`}>
                                 <div className="flex items-center justify-between">
                                     <label className="flex items-center gap-3 cursor-pointer select-none">
                                         <input
                                             type="checkbox"
                                             checked={!!selectedItem}
                                             onChange={() => handleToggleSelect(product)}
-                                            className="h-4 w-4 rounded border-gray-300 text-primary-700 focus:ring-primary-500"
+                                            className="h-5 w-5 rounded border-gray-300 accent-primary-600"
                                         />
-                                        <span className="font-medium text-gray-800">{product.name}</span>
+                                        <span className="font-medium text-gray-900">{product.name}</span>
                                     </label>
-                                    <span className="text-sm text-gray-500">Em estoque: {product.quantity}</span>
+                                    <span className="text-sm text-gray-600">Em estoque: {qtyUnit(product.quantity, product.unit)}</span>
                                 </div>
                                 {selectedItem && (
                                     <div className="mt-2 pl-8 flex items-center gap-3">
                                         <Input
-                                            label="Qtd."
+                                            label="Quantidade"
                                             type="number"
                                             className="!py-1 w-24"
                                             min="1"
@@ -394,7 +364,7 @@ const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, availableP
                                             onChange={e => handleItemChange(product.id, 'quantity', parseInt(e.target.value) || 0)}
                                         />
                                         <Input
-                                            label="Preço Unit."
+                                            label="Custo unit. (R$)"
                                             type="number"
                                             className="!py-1 w-28"
                                             min="0"
@@ -407,7 +377,7 @@ const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, availableP
                             </div>
                         );
                     }) : (
-                        <p className="p-4 text-center text-gray-500">Nenhum produto encontrado.</p>
+                        <p className="p-4 text-center text-gray-600">Nenhum produto encontrado.</p>
                     )}
                 </div>
             </div>
@@ -612,73 +582,51 @@ const ProductEntryForm: React.FC<{
         setIsBulkAddModalOpen(false);
     };
 
-    // Renderização Condicional: Se "showNewProductForm" for true, renderiza a tela de cadastro rápido
+    // Cadastro rápido de produto (abre no lugar do formulário e volta para a mesma nota)
     if (showNewProductForm) {
         return (
-            <Card className="p-6 border-t-4 border-blue-800 shadow-lg animate-fade-in">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 pb-4 border-b gap-4">
-                     <div>
-                        <h2 className="text-xl font-bold text-gray-800">Novo Produto</h2>
-                        <p className="text-sm text-gray-500">Cadastre um novo produto para adicionar imediatamente à nota fiscal</p>
+            <Card className="animate-fade-in">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-gray-100 px-5 py-4 sm:px-6">
+                    <div>
+                        <h2 className="text-xl font-black text-gray-900">Cadastrar produto novo</h2>
+                        <p className="text-sm text-gray-600">O produto é criado com estoque zero e já entra nesta nota com a quantidade informada.</p>
                     </div>
-                     <Button variant="secondary" onClick={() => setShowNewProductForm(false)} className="flex items-center">
-                        <ArrowLeftIcon />
-                        Voltar para Nota Fiscal
-                    </Button>
+                    <Button variant="outline" onClick={() => setShowNewProductForm(false)} icon={<ArrowLeftIcon />}>Voltar à nota</Button>
                 </div>
-                
-                <QuickProductForm 
-                    categories={categories}
-                    onSave={handleSaveNewProduct}
-                    onCancel={() => setShowNewProductForm(false)}
-                />
+                <div className="p-5 sm:p-6">
+                    <QuickProductForm
+                        categories={categories}
+                        onSave={handleSaveNewProduct}
+                        onCancel={() => setShowNewProductForm(false)}
+                    />
+                </div>
             </Card>
         );
     }
 
-    return (
-        <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fade-in border border-gray-100">
-            {/* Header Módulo */}
-            <div className="bg-gradient-to-r from-primary-900 to-primary-800 p-6 sm:px-10 flex justify-between items-center text-white">
-                 <div>
-                     <h2 className="text-2xl font-extrabold tracking-tight">
-                        {entry ? 'Editar Entrada de Mercadoria' : 'Nova Entrada de Mercadoria'}
-                    </h2>
-                    <p className="text-primary-100 mt-1 text-sm font-medium">
-                         {entry ? 'Modificando registro da nota fiscal existente.' : 'Registre uma nova nota fiscal e adicione os itens ao estoque.'}
-                    </p>
-                 </div>
-                 <div className="hidden sm:block">
-                     <svg className="w-12 h-12 text-primary-300/30" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                 </div>
+    const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    const sectionTitle = (n: number, title: string, extra?: React.ReactNode) => (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-800" aria-hidden="true">{n}</span>
+                <h3 className="text-lg font-bold text-gray-900">{title}</h3>
             </div>
-            
-            <form onSubmit={handleSubmit} className="p-6 sm:px-10">
-                {/* Indicador de Progresso Visual no Topo */}
-                <div className="hidden sm:flex justify-between items-center mb-10 px-2 max-w-2xl mx-auto relative">
-                    {/* Linha de fundo */}
-                    <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-100 -z-0"></div>
-                    
-                    {/* Step 1 */}
-                    <div className="flex flex-col items-center flex-1 relative z-10">
-                        <div className="w-9 h-9 rounded-full bg-primary-800 text-white flex items-center justify-center font-bold mb-2 shadow-lg ring-4 ring-white">1</div>
-                        <span className="text-xs font-extrabold text-primary-900 uppercase tracking-widest">Identificação</span>
-                        <p className="text-[10px] text-gray-400 font-medium">Dados da Nota Fiscal</p>
-                    </div>
-                    
-                    {/* Linha de progresso ativa (exemplo estático como estamos em tela única) */}
-                    <div className="h-0.5 bg-primary-200 flex-1 mb-8 relative z-0"></div>
-                    
-                    {/* Step 2 */}
-                    <div className="flex flex-col items-center flex-1 relative z-10">
-                        <div className="w-9 h-9 rounded-full bg-white text-primary-800 flex items-center justify-center font-bold mb-2 shadow-sm border-2 border-primary-200 ring-4 ring-white">2</div>
-                        <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Itens & Estoque</span>
-                        <p className="text-[10px] text-gray-400 font-medium">Produtos e Quantidades</p>
-                    </div>
-                </div>
+            {extra}
+        </div>
+    );
 
+    return (
+        <Card className="animate-fade-in">
+            <div className="border-b border-gray-100 px-5 py-5 sm:px-8">
+                <h2 className="text-2xl font-black tracking-tight text-gray-900">{entry ? 'Editar entrada de mercadoria' : 'Nova entrada de mercadoria'}</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                    {entry ? 'Alterar a nota ajusta o estoque pela diferença dos itens.' : 'Informe a nota fiscal ou cupom e os itens: as quantidades entram no estoque ao salvar.'}
+                </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-5 sm:px-8 sm:py-6">
                 <div className="mb-6">
-<FiscalCouponBox
+                    <FiscalCouponBox
                         disabled={isSaving}
                         accessKey={accessKey}
                         onApply={(info, dia) => {
@@ -693,18 +641,13 @@ const ProductEntryForm: React.FC<{
                     />
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
-                    {/* Coluna 1: Dados da Nota (Step 1) */}
-                    <div className="xl:col-span-4 space-y-6">
-                        <div className="flex items-center space-x-3 mb-2">
-                             <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold shadow-inner">1</div>
-                             <h3 className="text-lg font-bold text-gray-800">Dados da Nota Fiscal</h3>
-                        </div>
-                        
-                        <div className="space-y-5 bg-gray-50/50 p-6 rounded-xl border border-gray-100 shadow-sm">
-
-                            <Input label="Número da Nota Fiscal / Cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
-                            <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                    {/* 1. Dados da nota */}
+                    <section className="xl:col-span-4 space-y-4" aria-label="Dados da nota fiscal">
+                        {sectionTitle(1, 'Dados da nota fiscal')}
+                        <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-5">
+                            <Input label="Número da nota fiscal / cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex.: 123456" />
+                            <Input label="Data de emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
                             <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate
                                 createForCnpj={cnpjParaCadastrar} onCreateHandled={() => setCnpjParaCadastrar('')} />
                             <div>
@@ -713,188 +656,125 @@ const ProductEntryForm: React.FC<{
                                 {documentTotal !== '' && items.length > 0 && (() => {
                                     const diff = Math.round((totalValue - Number(documentTotal)) * 100) / 100;
                                     return Math.abs(diff) < 0.01
-                                        ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-700">✔ Confere com os itens lançados</p>
-                                        : <p className="mt-1 text-xs font-bold text-amber-700">Diferença de {Math.abs(diff).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} {diff > 0 ? '(itens acima do documento)' : '(faltam itens ou valores)'}</p>;
+                                        ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-700" role="status">✔ Confere com os itens lançados</p>
+                                        : <p className="mt-1 text-xs font-bold text-amber-800" role="status">Diferença de {Math.abs(diff).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} {diff > 0 ? '(itens acima do documento)' : '(faltam itens ou valores)'}</p>;
                                 })()}
                             </div>
-                            <Input label="Observações (Opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
-                            {accessKey && <p className="break-all rounded-lg bg-gray-50 px-3 py-2 text-[11px] text-gray-500">Chave {documentType}: <span className="font-mono">{accessKey}</span></p>}
-                            
-                            <div className="pt-4 border-t border-gray-200 mt-4 text-sm space-y-3">
-                                <div className="flex justify-between text-gray-600">
-                                    <span className="text-xs uppercase tracking-wider font-semibold">Responsável</span>
-                                    <span className="font-bold text-gray-900">{entry ? getUserName(entry.registeredByUserId) : (user?.name || 'N/A')}</span>
+                            <Input label="Observações (opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
+                            {accessKey && <p className="break-all rounded-lg bg-white px-3 py-2 text-[11px] text-gray-600">Chave {documentType}: <span className="font-mono">{accessKey}</span></p>}
+
+                            <dl className="space-y-2 border-t border-gray-200 pt-4 text-sm">
+                                <div className="flex justify-between gap-2 text-gray-600">
+                                    <dt className="text-xs font-semibold uppercase tracking-wider">Responsável</dt>
+                                    <dd className="font-bold text-gray-900">{entry ? getUserName(entry.registeredByUserId) : (user?.name || 'N/A')}</dd>
                                 </div>
-                                <div className="flex justify-between text-gray-600">
-                                    <span className="text-xs uppercase tracking-wider font-semibold">Registro</span>
-                                    <span className="font-semibold">{entry ? new Date(entry.createdAt).toLocaleString('pt-BR') : new Date().toLocaleString('pt-BR')}</span>
+                                <div className="flex justify-between gap-2 text-gray-600">
+                                    <dt className="text-xs font-semibold uppercase tracking-wider">Registro</dt>
+                                    <dd className="font-semibold text-gray-800">{entry ? new Date(entry.createdAt).toLocaleString('pt-BR') : new Date().toLocaleString('pt-BR')}</dd>
                                 </div>
-                            </div>
+                            </dl>
                         </div>
-                    </div>
+                    </section>
 
-                    {/* Coluna 2 e 3: Itens e Totais (Step 2) */}
-                    <div className="xl:col-span-8 flex flex-col h-full bg-white rounded-xl border border-gray-100 shadow-sm">
-                        <div className="p-4 sm:p-6 flex-grow space-y-5 sm:space-y-6">
-                             <div className="flex flex-wrap justify-between items-center gap-3 pb-2">
-                                <div className="flex items-center space-x-3">
-                                    <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold shadow-inner">2</div>
-                                    <h3 className="text-lg font-bold text-gray-800">Adicionar Itens</h3>
+                    {/* 2. Itens e totais */}
+                    <section className="xl:col-span-8 flex flex-col rounded-xl border border-gray-200" aria-label="Itens da nota">
+                        <div className="flex-grow space-y-5 p-4 sm:p-6">
+                            {sectionTitle(2, 'Itens da nota', (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs text-gray-600">{availableProducts.length === 1 ? '1 produto disponível' : `${availableProducts.length} produtos disponíveis`}</span>
+                                    <Button type="button" size="sm" variant="outline" onClick={() => setIsBulkAddModalOpen(true)}>Adicionar vários</Button>
+                                    <Button type="button" size="sm" variant="outline" icon={<IconPlus className="h-4 w-4" />} onClick={() => setShowNewProductForm(true)}>Cadastrar produto novo</Button>
                                 </div>
-                                <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
-                                    <span className="hidden lg:flex items-center text-[10px] font-extrabold text-gray-500 uppercase tracking-tight mr-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">
-                                        {availableProducts.length} produtos disponíveis
-                                    </span>
-                                    <Button type="button" variant="secondary" className="!py-1.5 !px-3 text-xs !bg-white !text-slate-700 border border-slate-200 shadow-sm hover:!bg-slate-50 transition-all font-bold" onClick={() => setIsBulkAddModalOpen(true)}>
-                                         Adição em Lote
-                                    </Button>
-                                    <Button type="button" variant="secondary" className="!py-1.5 !px-3 text-xs !bg-white !text-slate-700 border border-slate-200 shadow-sm hover:!bg-slate-50 transition-all font-bold" onClick={() => setShowNewProductForm(true)}>
-                                         Cadastrar Novo
-                                    </Button>
-                                </div>
-                            </div>
-                            
-                            {/* Formulário de Adição Rápida de Item */}
-                             <div className="bg-slate-50 p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm">
-                                <div className="mb-3 flex items-center gap-2">
-                                    <input
-                                        value={barcode}
-                                        onChange={e => setBarcode(e.target.value)}
-                                        onKeyDown={async e => {
-                                            if (e.key !== 'Enter') return;
-                                            e.preventDefault();
-                                            const code = barcode.trim();
-                                            if (!code) return;
-                                            try {
-                                                const prod = await findProductByBarcode(code);
-                                                handleProductSelect(prod.id);
-                                                setBarcode('');
-                                                toast.success(`${prod.name} selecionado — informe a quantidade.`);
-                                            } catch (err: any) {
-                                                toast.error(err.message || 'Produto não encontrado pelo código de barras.');
-                                            }
-                                        }}
-                                        placeholder="Leitor de código de barras: bipe aqui (ou digite o EAN e tecle Enter)"
-                                        className="field font-mono text-sm"
-                                        inputMode="numeric"
-                                        aria-label="Código de barras"
-                                        disabled={isSaving}
-                                    />
-                                </div>
-                                <div className="grid grid-cols-2 md:flex md:flex-row md:items-end gap-3 md:gap-4">
-                                    <div className="col-span-2 md:flex-grow md:w-full min-w-0">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Buscar Produto</label>
-                                        <SearchSelect
-                                            ref={productSelectRef}
-                                            value={currentItemId}
-                                            onChange={handleProductSelect}
-                                            placeholder="Selecione ou digite para buscar..."
-                                            searchPlaceholder="Buscar produto por nome, descrição ou categoria..."
-                                            emptyText="Nenhum produto encontrado. Use “Cadastrar Novo”."
-                                            options={productOptions}
-                                        />
-                                    </div>
-                                    <div className="md:w-32 md:shrink-0">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Quantidade</label>
-                                        <Input 
-                                            type="number" 
-                                            min="1" 
-                                            value={currentItemQuantity} 
-                                            onChange={e => setCurrentItemQuantity(Number(e.target.value))} 
-                                            onKeyDown={handleKeyDown}
-                                            className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11" 
-                                        />
-                                    </div>
-                                    <div className="md:w-40 md:shrink-0">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1 whitespace-nowrap"><span className="md:hidden">Custo unit. (R$)</span><span className="hidden md:inline">Custo Unitário (R$)</span></label>
-                                        <Input 
-                                            type="number" 
-                                            min="0" 
-                                            step="0.0001" 
-                                            value={currentItemPrice} 
-                                            onChange={e => setCurrentItemPrice(Number(e.target.value))} 
-                                            onKeyDown={handleKeyDown}
-                                            className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11 text-right font-semibold" 
-                                        />
-                                    </div>
-                                    <Button 
-                                        type="button" 
-                                        onClick={handleAddItem} 
-                                        disabled={!currentItemId || availableProducts.length === 0} 
-                                        className={`col-span-2 w-full md:w-auto h-11 px-8 font-extrabold shadow-md transition-all active:scale-95 whitespace-nowrap flex-shrink-0 flex items-center justify-center ${
-                                            !currentItemId ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-primary-600 text-white hover:bg-primary-700 border-transparent'
-                                        }`}
-                                    >
-                                        Adicionar Item
-                                    </Button>
-                                </div>
-                            </div>
+                            ))}
 
-                            {/* Lista de Itens */}
-                            <div className="border border-gray-200 rounded-xl min-h-[250px] max-h-[450px] overflow-y-auto bg-gray-50/30 custom-scrollbar">
-                                <PaginatedEntryItemsTable 
-                                    items={items} 
-                                    onRemove={handleRemoveItem} 
-                                    itemsPerPage={10}
+                            {/* Adição rápida de item */}
+                            <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 sm:p-4">
+                                <input
+                                    value={barcode}
+                                    onChange={e => setBarcode(e.target.value)}
+                                    onKeyDown={async e => {
+                                        if (e.key !== 'Enter') return;
+                                        e.preventDefault();
+                                        const code = barcode.trim();
+                                        if (!code) return;
+                                        try {
+                                            const prod = await findProductByBarcode(code);
+                                            handleProductSelect(prod.id);
+                                            setBarcode('');
+                                            toast.success(`${prod.name} selecionado — informe a quantidade.`);
+                                        } catch (err: any) {
+                                            toast.error(err.message || 'Produto não encontrado pelo código de barras.');
+                                        }
+                                    }}
+                                    placeholder="Leitor de código de barras: bipe aqui (ou digite o EAN e tecle Enter)"
+                                    className="field font-mono text-sm"
+                                    inputMode="numeric"
+                                    aria-label="Código de barras"
+                                    disabled={isSaving}
                                 />
+                                <div className="grid grid-cols-2 md:flex md:flex-row md:items-end gap-3">
+                                    <SearchSelect
+                                        ref={productSelectRef}
+                                        className="col-span-2 md:flex-grow md:w-full min-w-0"
+                                        label="Produto"
+                                        value={currentItemId}
+                                        onChange={handleProductSelect}
+                                        placeholder="Selecione ou digite para buscar..."
+                                        searchPlaceholder="Buscar produto por nome, descrição ou categoria..."
+                                        emptyText="Nenhum produto encontrado. Use “Cadastrar produto novo”."
+                                        options={productOptions}
+                                    />
+                                    <Input containerClassName="md:w-32 md:shrink-0" label="Quantidade" type="number" min="1"
+                                        value={currentItemQuantity} onChange={e => setCurrentItemQuantity(Number(e.target.value))} onKeyDown={handleKeyDown} />
+                                    <Input containerClassName="md:w-40 md:shrink-0" label="Custo unit. (R$)" type="number" min="0" step="0.0001"
+                                        value={currentItemPrice} onChange={e => setCurrentItemPrice(Number(e.target.value))} onKeyDown={handleKeyDown} className="text-right font-semibold" />
+                                    <Button type="button" onClick={handleAddItem} disabled={!currentItemId || availableProducts.length === 0} icon={<IconPlus className="h-4 w-4" />}
+                                        className="col-span-2 w-full md:w-auto whitespace-nowrap">
+                                        Adicionar item
+                                    </Button>
+                                </div>
+                                <p className="text-xs text-gray-600">Dica: tecle Enter na quantidade ou no custo para adicionar.</p>
+                            </div>
+
+                            {/* Itens lançados */}
+                            <div className="max-h-[450px] overflow-y-auto rounded-xl border border-gray-200" tabIndex={items.length ? 0 : undefined} aria-label="Itens lançados na nota">
+                                <PaginatedEntryItemsTable items={items} onRemove={handleRemoveItem} itemsPerPage={10} />
                                 {items.length === 0 && (
-                                    <div className="flex flex-col items-center justify-center p-16 bg-white/50">
-                                        <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-300">
-                                            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                                            </svg>
-                                        </div>
-                                        <p className="text-gray-400 font-bold text-sm uppercase tracking-widest text-center">Nenhum item adicionado à nota ainda.</p>
-                                        <p className="text-gray-300 text-xs mt-1">Selecione um produto acima para começar.</p>
-                                    </div>
+                                    <EmptyState title="Nenhum item na nota ainda" description="Bipe o código de barras ou escolha o produto acima." icon={<IconBox className="h-7 w-7" />} />
                                 )}
                             </div>
                         </div>
 
-                        {/* Resumo Financeiro */}
-                        <div className="border-t border-gray-100 bg-gradient-to-br from-slate-50 to-gray-100 rounded-b-xl p-5">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                {/* Subtotal */}
-                                <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col shadow-sm">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Subtotal Itens</span>
-                                    <span className="text-xl font-extrabold text-gray-800 tracking-tight">
-                                        {subtotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                                    </span>
-                                    <span className="text-xs text-gray-400 mt-1">{items.length} produto(s) adicionado(s)</span>
+                        {/* Totais */}
+                        <div className="rounded-b-xl border-t border-gray-200 bg-gray-50 p-4 sm:p-5">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-4">
+                                    <span className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-600">Subtotal dos itens</span>
+                                    <span className="text-xl font-extrabold tracking-tight text-gray-900">{money(subtotal)}</span>
+                                    <span className="mt-1 text-xs text-gray-600">{items.length === 1 ? '1 produto' : `${items.length} produtos`}</span>
                                 </div>
-                                {/* Desconto */}
-                                <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col shadow-sm group hover:border-amber-300 transition-colors">
-                                    <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-600 mb-2 ml-1">Desconto / Ajuste</span>
-                                    <div className="relative group">
-                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 text-xs font-bold">R$</div>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
-                                            className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-transparent focus:bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-lg text-right font-extrabold text-gray-800 transition-all outline-none"
-                                            value={discount}
-                                            onChange={e => setDiscount(parseFloat(e.target.value) || 0)}
-                                            disabled={isSaving}
-                                        />
+                                <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-4">
+                                    <label htmlFor="entry-discount" className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-600">Desconto / ajuste</label>
+                                    <div className="relative">
+                                        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-bold text-gray-600" aria-hidden="true">R$</span>
+                                        <input id="entry-discount" type="number" min="0" step="0.01" className="field pl-9 text-right font-extrabold"
+                                            value={discount} onChange={e => setDiscount(parseFloat(e.target.value) || 0)} disabled={isSaving} />
                                     </div>
-                                    {discount > 0 && <span className="text-[10px] text-amber-500 font-bold mt-1.5 text-right italic">-{discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} aplicado</span>}
+                                    {discount > 0 && <span className="mt-1.5 text-right text-xs font-semibold text-amber-800">−{discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} aplicado</span>}
                                 </div>
-                                {/* Total Final */}
-                                <div className="bg-primary-900 rounded-xl p-4 flex flex-col shadow-md">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-primary-300 mb-1">Total Final da Nota</span>
-                                    <span className="text-2xl font-extrabold text-white tracking-tight">
-                                        {totalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                                    </span>
-                                    {discount > 0 && <span className="text-xs text-primary-300 mt-1">com desconto de {discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
+                                <div className="flex flex-col rounded-xl bg-primary-900 dark:bg-ink-800 p-4">
+                                    <span className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-200">Total da nota</span>
+                                    <span className="text-2xl font-extrabold tracking-tight text-white">{money(totalValue)}</span>
+                                    {discount > 0 && <span className="mt-1 text-xs text-primary-200">com desconto de {discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </section>
                 </div>
-                
-                <div className="flex justify-end space-x-4 mt-10 pt-6 border-t border-gray-100">
-                    <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving} className="px-8 py-3 text-sm font-bold shadow-sm rounded-xl !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0">Cancelar</Button>
-                    <Button type="submit" disabled={isSaving} className="px-10 py-3 text-base font-extrabold shadow-md rounded-xl active:scale-95 transition-transform">{isSaving ? 'Salvando...' : 'Confirmar e Salvar Entrada'}</Button>
+
+                <div className="mt-8 flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-gray-100 pt-5">
+                    <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
+                    <Button type="submit" size="lg" loading={isSaving} icon={<IconCheck className="h-5 w-5" />}>{isSaving ? 'Salvando...' : entry ? 'Salvar alterações' : 'Salvar entrada'}</Button>
                 </div>
             </form>
             <BulkAddModal
@@ -903,7 +783,7 @@ const ProductEntryForm: React.FC<{
                 availableProducts={availableProducts}
                 onAddItems={handleBulkAddItems}
             />
-        </div>
+        </Card>
     );
 };
 
@@ -1052,124 +932,91 @@ const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isO
 
     if (!importData) return null;
 
+    const pendentes = localItems.filter((item) => (item.action === 'use_existing' ? !item.selectedProductId : !item.newProductCategory)).length;
+    const novoFornecedor = supplierData?.status !== 'matched';
+
     return (
-        <Modal 
-            isOpen={isOpen} 
-            onClose={onClose} 
-            title={`Relatório de Importação - NF #${importData.invoice.number}`}
-            maxWidth="max-w-5xl"
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            size="xl"
+            title={`Conferência da NF-e nº ${importData.invoice.number}`}
+            subtitle="Confira como cada item do XML entra no estoque antes de salvar"
+            footer={
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {pendentes > 0 && <p className="mr-auto text-sm font-semibold text-amber-800" role="status">{pendentes === 1 ? '1 item precisa de decisão' : `${pendentes} itens precisam de decisão`}</p>}
+                    <Button variant="secondary" onClick={onClose} disabled={isSaving}>Cancelar importação</Button>
+                    <Button onClick={handleConfirm} disabled={!isReady} loading={isSaving} icon={<IconCheck className="h-4 w-4" />}>
+                        {isSaving ? 'Processando...' : 'Salvar entrada'}
+                    </Button>
+                </div>
+            }
         >
             <div className="space-y-6">
-                {/* Cabeçalho de Status */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className={`p-4 rounded-xl border ${supplierData?.status === 'matched' ? 'bg-green-50 border-green-100' : 'bg-orange-50 border-orange-100'}`}>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Fornecedor</h4>
-                        <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${supplierData?.status === 'matched' ? 'bg-green-500' : 'bg-orange-500'}`}></div>
-                            <span className="font-bold text-gray-800">{supplierData?.info.name}</span>
-                        </div>
-                        <p className="text-xs text-gray-500 mt-1">
-                            {supplierData?.status === 'matched' ? '✓ Fornecedor já cadastrado' : '⚠ Novo fornecedor será criado'}
+                    <div className={`rounded-xl border p-4 ${novoFornecedor ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}>
+                        <h4 className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-600">Fornecedor</h4>
+                        <p className="font-bold text-gray-900">{supplierData?.info.name}</p>
+                        <p className={`mt-1 text-xs font-semibold ${novoFornecedor ? 'text-amber-800' : 'text-emerald-800'}`}>
+                            {novoFornecedor ? '⚠ Não cadastrado: será criado ao salvar' : '✓ Já cadastrado'}
                         </p>
                     </div>
-                    <div className="p-4 rounded-xl border bg-blue-50 border-blue-100">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Resumo da Nota</h4>
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm font-medium text-gray-700">Data de Emissão:</span>
-                            <span className="text-sm font-bold text-gray-900">{new Date(importData.invoice.issueDate).toLocaleDateString('pt-BR')}</span>
-                        </div>
-                        <div className="flex justify-between items-center mt-1">
-                            <span className="text-sm font-medium text-gray-700">Total de Itens:</span>
-                            <span className="text-sm font-bold text-gray-900">{importData.items.length}</span>
-                        </div>
-                    </div>
+                    <dl className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+                        <h4 className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-600">Nota fiscal</h4>
+                        <div className="flex justify-between gap-2"><dt className="text-gray-700">Emissão</dt><dd className="font-bold text-gray-900">{new Date(importData.invoice.issueDate).toLocaleDateString('pt-BR')}</dd></div>
+                        <div className="mt-1 flex justify-between gap-2"><dt className="text-gray-700">Itens</dt><dd className="font-bold text-gray-900">{importData.items.length}</dd></div>
+                    </dl>
                 </div>
 
-                {/* Lista de Itens com Inconsistências */}
-                <div className="space-y-4">
-                    <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                        <PackageIcon />
-                        Conferência de Produtos
-                    </h3>
-                    <div className="border rounded-xl overflow-hidden divide-y">
-                        {localItems.map((item, idx) => (
-                            <div key={idx} className={`p-4 ${item.status === 'unmatched' ? 'bg-amber-50/30' : 'bg-white'}`}>
-                                <div className="flex flex-col lg:flex-row gap-4 items-start">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-mono text-gray-400">#{item.xmlData.xmlCode}</span>
-                                            <h5 className="font-bold text-gray-900 truncate">{item.xmlData.name}</h5>
+                <section aria-label="Itens da nota">
+                    <h3 className="mb-3 font-bold text-gray-900">Produtos da nota</h3>
+                    <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
+                        {localItems.map((item, idx) => {
+                            const falta = item.action === 'use_existing' ? !item.selectedProductId : !item.newProductCategory;
+                            return (
+                                <li key={idx} className={`p-4 ${falta ? 'bg-amber-50' : 'bg-white'}`}>
+                                    <div className="flex flex-col lg:flex-row gap-4 items-start">
+                                        <div className="flex-1 min-w-0">
+                                            <p className="font-bold text-gray-900 break-words">{item.xmlData.name}</p>
+                                            <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-gray-600">
+                                                <span className="font-mono">Cód. {item.xmlData.xmlCode}</span>
+                                                <span>Qtd.: <strong className="text-gray-900">{item.xmlData.quantity}</strong></span>
+                                                <span>Custo: <strong className="text-gray-900">{item.xmlData.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></span>
+                                            </p>
                                         </div>
-                                        <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
-                                            <span>Qtd: <strong>{item.xmlData.quantity}</strong></span>
-                                            <span>Preço: <strong>{item.xmlData.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></span>
-                                        </div>
-                                    </div>
 
-                                    <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-                                        <div className="flex flex-col gap-1">
-                                            <label className="text-[10px] font-bold text-gray-400 uppercase">Ação</label>
-                                            <div className="flex bg-gray-100 p-1 rounded-lg">
-                                                <button 
-                                                    onClick={() => handleItemActionChange(idx, 'use_existing')}
-                                                    className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${item.action === 'use_existing' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-500'}`}
-                                                >
-                                                    Vincular Existente
-                                                </button>
-                                                <button 
-                                                    onClick={() => handleItemActionChange(idx, 'create_new')}
-                                                    className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${item.action === 'create_new' ? 'bg-white text-emerald-600 shadow-sm' : 'text-gray-500'}`}
-                                                >
-                                                    Novo Produto
-                                                </button>
+                                        <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
+                                            <div className="flex flex-col gap-1">
+                                                <span className="field-label !mb-0" id={`acao-${idx}`}>O que fazer</span>
+                                                <div className="flex rounded-lg border border-gray-200 bg-gray-100 p-1" role="group" aria-labelledby={`acao-${idx}`}>
+                                                    <button type="button" aria-pressed={item.action === 'use_existing'} onClick={() => handleItemActionChange(idx, 'use_existing')}
+                                                        className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${item.action === 'use_existing' ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-700'}`}>
+                                                        Usar produto existente
+                                                    </button>
+                                                    <button type="button" aria-pressed={item.action === 'create_new'} onClick={() => handleItemActionChange(idx, 'create_new')}
+                                                        className={`rounded-md px-3 py-1.5 text-xs font-bold transition-all ${item.action === 'create_new' ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-700'}`}>
+                                                        Cadastrar novo
+                                                    </button>
+                                                </div>
                                             </div>
-                                        </div>
-
-                                        {item.action === 'use_existing' ? (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
-                                                <label className="text-[10px] font-bold text-gray-400 uppercase">Selecionar Produto</label>
-                                                <Select 
-                                                    value={item.selectedProductId} 
-                                                    onChange={(e) => handleProductChange(idx, e.target.value)}
-                                                    className="!mb-0 text-sm h-9"
-                                                >
+                                            {item.action === 'use_existing' ? (
+                                                <Select containerClassName="flex-1 sm:w-64" label="Produto do estoque" value={item.selectedProductId} onChange={(e) => handleProductChange(idx, e.target.value)} className="text-sm">
                                                     <option value="">Selecione um produto...</option>
                                                     {allProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                                 </Select>
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
-                                                <label className="text-[10px] font-bold text-gray-400 uppercase">Atribuir Categoria</label>
-                                                <Select 
-                                                    value={item.newProductCategory} 
-                                                    onChange={(e) => handleCategoryChange(idx, e.target.value)}
-                                                    className="!mb-0 text-sm h-9"
-                                                >
+                                            ) : (
+                                                <Select containerClassName="flex-1 sm:w-64" label="Categoria do produto novo" value={item.newProductCategory} onChange={(e) => handleCategoryChange(idx, e.target.value)} className="text-sm">
                                                     <option value="">Selecione uma categoria...</option>
                                                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                                 </Select>
-                                            </div>
-                                        )}
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Footer do Modal */}
-                <div className="flex justify-end gap-3 pt-6 border-t">
-                    <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-                        Cancelar Importação
-                    </Button>
-                    <Button 
-                        onClick={handleConfirm} 
-                        disabled={!isReady || isSaving}
-                        className="bg-primary-600 text-white hover:bg-primary-700 !text-white px-8"
-                    >
-                        {isSaving ? 'Processando...' : 'Finalizar e Salvar Entrada'}
-                    </Button>
-                </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
             </div>
         </Modal>
     );
@@ -1344,10 +1191,7 @@ const ProductEntries: React.FC = () => {
         return (
             <div className="space-y-4 animate-fade-in">
                 <div className="flex items-center space-x-2 mb-4">
-                     <Button variant="secondary" onClick={closeForm} className="flex items-center px-3 py-2">
-                        <ArrowLeftIcon />
-                        Voltar para Lista
-                    </Button>
+                    <Button variant="outline" onClick={closeForm} icon={<ArrowLeftIcon />}>Voltar para a lista</Button>
                 </div>
                 <ProductEntryForm 
                     entry={editingEntry} 
@@ -1470,7 +1314,7 @@ const ProductEntries: React.FC = () => {
                                                 <button
                                                     onClick={() => toggleExpandEntry(entry.id)}
                                                     className={`p-1.5 rounded-lg transition-colors ${
-                                                        isExpanded ? 'bg-primary-100 text-primary-700' : 'text-gray-400 hover:bg-gray-200 hover:text-gray-600'
+                                                        isExpanded ? 'bg-primary-100 text-primary-700' : 'text-gray-500 hover:bg-gray-200 hover:text-gray-700'
                                                     }`}
                                                     title={isExpanded ? 'Recolher detalhes' : 'Ver detalhes'} aria-label={isExpanded ? 'Recolher detalhes' : 'Ver detalhes'} aria-expanded={isExpanded}
                                                 >
@@ -1494,7 +1338,7 @@ const ProductEntries: React.FC = () => {
                                             <td className="px-4 py-4 text-center">
                                                 <span className="inline-flex flex-col items-center">
                                                     <span className="text-sm font-semibold text-gray-800">{totalQty.toLocaleString('pt-BR')}</span>
-                                                    <span className="text-xs text-gray-400">{distinctProducts} produto{distinctProducts !== 1 ? 's' : ''}</span>
+                                                    <span className="text-xs text-gray-600">{distinctProducts} produto{distinctProducts !== 1 ? 's' : ''}</span>
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-right">
@@ -1510,17 +1354,13 @@ const ProductEntries: React.FC = () => {
                                             </td>
                                             <td className="px-4 py-4">
                                                 <div className="flex items-center justify-end gap-2">
-                                                    <button
-                                                        onClick={() => openEditForm(entry)}
-                                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg hover:border-primary-300 hover:text-primary-700 transition-colors shadow-sm"
-                                                    >
-                                                        <EditIcon /> Editar
+                                                    <button onClick={() => openEditForm(entry)} title="Editar" aria-label={`Editar nota ${entry.invoiceNumber}`}
+                                                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-700">
+                                                        <EditIcon />
                                                     </button>
-                                                    <button
-                                                        onClick={() => setDeletingEntry(entry)}
-                                                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors shadow-sm"
-                                                    >
-                                                        <TrashIcon className="h-4 w-4" /> Excluir
+                                                    <button onClick={() => setDeletingEntry(entry)} title="Excluir" aria-label={`Excluir nota ${entry.invoiceNumber}`}
+                                                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600">
+                                                        <TrashIcon className="h-4 w-4" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -1535,7 +1375,7 @@ const ProductEntries: React.FC = () => {
                                                                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                                                                     <span className="w-2 h-2 rounded-full bg-primary-500"></span>
                                                                     <h4 className="font-bold text-gray-800 text-sm">Itens desta Nota Fiscal</h4>
-                                                                    <span className="ml-auto text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{entry.items.length} produto(s)</span>
+                                                                    <span className="ml-auto text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full">{entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                                                 </div>
                                                                 <div className="p-3">
                                                                     <PaginatedEntryItemsTable items={entry.items} readOnly={true} itemsPerPage={8} />
@@ -1547,7 +1387,7 @@ const ProductEntries: React.FC = () => {
                                                                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                                                                     <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                                                                     <h4 className="font-bold text-gray-800 text-sm">Pedidos Associados</h4>
-                                                                    <span className="ml-auto text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{associatedOrders.length} pedido(s)</span>
+                                                                    <span className="ml-auto text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full">{associatedOrders.length === 1 ? '1 pedido' : `${associatedOrders.length} pedidos`}</span>
                                                                 </div>
                                                                 <div className="p-3">
                                                                     {associatedOrders.length > 0 ? (
@@ -1555,13 +1395,13 @@ const ProductEntries: React.FC = () => {
                                                                             {associatedOrders.map(order => (
                                                                                 <li key={order.id} className="text-sm text-gray-700 px-3 py-2 bg-amber-50 rounded-lg border border-amber-100 flex items-center gap-2">
                                                                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
-                                                                                    <span>Pedido <strong>#{order.id.slice(-6)}</strong> — {getSectorName(order.sectorId)}</span>
-                                                                                    <span className="ml-auto text-xs text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
+                                                                                    <span>Pedido <strong>{orderNo(order)}</strong> — {getSectorName(order.sectorId)}</span>
+                                                                                    <span className="ml-auto text-xs text-gray-600">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
                                                                                 </li>
                                                                             ))}
                                                                         </ul>
                                                                     ) : (
-                                                                        <p className="text-sm text-gray-400 italic py-4 text-center">Nenhum pedido associado encontrado.</p>
+                                                                        <p className="text-sm text-gray-600 italic py-4 text-center">Nenhum pedido associado encontrado.</p>
                                                                     )}
                                                                 </div>
                                                             </div>
@@ -1612,7 +1452,7 @@ const ProductEntries: React.FC = () => {
                                     <button
                                         onClick={() => toggleExpandEntry(entry.id)}
                                         className={`p-1.5 rounded-lg flex-shrink-0 transition-colors ${
-                                            isExpanded ? 'bg-primary-100 text-primary-700' : 'text-gray-400 bg-gray-100 hover:bg-gray-200'
+                                            isExpanded ? 'bg-primary-100 text-primary-700' : 'text-gray-600 bg-gray-100 hover:bg-gray-200'
                                         }`}
                                     >
                                         <ChevronDownIcon isOpen={isExpanded} />
@@ -1620,18 +1460,18 @@ const ProductEntries: React.FC = () => {
                                 </div>
                                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                     <span>📅 {new Date(entry.issueDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>
-                                    <span>📦 {totalQty} unid. / {entry.items.length} produto(s)</span>
+                                    <span>📦 {totalQty} unid. / {entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                 </div>
                                 <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
                                     <button
                                         onClick={() => openEditForm(entry)}
-                                        className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg hover:border-primary-300 hover:text-primary-700 transition-colors"
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg hover:border-primary-300 hover:text-primary-700 transition-colors"
                                     >
                                         <EditIcon /> Editar
                                     </button>
                                     <button
                                         onClick={() => setDeletingEntry(entry)}
-                                        className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-red-50 hover:text-red-600 transition-colors"
                                     >
                                         <TrashIcon className="h-4 w-4" /> Excluir
                                     </button>
@@ -1643,7 +1483,7 @@ const ProductEntries: React.FC = () => {
                                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
                                             <span className="w-2 h-2 rounded-full bg-primary-500"></span>
                                             <h4 className="font-bold text-gray-800 text-xs">Itens da Nota</h4>
-                                            <span className="ml-auto text-xs text-gray-400">{entry.items.length} produto(s)</span>
+                                            <span className="ml-auto text-xs text-gray-600">{entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                         </div>
                                         <div className="p-2">
                                             <PaginatedEntryItemsTable items={entry.items} readOnly={true} itemsPerPage={5} />
@@ -1654,20 +1494,20 @@ const ProductEntries: React.FC = () => {
                                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
                                             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                                             <h4 className="font-bold text-gray-800 text-xs">Pedidos Associados</h4>
-                                            <span className="ml-auto text-xs text-gray-400">{associatedOrders.length}</span>
+                                            <span className="ml-auto text-xs text-gray-600">{associatedOrders.length}</span>
                                         </div>
                                         <div className="p-2">
                                             {associatedOrders.length > 0 ? (
                                                 <ul className="space-y-1.5 max-h-40 overflow-y-auto">
                                                     {associatedOrders.map(order => (
                                                         <li key={order.id} className="text-xs text-gray-700 px-2 py-1.5 bg-amber-50 rounded-lg border border-amber-100 flex justify-between">
-                                                            <span>Pedido <strong>#{order.id.slice(-6)}</strong> — {getSectorName(order.sectorId)}</span>
-                                                            <span className="text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
+                                                            <span>Pedido <strong>{orderNo(order)}</strong> — {getSectorName(order.sectorId)}</span>
+                                                            <span className="text-gray-600">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
                                                         </li>
                                                     ))}
                                                 </ul>
                                             ) : (
-                                                <p className="text-xs text-gray-400 italic py-3 text-center">Nenhum pedido associado.</p>
+                                                <p className="text-xs text-gray-600 italic py-3 text-center">Nenhum pedido associado.</p>
                                             )}
                                         </div>
                                     </div>

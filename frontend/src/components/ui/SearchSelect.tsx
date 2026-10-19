@@ -144,9 +144,9 @@ export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
                         e.preventDefault(); setTerm((t) => t + e.key); inputRef.current?.focus();
                     } else if (open) onKey(e);
                 }}
-                className={cn('field flex items-center justify-between gap-2 text-left', !selected && 'text-gray-400', open && 'border-primary-500 ring-2 ring-primary-500/30')}>
+                className={cn('field flex items-center justify-between gap-2 text-left', !selected && 'text-gray-500', open && 'border-primary-500 ring-2 ring-primary-500/30')}>
                 <span className="min-w-0 truncate">{selected ? selected.label : (value === '' && clearLabel ? <span className="text-gray-900">{clearLabel}</span> : placeholder)}</span>
-                <IconChevronDown className={cn('h-4 w-4 text-gray-400 transition-transform', open && 'rotate-180')} />
+                <IconChevronDown className={cn('h-4 w-4 text-gray-500 transition-transform', open && 'rotate-180')} />
             </button>
             {/* campo oculto para validação "required" em formulários */}
             {required && <input tabIndex={-1} aria-hidden="true" className="sr-only" value={value} onChange={() => undefined} required />}
