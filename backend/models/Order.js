@@ -22,6 +22,8 @@ const returnSchema = new mongoose.Schema({
 });
 
 const orderSchema = new mongoose.Schema({
+    // Número sequencial (1, 2, 3...) para falar no balcão — atribuído automaticamente na criação
+    number: { type: Number },
     sectorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Sector', required: true },
     items: [orderItemSchema],
     status: {
@@ -62,5 +64,14 @@ orderSchema.index({ status: 1, authorizedAt: -1 });
 orderSchema.index({ 'items.productId': 1 });
 orderSchema.index({ sectorId: 1 });
 orderSchema.index({ 'returns.returnedAt': -1 });
+orderSchema.index({ number: -1 });
+
+// Todo pedido novo (pelo sistema ou pelo QR do setor) recebe o próximo número da sequência
+orderSchema.pre('save', async function atribuirNumero() {
+    if (this.isNew && !this.number) {
+        const { nextOrderNumber } = require('../utils/orderNumber');
+        this.number = await nextOrderNumber();
+    }
+});
 
 module.exports = mongoose.model('Order', orderSchema);

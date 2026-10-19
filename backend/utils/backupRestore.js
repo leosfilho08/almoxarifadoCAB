@@ -28,6 +28,7 @@ const COLLECTIONS = {
     patrimonyresponsibles: 'Responsáveis de patrimônio',
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
+    settings: 'Configurações',
 };
 
 // Ordem de restauração: dependências primeiro

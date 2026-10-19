@@ -25,7 +25,7 @@ const ORDER_POPULATE = [
 
 const recibo = (order) => ({
     id: String(order._id),
-    protocol: String(order._id).slice(-6).toUpperCase(),
+    protocol: order.number ? String(order.number) : String(order._id).slice(-6).toUpperCase(),
     sectorName: order.sectorId?.name || '-',
     requesterName: order.createdBy?.name || order.requesterName || '-',
     authorizedAt: order.authorizedAt,

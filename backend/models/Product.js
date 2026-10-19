@@ -12,6 +12,8 @@ const productSchema = new mongoose.Schema({
     fractionUnit: { type: String, trim: true, default: '' },
     unitsPerPack: { type: Number, min: 1, default: 1 },
     looseQuantity: { type: Number, min: 0, default: 0 }, // frações avulsas de embalagens abertas
+    // Estoque mínimo (ponto de reposição). null = usa o limite padrão das configurações
+    minStock: { type: Number, min: 0, default: null },
     isActive: { type: Boolean, default: true, index: true },
 });
 
