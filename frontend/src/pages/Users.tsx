@@ -8,6 +8,13 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { Badge } from '../components/ui/Badge';
+import { PageHeader } from '../components/ui/Common';
+import { IconUsers, IconPlus, IconEdit, IconTrash } from '../components/ui/Icons';
+import toast from 'react-hot-toast';
+
+/** Nome do papel como aparece para as pessoas (ex.: "Operador" → "Solicitante") */
+const roleLabel = (role?: string) => (role && ROLE_INFO[role]?.label) || role || '-';
 
 const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) => Promise<void>; onCancel: () => void; }> = ({ user, onSave, onCancel }) => {
     const [name, setName] = useState(user?.name || '');
@@ -19,7 +26,7 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!user && !password) {
-            alert('A senha é obrigatória para novos usuários.');
+            toast.error('Informe uma senha para o novo usuário.');
             return;
         }
         
@@ -35,19 +42,20 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <Input label="Nome Completo" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving}/>
-            <Input label="Nome de Utilizador" value={username} onChange={e => setUsername(e.target.value)} required disabled={isSaving}/>
+            <Input id="user-name" label="Nome completo" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} autoFocus />
+            <Input id="user-username" label="Usuário (login)" value={username} onChange={e => setUsername(e.target.value)} required disabled={isSaving} autoComplete="off"
+                hint="Usado para entrar no sistema. Sem espaços, ex.: maria.souza" />
             {!user && (
-                <Input label="Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving}/>
+                <Input id="user-password" label="Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving} autoComplete="new-password" />
             )}
-            <Select label="Nível de Acesso" value={role} onChange={e => setRole(e.target.value as Role)} required disabled={isSaving}>
+            <Select id="user-role" label="Perfil de acesso" value={role} onChange={e => setRole(e.target.value as Role)} required disabled={isSaving}>
                 {Object.entries(ROLE_INFO).map(([valor, info]) => (
                     <option key={valor} value={valor}>{info.label} — {info.description}</option>
                 ))}
             </Select>
             <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
-                <Button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar'}</Button>
+                <Button type="submit" loading={isSaving}>Salvar</Button>
             </div>
         </form>
     );
@@ -61,11 +69,11 @@ const PasswordForm: React.FC<{ onSave: (password: string) => Promise<void>; onCa
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (password !== confirmPassword) {
-            alert('As senhas não coincidem.');
+            toast.error('As senhas não coincidem.');
             return;
         }
         if (password.length < 4) {
-             alert('A senha deve ter pelo menos 4 caracteres.');
+             toast.error('A senha deve ter pelo menos 4 caracteres.');
              return;
         }
         setIsSaving(true);
@@ -78,11 +86,11 @@ const PasswordForm: React.FC<{ onSave: (password: string) => Promise<void>; onCa
     
     return (
          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input label="Nova Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving}/>
-            <Input label="Confirmar Nova Senha" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required disabled={isSaving}/>
+            <Input id="new-password" label="Nova senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving} autoComplete="new-password" autoFocus hint="Mínimo de 4 caracteres." />
+            <Input id="confirm-password" label="Confirmar nova senha" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required disabled={isSaving} autoComplete="new-password" />
              <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
-                <Button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar Senha'}</Button>
+                <Button type="submit" loading={isSaving}>Salvar senha</Button>
             </div>
         </form>
     )
@@ -135,7 +143,7 @@ const DeleteConfirmationModal: React.FC<{
     const isCurrentUser = user.id === currentUser?.id;
 
     return (
-        <Modal isOpen={!!user} onClose={onClose} title="Confirmar Exclusão">
+        <Modal isOpen={!!user} onClose={onClose} title="Excluir usuário?">
             <div className="space-y-4">
                 <p className="text-gray-800">
                     Tem certeza que deseja excluir permanentemente o usuário <strong>{user.name}</strong>?
@@ -202,6 +210,7 @@ const Users: React.FC = () => {
     const handleSavePassword = async (password: string) => {
         if (selectedUser) {
             await updateUserPassword(selectedUser.id, password);
+            toast.success(`Senha de ${selectedUser.name} redefinida.`);
         }
         closePasswordModal();
     };
@@ -229,70 +238,70 @@ const Users: React.FC = () => {
     const closePasswordModal = () => setIsPasswordModalOpen(false);
 
 
+    const iconBtn = 'inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition-colors';
+    const Actions: React.FC<{ user: User }> = ({ user }) => (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+            <Button size="sm" variant="outline" onClick={() => openPasswordModal(user)}>Redefinir senha</Button>
+            <button onClick={() => openEditModal(user)} className={`${iconBtn} hover:bg-gray-100 hover:text-primary-700`} title="Editar" aria-label={`Editar ${user.name}`}><IconEdit className="h-4 w-4" /></button>
+            {user.id !== currentUser?.id && (
+                <button onClick={() => setDeletingUser(user)} className={`${iconBtn} hover:bg-red-50 hover:text-red-600`} title="Excluir" aria-label={`Excluir ${user.name}`}><IconTrash className="h-4 w-4" /></button>
+            )}
+        </div>
+    );
+
     return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h1 className="text-2xl font-bold text-gray-800">Gerenciamento de Usuários</h1>
-                <Button onClick={openAddModal}>Novo Usuário</Button>
-            </div>
+        <div>
+            <PageHeader title="Usuários" subtitle="Quem acessa o sistema e o que cada perfil pode fazer." icon={<IconUsers />}
+                actions={<Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddModal}>Novo usuário</Button>} />
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block">
-                <Card>
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-gray-50">
-                                <tr>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nome</th>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Username</th>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nível</th>
-                                    <th scope="col" className="relative px-6 py-3">
-                                        <span className="sr-only">Ações</span>
-                                    </th>
+            {/* Computador: tabela */}
+            <Card className="hidden md:block">
+                <div className="overflow-x-auto">
+                    <table className="table-base">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nome</th>
+                                <th scope="col">Usuário (login)</th>
+                                <th scope="col">Perfil</th>
+                                <th scope="col" className="!text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {users.map(user => (
+                                <tr key={user.id}>
+                                    <td className="font-medium text-gray-900">{user.name}{user.id === currentUser?.id && <span className="ml-2 text-xs font-normal text-gray-600">(você)</span>}</td>
+                                    <td className="font-mono text-sm">{user.username}</td>
+                                    <td><Badge variant={user.role === 'Admin' ? 'primary' : 'secondary'}>{roleLabel(user.role)}</Badge>
+                                        <p className="mt-1 text-xs text-gray-600">{ROLE_INFO[user.role]?.description}</p></td>
+                                    <td><Actions user={user} /></td>
                                 </tr>
-                            </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
-                                {users.map(user => (
-                                    <tr key={user.id}>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{user.name}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{user.username}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{user.role}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                            <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
-                                            <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
-                                            <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </Card>
-            </div>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </Card>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-4">
+            {/* Celular: cartões */}
+            <div className="md:hidden space-y-3">
                 {users.map(user => (
-                    <Card key={user.id}>
-                        <div className="p-4">
-                            <h3 className="font-bold text-lg text-gray-900">{user.name}</h3>
-                            <p className="text-sm text-gray-500">@{user.username}</p>
-                            <p className="text-sm text-gray-600 font-semibold mt-1">Nível: {user.role}</p>
-                            <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap gap-2">
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openPasswordModal(user)}>Resetar Senha</Button>
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(user)}>Editar</Button>
-                                <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingUser(user)}>Excluir</Button>
+                    <Card key={user.id} className="p-4">
+                        <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                                <h3 className="font-bold text-gray-900 break-words">{user.name}{user.id === currentUser?.id && <span className="ml-2 text-xs font-normal text-gray-600">(você)</span>}</h3>
+                                <p className="text-sm text-gray-600 font-mono">{user.username}</p>
                             </div>
+                            <Badge variant={user.role === 'Admin' ? 'primary' : 'secondary'}>{roleLabel(user.role)}</Badge>
                         </div>
+                        <div className="mt-3 border-t border-gray-100 pt-3"><Actions user={user} /></div>
                     </Card>
                 ))}
             </div>
 
-            <Modal isOpen={isUserModalOpen} onClose={closeUserModal} title={selectedUser ? 'Editar Usuário' : 'Adicionar Usuário'}>
+            <Modal isOpen={isUserModalOpen} onClose={closeUserModal} title={selectedUser ? 'Editar usuário' : 'Novo usuário'}>
                 <UserForm user={selectedUser} onSave={handleSaveUser} onCancel={closeUserModal} />
             </Modal>
-            
-            <Modal isOpen={isPasswordModalOpen} onClose={closePasswordModal} title={`Resetar senha para ${selectedUser?.name}`}>
+
+            <Modal isOpen={isPasswordModalOpen} onClose={closePasswordModal} title="Redefinir senha" subtitle={selectedUser?.name}>
                 <PasswordForm onSave={handleSavePassword} onCancel={closePasswordModal} />
             </Modal>
 

@@ -86,7 +86,7 @@ const PublicReceiptView: React.FC = () => {
                         <SignaturePad ref={assinatura} />
                         {erro && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">{erro}</p>}
                         <button onClick={confirmar} disabled={enviando}
-                            className="w-full rounded-2xl bg-emerald-600 px-4 py-4 text-lg font-black text-white disabled:opacity-50">
+                            className="w-full rounded-2xl bg-emerald-700 px-4 py-4 text-lg font-black text-white disabled:opacity-50">
                             {enviando ? 'Confirmando...' : 'Confirmar recebimento'}
                         </button>
                     </div>

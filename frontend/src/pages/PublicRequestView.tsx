@@ -65,7 +65,7 @@ const PublicRequestView: React.FC = () => {
             <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#0f172a] p-6 text-center">
                 <img src={logoCAB} alt="Colégio Americano Batista" className="h-16 w-auto" />
                 <p className="text-lg font-bold text-white">{erro || 'Código de setor inválido.'}</p>
-                <p className="max-w-xs text-sm text-[#94a3b8]">Procure o almoxarifado para receber um cartaz novo.</p>
+                <p className="max-w-xs text-sm text-[#94a3b8]">O cartaz pode ter sido trocado. Se precisar de material agora, peça pessoalmente no almoxarifado.</p>
             </div>
         );
     }
@@ -75,7 +75,7 @@ const PublicRequestView: React.FC = () => {
             <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0f172a] p-6 text-center">
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/20 text-5xl">✓</div>
                 <h1 className="text-2xl font-black text-white">Pedido enviado!</h1>
-                <p className="text-[#cbd5e1]">Setor <b className="text-white">{catalog.sector.name}</b> · {enviado.items} item(ns)</p>
+                <p className="text-[#cbd5e1]">Setor <b className="text-white">{catalog.sector.name}</b> · {enviado.items === 1 ? '1 item' : `${enviado.items} itens`}</p>
                 <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-[#cbd5e1]">
                     Protocolo <b className="font-mono text-lg text-white">#{enviado.protocol}</b><br />
                     Guarde este número. O almoxarifado avisa quando estiver liberado.

@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useIsDataLoading } from './context/DataContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Login from './pages/Login';
 import logo from './logo-cab.png';
 
@@ -90,7 +91,9 @@ const App: React.FC = () => {
         <ThemeProvider>
             <AuthProvider>
                 <DataProvider>
-                    <AppContent />
+                    <ConfirmProvider>
+                        <AppContent />
+                    </ConfirmProvider>
                     <ThemedToaster />
                 </DataProvider>
             </AuthProvider>

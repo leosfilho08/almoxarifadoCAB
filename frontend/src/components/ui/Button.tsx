@@ -15,8 +15,8 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 const variants: Record<Variant, string> = {
     primary: 'bg-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500 shadow-sm',
     secondary: 'bg-gray-100 text-gray-800 hover:bg-gray-200 border border-gray-200 focus-visible:ring-gray-400',
-    danger: 'bg-red-600 text-white hover:bg-red-500 focus-visible:ring-red-500 shadow-sm',
-    success: 'bg-emerald-600 text-white hover:bg-emerald-500 focus-visible:ring-emerald-500 shadow-sm',
+    danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500 shadow-sm',
+    success: 'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-600 shadow-sm',
     ghost: 'bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900',
     outline: 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus-visible:ring-gray-400 shadow-sm',
 };

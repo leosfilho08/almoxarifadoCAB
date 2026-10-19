@@ -37,6 +37,9 @@ const ENDPOINTS: Record<CollectionKey, string> = {
 };
 
 const ADMIN_KEYS = Object.keys(ENDPOINTS) as CollectionKey[];
+// Coleções que a primeira tela precisa: só elas seguram a tela de "Carregando".
+// As demais (patrimônio, notas, usuários...) chegam em segundo plano.
+const CRITICAL_KEYS: CollectionKey[] = ['products', 'orders', 'sectors', 'categories'];
 const OPERATOR_KEYS: CollectionKey[] = ['products', 'sectors', 'orders', 'categories', 'suppliers'];
 const PATRIMONY_KEYS: CollectionKey[] = ['patrimonies', 'patrimonySectors', 'patrimonyLocations', 'patrimonyResponsibles'];
 
@@ -78,6 +81,10 @@ const normalizeItem = (item: any): any => {
 
 export type UseDataReturnType = DataState & {
     productPriceStats: Map<string, ProductPriceStats>;
+    settings: api.AppSettings;
+    updateSettings: (patch: Partial<api.AppSettings>) => Promise<void>;
+    /** As coleções já chegaram? (as não essenciais carregam em segundo plano) */
+    isReady: (keys: CollectionKey[]) => boolean;
     isLoading: boolean;
     lastSync: Date | null;
     refresh: (keys?: CollectionKey[]) => Promise<void>;
@@ -130,9 +137,14 @@ export type UseDataReturnType = DataState & {
     importPlanilha: (file?: File) => Promise<any>;
 };
 
+export type { CollectionKey };
+const DEFAULT_SETTINGS: api.AppSettings = { lowStockDefault: 20 };
+
 export const useData = (): UseDataReturnType => {
     const { user } = useAuth();
     const [state, setState] = useState<DataState>(EMPTY);
+    const [settings, setSettings] = useState<api.AppSettings>(DEFAULT_SETTINGS);
+    const [loadedKeys, setLoadedKeys] = useState<Set<CollectionKey>>(new Set());
     const [isLoading, setIsLoading] = useState(true);
     const [lastSync, setLastSync] = useState<Date | null>(null);
     const allowedKeys = useRef<CollectionKey[]>([]);
@@ -151,7 +163,10 @@ export const useData = (): UseDataReturnType => {
                     setState((prev) => ({ ...prev, [key]: list }));
                 })
                 .catch((err) => console.error(`Falha ao carregar ${key}:`, err.message))
-                .finally(() => inFlight.current.delete(key));
+                .finally(() => {
+                    inFlight.current.delete(key);
+                    setLoadedKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+                });
             inFlight.current.set(key, p);
             return p;
         }));
@@ -162,6 +177,7 @@ export const useData = (): UseDataReturnType => {
 
     // Carga inicial conforme o perfil
     useEffect(() => {
+        setLoadedKeys(new Set());
         if (!user) {
             setState(EMPTY);
             allowedKeys.current = [];
@@ -176,8 +192,14 @@ export const useData = (): UseDataReturnType => {
                 ? ([...OPERATOR_KEYS, 'users'] as CollectionKey[])   // aprovador/auditor: pedidos de todos
                 : OPERATOR_KEYS;
         setIsLoading(true);
-        loadKeys(allowedKeys.current).finally(() => setIsLoading(false));
+        const critical = allowedKeys.current.filter((k) => CRITICAL_KEYS.includes(k));
+        const loadSettings = api.getSettings().then((s) => setSettings({ ...DEFAULT_SETTINGS, ...s })).catch(() => { /* mantém o padrão */ });
+        Promise.all([loadKeys(critical), loadSettings]).finally(() => setIsLoading(false));
+        loadKeys(allowedKeys.current.filter((k) => !CRITICAL_KEYS.includes(k)));
     }, [user, loadKeys]);
+
+    const isReady = useCallback((keys: CollectionKey[]) =>
+        keys.every((k) => !allowedKeys.current.includes(k) || loadedKeys.has(k)), [loadedKeys]);
 
     // Sincronização leve em segundo plano (somente com a aba visível)
     useEffect(() => {
@@ -236,6 +258,12 @@ export const useData = (): UseDataReturnType => {
 
         return {
             refresh,
+            updateSettings: async (patch: Partial<api.AppSettings>) => {
+                try { setSettings({ ...DEFAULT_SETTINGS, ...(await api.updateSettings(patch)) }); } catch (error: any) {
+                    toast.error(error.message || 'Erro ao salvar a configuração');
+                    throw error;
+                }
+            },
             addUser: (u: any) => v(mutate(() => api.addDocument('users', u), ['users'])),
             updateUser: (u: any) => v(mutate(() => api.updateDocument('users', u), ['users'])),
             deleteUser: (id: string) => v(mutate(() => api.deleteDocument('users', id), ['users'])),
@@ -297,5 +325,6 @@ export const useData = (): UseDataReturnType => {
         };
     }, [loadKeys, refresh]);
 
-    return useMemo(() => ({ ...state, productPriceStats, isLoading, lastSync, ...actions }), [state, productPriceStats, isLoading, lastSync, actions]) as UseDataReturnType;
+    return useMemo(() => ({ ...state, productPriceStats, settings, isReady, isLoading, lastSync, ...actions }),
+        [state, productPriceStats, settings, isReady, isLoading, lastSync, actions]) as UseDataReturnType;
 };

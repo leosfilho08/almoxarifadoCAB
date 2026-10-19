@@ -30,6 +30,8 @@ export interface Product {
     unitsPerPack?: number;
     /** Frações avulsas de embalagens já abertas */
     looseQuantity?: number;
+    /** Estoque mínimo (ponto de reposição). Vazio = usa o limite padrão do sistema. */
+    minStock?: number | null;
 }
 
 export interface Sector {
@@ -64,6 +66,8 @@ export interface OrderItem {
 
 export interface Order {
     id: string;
+    /** Número sequencial (1, 2, 3...) — fácil de falar no balcão. Pedidos muito antigos podem não ter. */
+    number?: number;
     sectorId: Sector; // Será populado pelo backend
     items: {
         productId: Product; // Será populado pelo backend

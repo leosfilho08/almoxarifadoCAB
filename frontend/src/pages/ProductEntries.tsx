@@ -9,7 +9,8 @@ import toast from 'react-hot-toast';
 import { FiscalCouponBox } from '../components/FiscalCouponBox';
 import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
-import { useDebounced } from '../components/ui/Common';
+import { useDebounced, PageHeader, EmptyState } from '../components/ui/Common';
+import { IconFile, IconUpload, IconPlus } from '../components/ui/Icons';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -193,12 +194,12 @@ const QuickProductForm: React.FC<{
     const handleSaveAction = async (closeAfterSave: boolean) => {
         const selectedCategory = categories.find(c => c.name === category);
         if (!selectedCategory) {
-            alert('Por favor, selecione uma categoria.');
+            toast.error('Selecione uma categoria.');
             return;
         }
         
         if (!name.trim()) {
-            alert('Por favor, informe o nome do produto.');
+            toast.error('Informe o nome do produto.');
             return;
         }
 
@@ -505,7 +506,7 @@ const ProductEntryForm: React.FC<{
 
     const handleAddItem = () => {
         if (!currentItemId || currentItemQuantity <= 0) {
-            alert('Selecione um produto e uma quantidade válida.');
+            toast.error('Selecione um produto e uma quantidade válida.');
             return;
         }
         const product = products.find(p => p.id === currentItemId);
@@ -571,7 +572,7 @@ const ProductEntryForm: React.FC<{
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!invoiceNumber || !supplierId || !issueDate || items.length === 0) {
-            alert('Preencha todos os campos obrigatórios e adicione pelo menos um item.');
+            toast.error('Preencha os campos obrigatórios e adicione pelo menos um item.');
             return;
         }
         setIsSaving(true);
@@ -1207,7 +1208,7 @@ const ProductEntries: React.FC = () => {
             setImportData(data);
             setShowImportModal(true);
         } catch (error: any) {
-            alert('Erro ao processar XML: ' + error.message);
+            toast.error(`Não foi possível ler o XML: ${error.message}`, { duration: 7000 });
         } finally {
             setIsImporting(false);
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1219,13 +1220,13 @@ const ProductEntries: React.FC = () => {
         try {
             const newEntry = await finalizeProductEntryImport(finalData);
             if (newEntry) {
-                alert('Nota fiscal processada e entrada de produto(s) finalizada com sucesso.');
+                toast.success('Nota fiscal lançada: os produtos entraram no estoque.');
                 setShowImportModal(false);
                 setImportData(null);
                 // O contexto já deve atualizar a lista via useData, mas se não, poderíamos dar um reload
             }
         } catch (error: any) {
-            alert('Erro ao finalizar importação: ' + error.message);
+            toast.error(`Erro ao finalizar a importação: ${error.message}`, { duration: 7000 });
         } finally {
             setIsImporting(false);
         }
@@ -1243,7 +1244,7 @@ const ProductEntries: React.FC = () => {
             );
 
             if (isDuplicate) {
-                alert('Já existe uma nota fiscal com este número para o fornecedor selecionado.');
+                toast.error('Já existe uma nota fiscal com este número para este fornecedor.', { duration: 6000 });
                 return; 
             }
             await addProductEntry(entryData);
@@ -1362,81 +1363,38 @@ const ProductEntries: React.FC = () => {
     // Renderização da Lista (Tabela)
     return (
         <div className="space-y-6">
-            {/* Header Card */}
-            <Card className="overflow-hidden border-0 shadow-xl rounded-3xl">
-                <div className="bg-white px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4 border-b border-slate-100">
-                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                        <div className="shrink-0 bg-primary-600 text-white rounded-2xl p-2.5 sm:p-3 shadow-lg">
-                            <PackageIcon />
-                        </div>
-                        <div>
-                            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-tight">Entradas de materiais</h1>
-                            <p className="text-slate-400 text-xs sm:text-sm font-bold uppercase tracking-wider mt-1 flex flex-wrap items-center gap-x-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                                {filteredEntries.length} {filteredEntries.length === 1 ? 'registro' : 'registros'}
-                                {hasActiveFilters && <span className="ml-2 text-indigo-600">com filtros ativos</span>}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleImportXML}
-                            accept=".xml"
-                            className="hidden"
-                        />
-                        <Button 
-                            onClick={() => fileInputRef.current?.click()} 
-                            disabled={isImporting}
-                            className="w-full lg:w-auto bg-orange-100 !text-orange-700 hover:bg-orange-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
-                        >
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">
-                                    {isImporting ? 'Processando...' : 'Importação Digital'}
-                                </span>
-                                <span className="text-sm font-black flex items-center gap-1.5 whitespace-nowrap">
-                                    {isImporting ? (
-                                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-400 border-t-slate-800"></div>
-                                    ) : (
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                    )}
-                                    {isImporting ? 'Processando...' : 'Importar XML'}
-                                </span>
-                            </div>
-                        </Button>
+            <PageHeader title="Entradas de materiais" icon={<IconFile />}
+                subtitle={<>Notas fiscais e cupons que abastecem o estoque · <b className="text-gray-800">{filteredEntries.length === 1 ? '1 registro' : `${filteredEntries.length} registros`}</b>{hasActiveFilters ? ' com filtros ativos' : ''}</>}
+                actions={<>
+                    <input type="file" ref={fileInputRef} onChange={handleImportXML} accept=".xml" className="hidden" aria-hidden="true" tabIndex={-1} />
+                    <Button variant="outline" loading={isImporting} icon={<IconUpload className="h-4 w-4" />} onClick={() => fileInputRef.current?.click()} title="Importar o XML da NF-e">
+                        {isImporting ? 'Processando...' : 'Importar XML da NF-e'}
+                    </Button>
+                    <Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddForm}>Entrada manual</Button>
+                </>} />
 
-                        <Button onClick={openAddForm} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar nova</span>
-                                <span className="text-sm font-black whitespace-nowrap">+ Entrada manual</span>
-                            </div>
-                        </Button>
-                    </div>
-                </div>
-
+            <Card>
                 {/* Área de Filtros */}
-                <div className="p-3 sm:p-4 bg-gray-50 border-b border-gray-100">
+                <div className="p-3 sm:p-4">
                     <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-2 text-sm font-semibold text-gray-600 whitespace-nowrap">
                             <FilterIcon />
                             Filtros
                             {hasActiveFilters && (
                                 <span className="bg-primary-100 text-primary-700 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                    {[searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length} ativo(s)
+                                    {(() => { const n = [searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length; return n === 1 ? '1 ativo' : `${n} ativos`; })()}
                                 </span>
                             )}
                         </div>
                         {hasActiveFilters && (
-                            <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-semibold transition-colors whitespace-nowrap">
+                            <button onClick={clearFilters} className="flex items-center gap-1 text-xs text-primary-700 hover:underline font-semibold transition-colors whitespace-nowrap">
                                 <XMarkIcon /> Limpar tudo
                             </button>
                         )}
                     </div>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                         <Input
+                            id="entries-search"
                             containerClassName="col-span-2 md:col-span-1"
                             label="Pesquisar"
                             placeholder="Buscar por nota ou fornecedor..."
@@ -1447,15 +1405,17 @@ const ProductEntries: React.FC = () => {
                         />
                         <div className="col-span-2 md:col-span-1"><SupplierPicker value={filterSupplierId} onChange={setFilterSupplierId} allowAll /></div>
                         <Input
+                            id="entries-start"
                             type="date"
-                            label="Data Inicial"
+                            label="Emitida a partir de"
                             value={startDate}
                             onChange={e => setStartDate(e.target.value)}
                             className="bg-white"
                         />
                         <Input
+                            id="entries-end"
                             type="date"
-                            label="Data Final"
+                            label="Emitida até"
                             value={endDate}
                             onChange={e => setEndDate(e.target.value)}
                             className="bg-white"
@@ -1466,19 +1426,28 @@ const ProductEntries: React.FC = () => {
             
             <div className="px-1"><PageBar page={pg.page} totalPages={pg.totalPages} perPage={pg.perPage} total={pg.total} onPageChange={goToPage} label="notas" /></div>
 
+            {filteredEntries.length === 0 && (
+                <Card>
+                    {productEntries.length
+                        ? <EmptyState title="Nenhuma entrada encontrada" description="Ajuste a busca, o fornecedor ou o período." action={<Button variant="outline" onClick={clearFilters}>Limpar filtros</Button>} />
+                        : <EmptyState title="Nenhuma entrada lançada ainda" description="Importe o XML da NF-e ou lance a nota manualmente: os produtos entram no estoque na hora." icon={<IconFile className="h-7 w-7" />}
+                            action={<Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddForm}>Entrada manual</Button>} />}
+                </Card>
+            )}
+
             {/* Tabela (telas grandes) */}
-            <div className="hidden lg:block">
+            <div className={filteredEntries.length ? 'hidden lg:block' : 'hidden'}>
                 <Card>
                     <div className="overflow-x-auto">
                         <table className="min-w-full">
                             <thead>
                                 <tr className="bg-primary-900/5 border-b border-gray-200">
-                                    <th scope="col" className="w-12 px-4 py-3"></th>
-                                    <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Nota Fiscal</th>
+                                    <th scope="col" className="w-12 px-4 py-3"><span className="sr-only">Detalhes</span></th>
+                                    <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Nota fiscal</th>
                                     <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Fornecedor</th>
-                                    <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Data Emissão</th>
+                                    <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Emissão</th>
                                     <th scope="col" className="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">Itens / Qtd.</th>
-                                    <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase tracking-wider">Valor Total</th>
+                                    <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase tracking-wider">Valor total</th>
                                     <th scope="col" className="px-4 py-3 text-right text-xs font-bold text-gray-600 uppercase tracking-wider">Ações</th>
                                 </tr>
                             </thead>
@@ -1503,7 +1472,7 @@ const ProductEntries: React.FC = () => {
                                                     className={`p-1.5 rounded-lg transition-colors ${
                                                         isExpanded ? 'bg-primary-100 text-primary-700' : 'text-gray-400 hover:bg-gray-200 hover:text-gray-600'
                                                     }`}
-                                                    title={isExpanded ? 'Recolher detalhes' : 'Ver detalhes'}
+                                                    title={isExpanded ? 'Recolher detalhes' : 'Ver detalhes'} aria-label={isExpanded ? 'Recolher detalhes' : 'Ver detalhes'} aria-expanded={isExpanded}
                                                 >
                                                     <ChevronDownIcon isOpen={isExpanded} />
                                                 </button>
@@ -1603,13 +1572,7 @@ const ProductEntries: React.FC = () => {
                                         )}
                                     </React.Fragment>
                                 )})}
-                                {filteredEntries.length === 0 && (
-                                    <tr>
-                                        <td colSpan={7} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Nenhuma entrada encontrada para os filtros selecionados.
-                                        </td>
-                                    </tr>
-                                )}
+
                             </tbody>
                         </table>
                     </div>
@@ -1712,11 +1675,7 @@ const ProductEntries: React.FC = () => {
                             )}
                         </Card>
                     );
-                }) : (
-                    <Card className="p-6 text-center text-gray-400 md:col-span-2">
-                        <p className="font-medium">Nenhuma entrada encontrada para os filtros selecionados.</p>
-                    </Card>
-                )}
+                }) : null}
             </div>
 
             <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={goToPage} itemsPerPage={pg.perPage} totalItems={pg.total} onPerPageChange={setEntriesPerPage} />

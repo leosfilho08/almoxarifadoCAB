@@ -10,6 +10,9 @@ import { regenerateSectorToken } from '../lib/api';
 import { printHtml, escapeHtml } from '../lib/print';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { PageHeader, EmptyState } from '../components/ui/Common';
+import { IconBuilding, IconPlus, IconPrint, IconEdit, IconTrash, IconRefresh } from '../components/ui/Icons';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 
 const SectorForm: React.FC<{ sector?: Sector; onSave: (sector: Omit<Sector, 'id'> | Sector) => Promise<void>; onCancel: () => void; }> = ({ sector, onSave, onCancel }) => {
     const [name, setName] = useState(sector?.name || '');
@@ -27,10 +30,10 @@ const SectorForm: React.FC<{ sector?: Sector; onSave: (sector: Omit<Sector, 'id'
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <Input label="Nome do Setor" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} />
+            <Input id="sector-name" label="Nome do setor" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving} autoFocus placeholder="Ex.: Secretaria" />
             <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
-                <Button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar'}</Button>
+                <Button type="submit" loading={isSaving}>Salvar</Button>
             </div>
         </form>
     );
@@ -73,7 +76,7 @@ const DeleteConfirmationModal: React.FC<{
     };
 
     return (
-        <Modal isOpen={!!sector} onClose={onClose} title="Confirmar Exclusão">
+        <Modal isOpen={!!sector} onClose={onClose} title="Excluir setor?">
             <div className="space-y-4">
                 <p className="text-gray-800">
                     Tem certeza que deseja excluir permanentemente o setor <strong>{sector.name}</strong>?
@@ -113,13 +116,14 @@ const DeleteConfirmationModal: React.FC<{
 
 const Sectors: React.FC = () => {
     const { sectors, addSector, updateSector, deleteSector, refresh } = useData();
+    const confirm = useConfirm();
     const qrBase = useQrBaseUrl();
     const [gerando, setGerando] = useState('');
 
     /** Cartaz A4 com o QR Code para o funcionário pedir material sem senha. */
     const imprimirCartaz = async (sector: any) => {
         const token = (sector as any).requestToken;
-        if (!token) { toast.error('Este setor ainda não tem código. Clique em "Novo código".'); return; }
+        if (!token) { toast.error('Este setor ainda não tem código. Clique em "Gerar novo QR".'); return; }
         const url = `${qrBase.base}/solicitar/${token}`;
         const qr = await qrDataUrl(url, 900);
         printHtml({
@@ -142,7 +146,11 @@ const Sectors: React.FC = () => {
     };
 
     const novoCodigo = async (sector: any) => {
-        if (!window.confirm(`Gerar um código novo para "${sector.name}"? Os cartazes antigos deixarão de funcionar.`)) return;
+        const ok = await confirm({
+            title: 'Gerar novo QR?', confirmText: 'Gerar novo QR', danger: true,
+            message: <>O QR do setor <b>{sector.name}</b> será trocado. <b>Os cartazes já impressos deixam de funcionar</b> — use se um cartaz vazou ou foi retirado do setor, e imprima o novo em seguida.</>,
+        });
+        if (!ok) return;
         setGerando(sector.id);
         try {
             await regenerateSectorToken(sector.id);
@@ -180,44 +188,50 @@ const Sectors: React.FC = () => {
         setIsModalOpen(true);
     };
 
-    return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-800">Setores</h1>
-                    <p className="text-sm text-gray-500">Imprima o cartaz com QR e fixe no setor: o funcionário pede material pelo celular, sem senha.</p>
-                </div>
-                <Button onClick={openAddModal}>Novo Setor</Button>
-            </div>
+    const iconBtn = 'inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition-colors';
 
-            <div className={`rounded-2xl border px-4 py-3 text-sm ${qrBase.isLocal ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+    return (
+        <div>
+            <PageHeader title="Setores solicitantes" icon={<IconBuilding />}
+                subtitle="Imprima o cartaz com QR e fixe no setor: o funcionário pede material pelo celular, sem senha."
+                actions={<Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddModal}>Novo setor</Button>} />
+
+            <div role="status" className={`mb-5 rounded-2xl border px-4 py-3 text-sm ${qrBase.isLocal ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
                 {qrBase.isLocal ? (
                     <>
                         <b>Atenção:</b> o endereço atual do QR é <span className="font-mono">{qrBase.base}</span>, que só funciona neste computador.
                         Os cartazes impressos agora <b>não abririam no celular</b>. Ajuste em <b>Etiquetas → Alterar</b> ou defina <span className="font-mono">PUBLIC_URL</span> no servidor antes de imprimir.
                     </>
                 ) : (
-                    <>Os cartazes vão apontar para <span className="font-mono">{qrBase.base}/solicitar/…</span> — acessível pelos celulares na rede do colégio.</>
+                    <>Os cartazes vão apontar para <span className="font-mono break-all">{qrBase.base}/solicitar/…</span> — acessível pelos celulares na rede do colégio.</>
                 )}
             </div>
-            
+
             <Card>
-                <ul className="divide-y divide-gray-200">
-                    {sectors.map(sector => (
-                        <li key={sector.id} className="p-4 flex flex-wrap justify-between items-center gap-2">
-                            <span className="text-gray-800 font-medium">{sector.name}</span>
-                            <div className="flex flex-wrap gap-2">
-                                <Button variant="outline" className="px-2 py-1 text-xs" onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
-                                <Button variant="ghost" className="px-2 py-1 text-xs" loading={gerando === sector.id} onClick={() => novoCodigo(sector)}>Novo código</Button>
-                                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => openEditModal(sector)}>Editar</Button>
-                                <Button variant="danger" className="px-2 py-1 text-xs" onClick={() => setDeletingSector(sector)}>Excluir</Button>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                {sectors.length === 0 ? (
+                    <EmptyState title="Nenhum setor cadastrado" description="Cadastre os setores que pedem material (Secretaria, Biblioteca...)." icon={<IconBuilding className="h-7 w-7" />}
+                        action={<Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddModal}>Novo setor</Button>} />
+                ) : (
+                    <ul className="divide-y divide-gray-100">
+                        {sectors.map(sector => (
+                            <li key={sector.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+                                <span className="font-semibold text-gray-900">{sector.name}</span>
+                                <div className="flex flex-wrap items-center gap-1">
+                                    <Button size="sm" variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
+                                    <button onClick={() => novoCodigo(sector)} disabled={gerando === sector.id} className={`${iconBtn} hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50`}
+                                        title="Gerar novo QR (invalida os cartazes impressos)" aria-label={`Gerar novo QR para ${sector.name}`}>
+                                        <IconRefresh className={`h-4 w-4 ${gerando === sector.id ? 'animate-spin' : ''}`} />
+                                    </button>
+                                    <button onClick={() => openEditModal(sector)} className={`${iconBtn} hover:bg-gray-100 hover:text-primary-700`} title="Editar" aria-label={`Editar ${sector.name}`}><IconEdit className="h-4 w-4" /></button>
+                                    <button onClick={() => setDeletingSector(sector)} className={`${iconBtn} hover:bg-red-50 hover:text-red-600`} title="Excluir" aria-label={`Excluir ${sector.name}`}><IconTrash className="h-4 w-4" /></button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </Card>
 
-            <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSector ? 'Editar Setor' : 'Adicionar Setor'}>
+            <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSector ? 'Editar setor' : 'Novo setor'}>
                 <SectorForm sector={editingSector} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />
             </Modal>
 

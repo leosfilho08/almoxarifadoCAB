@@ -1,8 +1,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
-import { useDebounced } from '../components/ui/Common';
-import { IconSearch } from '../components/ui/Icons';
+import { useDebounced, PageHeader, EmptyState } from '../components/ui/Common';
+import { IconSearch, IconTruck, IconPlus, IconEdit, IconTrash } from '../components/ui/Icons';
 import { normalize } from '../lib/format';
 import { useData } from '../context/DataContext';
 import type { Supplier } from '../types';
@@ -53,7 +53,7 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
         <form onSubmit={handleSubmit} className="space-y-6">
             <div className="bg-gray-50/50 p-4 rounded-lg border border-gray-100 space-y-4">
                 <h4 className="text-xs font-bold text-primary-700 uppercase tracking-wider flex items-center gap-2">
-                    <IconBuilding /> Dados do Fornecedor
+                    <IconBuilding /> Dados do fornecedor
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="md:col-span-2">
@@ -147,7 +147,7 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
                             Salvando...
                         </>
                     ) : (
-                        'Salvar Registro'
+                        'Salvar fornecedor'
                     )}
                 </Button>
             </div>
@@ -269,71 +269,59 @@ const Suppliers: React.FC = () => {
         setIsModalOpen(true);
     };
 
-    return (
-        <div className="space-y-6">
-            <div className="flex flex-wrap justify-between items-center gap-3">
-                <h1 className="text-2xl font-bold text-gray-800">Fornecedores</h1>
-                <Button onClick={openAddModal} className="shadow-lg shadow-blue-200">
-                    <span className="flex items-center gap-2">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                        Novo Fornecedor
-                    </span>
-                </Button>
-            </div>
+    const iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors';
 
-            <Card className="p-3 sm:p-4 space-y-3">
+    return (
+        <div>
+            <PageHeader title="Fornecedores" subtitle="Cadastro usado nas entradas por nota fiscal e cupom." icon={<IconTruck />}
+                actions={<Button onClick={openAddModal} icon={<IconPlus className="h-4 w-4" />}>Novo fornecedor</Button>} />
+
+            <Card className="p-3 sm:p-4 space-y-3 mb-5">
                 <Input placeholder="Buscar por nome, fantasia, CNPJ, contato ou e-mail..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar fornecedor" />
                 <PageBar page={pg.page} totalPages={pg.totalPages} perPage={pg.perPage} total={pg.total} onPageChange={pg.setPage} label="fornecedores" />
-                {!filteredSuppliers.length && <p className="py-6 text-center text-sm text-gray-500">Nenhum fornecedor encontrado.</p>}
             </Card>
 
-            {/* Desktop Table View */}
+            {!filteredSuppliers.length ? (
+                <Card>
+                    {sortedSuppliers.length
+                        ? <EmptyState title="Nenhum fornecedor encontrado" description="Confira a grafia ou busque pelo CNPJ." />
+                        : <EmptyState title="Nenhum fornecedor cadastrado" description="Cadastre aqui ou direto na entrada de nota fiscal (pelo CNPJ)." icon={<IconTruck className="h-7 w-7" />}
+                            action={<Button onClick={openAddModal} icon={<IconPlus className="h-4 w-4" />}>Cadastrar fornecedor</Button>} />}
+                </Card>
+            ) : (<>
+            {/* Computador: tabela */}
             <div className="hidden lg:block">
-                <Card className="overflow-hidden border-none shadow-sm ring-1 ring-gray-100">
-                    <table className="min-w-full divide-y divide-gray-100 table-fixed">
-                        <thead className="bg-gray-50/80">
+                <Card>
+                    <table className="table-base table-fixed">
+                        <thead>
                             <tr>
-                                <th scope="col" className="w-1/4 px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Identificação</th>
-                                <th scope="col" className="w-1/4 px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Contato</th>
-                                <th scope="col" className="w-1/4 px-4 py-3 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Canais Digitais</th>
-                                <th scope="col" className="w-1/4 px-4 py-3 text-right text-[10px] font-bold text-gray-400 uppercase tracking-widest">Gerenciamento</th>
+                                <th scope="col" className="w-1/3">Fornecedor</th>
+                                <th scope="col" className="w-1/4">Contato</th>
+                                <th scope="col">E-mail</th>
+                                <th scope="col" className="w-28 !text-right">Ações</th>
                             </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-gray-50">
+                        <tbody className="divide-y divide-gray-100">
                             {pg.pageItems.map(supplier => (
-                                <tr key={supplier.id} className="hover:bg-blue-50/40 transition-colors group">
-                                    <td className="px-4 py-4">
-                                        <div className="text-sm font-bold text-gray-800 truncate" title={supplier.name}>{supplier.tradeName || supplier.name}</div>
-                                        {supplier.tradeName && <div className="text-xs text-gray-500 truncate" title={supplier.name}>{supplier.name}</div>}
-                                        <div className="text-[10px] text-gray-400 font-mono mt-0.5">{supplier.cnpj || 'CNPJ não informado'}</div>
+                                <tr key={supplier.id}>
+                                    <td>
+                                        <div className="text-sm font-bold text-gray-900 truncate" title={supplier.name}>{supplier.tradeName || supplier.name}</div>
+                                        {supplier.tradeName && <div className="text-xs text-gray-600 truncate" title={supplier.name}>{supplier.name}</div>}
+                                        <div className="text-xs text-gray-600 font-mono mt-0.5">{supplier.cnpj || 'CNPJ não informado'}</div>
                                     </td>
-                                    <td className="px-4 py-4">
-                                        <div className="text-sm text-gray-600 font-medium">{supplier.contactPerson}</div>
-                                        <div className="flex items-center gap-1.5 mt-0.5">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                                            <div className="text-xs text-primary-600 font-bold">{supplier.phone}</div>
-                                        </div>
+                                    <td>
+                                        <div className="text-sm text-gray-700 font-medium">{supplier.contactPerson || '—'}</div>
+                                        {supplier.phone && <div className="text-xs text-gray-600 mt-0.5">{supplier.phone}</div>}
                                     </td>
-                                    <td className="px-4 py-4 overflow-hidden">
-                                        <div className="text-xs text-gray-500 truncate hover:text-primary-700 transition-colors flex items-center gap-2" title={supplier.email}>
-                                            <IconMail />
-                                            {supplier.email}
-                                        </div>
+                                    <td className="overflow-hidden">
+                                        <div className="text-sm text-gray-600 truncate" title={supplier.email}>{supplier.email || '—'}</div>
                                     </td>
-                                    <td className="px-4 py-4 whitespace-nowrap text-right space-x-1">
-                                        <button 
-                                            onClick={() => openEditModal(supplier)}
-                                            className="p-2 text-gray-400 hover:text-primary-600 hover:bg-blue-50 rounded-lg transition-all"
-                                            title="Editar"
-                                        >
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg>
+                                    <td className="whitespace-nowrap text-right">
+                                        <button onClick={() => openEditModal(supplier)} className={`${iconBtn} hover:bg-gray-100 hover:text-primary-700`} title="Editar" aria-label={`Editar ${supplier.tradeName || supplier.name}`}>
+                                            <IconEdit className="h-4 w-4" />
                                         </button>
-                                        <button 
-                                            onClick={() => setDeletingSupplier(supplier)}
-                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                            title="Excluir"
-                                        >
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                        <button onClick={() => setDeletingSupplier(supplier)} className={`${iconBtn} hover:bg-red-50 hover:text-red-600`} title="Excluir" aria-label={`Excluir ${supplier.tradeName || supplier.name}`}>
+                                            <IconTrash className="h-4 w-4" />
                                         </button>
                                     </td>
                                 </tr>
@@ -343,42 +331,37 @@ const Suppliers: React.FC = () => {
                 </Card>
             </div>
 
-            {/* Mobile/Tablet View */}
+            {/* Celular e tablet: cartões */}
             <div className="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
                 {pg.pageItems.map(supplier => (
-                    <Card key={supplier.id} className="p-4 relative">
-                        <div className="flex justify-between items-start mb-4">
-                            <div>
+                    <Card key={supplier.id} className="p-4">
+                        <div className="flex justify-between items-start gap-2 mb-3">
+                            <div className="min-w-0">
                                 <h3 className="font-bold text-gray-900 break-words">{supplier.tradeName || supplier.name}</h3>
-                                {supplier.tradeName && <p className="text-xs text-gray-500 break-words">{supplier.name}</p>}
-                                <p className="text-[10px] text-gray-400 font-mono">{supplier.cnpj || 'Sem CNPJ'}</p>
+                                {supplier.tradeName && <p className="text-xs text-gray-600 break-words">{supplier.name}</p>}
+                                <p className="text-xs text-gray-600 font-mono">{supplier.cnpj || 'Sem CNPJ'}</p>
                             </div>
-                            <div className="flex gap-1">
-                                <button onClick={() => openEditModal(supplier)} className="p-2 bg-gray-50 rounded-lg text-primary-600"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg></button>
-                                <button onClick={() => setDeletingSupplier(supplier)} className="p-2 bg-gray-50 rounded-lg text-red-600"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                            <div className="flex shrink-0">
+                                <button onClick={() => openEditModal(supplier)} className={`${iconBtn} h-10 w-10 hover:bg-gray-100`} aria-label={`Editar ${supplier.tradeName || supplier.name}`}><IconEdit className="h-4 w-4" /></button>
+                                <button onClick={() => setDeletingSupplier(supplier)} className={`${iconBtn} h-10 w-10 hover:bg-red-50 hover:text-red-600`} aria-label={`Excluir ${supplier.tradeName || supplier.name}`}><IconTrash className="h-4 w-4" /></button>
                             </div>
                         </div>
-                        <div className="space-y-2 border-t pt-3">
-                            <div className="flex items-center gap-2 text-xs text-gray-600">
-                                <IconUser /> {supplier.contactPerson}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-primary-700 font-bold">
-                                <IconPhone /> {supplier.phone}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-gray-500 italic">
-                                <IconMail /> {supplier.email}
-                            </div>
+                        <div className="space-y-2 border-t border-gray-100 pt-3">
+                            {supplier.contactPerson && <div className="flex items-center gap-2 text-xs text-gray-700"><IconUser /> {supplier.contactPerson}</div>}
+                            {supplier.phone && <a href={`tel:${supplier.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-xs font-bold text-primary-700"><IconPhone /> {supplier.phone}</a>}
+                            {supplier.email && <a href={`mailto:${supplier.email}`} className="flex items-center gap-2 text-xs text-gray-700 break-all"><IconMail /> {supplier.email}</a>}
                         </div>
                     </Card>
                 ))}
             </div>
+            </>)}
 
             <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} onPerPageChange={setPerPage} perPageOptions={[25, 50, 100]} />
 
             <Modal 
                 isOpen={isModalOpen} 
                 onClose={() => setIsModalOpen(false)} 
-                title={editingSupplier ? 'Atualizar Fornecedor' : 'Cadastrar Novo Fornecedor'}
+                title={editingSupplier ? 'Editar fornecedor' : 'Novo fornecedor'}
             >
                 <SupplierForm supplier={editingSupplier} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />
             </Modal>

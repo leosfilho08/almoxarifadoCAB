@@ -11,7 +11,8 @@ import { SignaturePad, SignaturePadHandle } from '../SignaturePad';
 import { markOrderDelivered, confirmReceiptAtCounter } from '../../lib/api';
 import { useQrBaseUrl } from '../../lib/publicUrl';
 import { qrDataUrl } from '../../lib/qr';
-import { shortId, dateTimeBR } from '../../lib/format';
+import { dateTimeBR, plural } from '../../lib/format';
+import { orderNo } from '../../lib/orders';
 
 /**
  * Entrega sem papel: o almoxarife marca a entrega e o recebimento é confirmado
@@ -71,8 +72,8 @@ export const DeliveryModal: React.FC<{ order: Order | null; onClose: () => void 
     };
 
     return (
-        <Modal isOpen onClose={onClose} size="md" title={`Entrega do pedido #${shortId(order.id)}`}
-            subtitle={`${order.sectorId?.name || ''} · ${order.items.length} item(ns)`}
+        <Modal isOpen onClose={onClose} size="md" title={`Entrega do pedido ${orderNo(order)}`}
+            subtitle={`${order.sectorId?.name || ''} · ${plural(order.items.length, 'item', 'itens')}`}
             footer={<div className="flex justify-end gap-2"><Button variant={confirmado ? 'primary' : 'secondary'} onClick={onClose}>{confirmado ? 'Concluir' : 'Fechar'}</Button></div>}>
             {confirmado ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">

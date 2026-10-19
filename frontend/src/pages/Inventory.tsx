@@ -10,6 +10,7 @@ import { Badge } from '../components/ui/Badge';
 import { PageHeader, EmptyState, StatCard, Segmented, Spinner, useDebounced } from '../components/ui/Common';
 import { IconCheck, IconPlus, IconSearch, IconAlert, IconPrint, IconDownload, IconBox, IconX } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { brl, dateTimeBR, normalize, num, round2 } from '../lib/format';
 import { isFractionable, perPack } from '../lib/units';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
@@ -33,6 +34,7 @@ const diferencaEmbalagens = (item: StockCountItem) => {
 const Inventory: React.FC = () => {
     const { user } = useAuth();
     const { categories, refresh } = useData();
+    const confirm = useConfirm();
     const podeAplicar = hasPermission(user as any, PERMISSIONS.INVENTORY_APPLY as any);
 
     const [contagens, setContagens] = useState<StockCountDoc[]>([]);
@@ -177,7 +179,7 @@ const Inventory: React.FC = () => {
                                 <input ref={codigoRef} className="field lg:col-span-4 font-mono" placeholder="Bipe o código de barras" inputMode="numeric"
                                     onKeyDown={(e) => { if (e.key === 'Enter') { porCodigo((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; } }} aria-label="Código de barras" />
                                 <div className="lg:col-span-3">
-                                    <Segmented value={filtro} onChange={setFiltro} className="w-full overflow-x-auto" options={[
+                                    <Segmented value={filtro} onChange={setFiltro} className="w-full" options={[
                                         { value: 'pendentes', label: 'A contar' }, { value: 'divergentes', label: 'Divergentes' },
                                         { value: 'ok', label: 'Conferem' }, { value: 'todos', label: 'Todos' },
                                     ]} />
@@ -248,7 +250,10 @@ const Inventory: React.FC = () => {
                             </p>
                             <div className="flex gap-2">
                                 <Button variant="ghost" className="text-red-600" icon={<IconX className="h-4 w-4" />}
-                                    onClick={async () => { if (window.confirm('Cancelar esta contagem? Nada será ajustado.')) { await cancelStockCount(atual.id); await carregar(); } }}>Cancelar contagem</Button>
+                                    onClick={async () => {
+                                        if (!(await confirm({ title: 'Cancelar esta contagem?', message: 'O que já foi contado será descartado e nada será ajustado no estoque.', danger: true, confirmText: 'Cancelar contagem', cancelText: 'Voltar' }))) return;
+                                        await cancelStockCount(atual.id); await carregar();
+                                    }}>Cancelar contagem</Button>
                                 <Button variant="success" icon={<IconCheck className="h-4 w-4" />} loading={aplicando} disabled={!podeAplicar || !resumo.contados} onClick={() => setConfirmar(true)}>
                                     Conciliar e ajustar estoque
                                 </Button>
