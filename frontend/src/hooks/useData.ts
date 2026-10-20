@@ -49,7 +49,7 @@ const CRITICAL_KEYS: CollectionKey[] = ['products', 'orders', 'sectors', 'catego
 export const RECENT_ORDER_DAYS = 120;
 const recentSince = () => new Date(Date.now() - RECENT_ORDER_DAYS * 864e5);
 const isRecentOrder = (o: Order, since: Date) => o.status === OrderStatus.Pending
-    || [o.createdAt, o.authorizedAt, o.deniedAt, o.itemsUpdatedAt, o.deliveredAt, o.receipt?.confirmedAt, ...(o.returns || []).map((r) => r.returnedAt)]
+    || [o.createdAt, o.authorizedAt, o.deniedAt, o.itemsUpdatedAt, o.deliveredAt, o.stockReleasedAt, o.receipt?.confirmedAt, ...(o.returns || []).map((r) => r.returnedAt)]
         .some((d) => d && new Date(d) >= since);
 /** Junta a janela recente recém-baixada com o histórico antigo já em memória. */
 const mergeOrders = (current: Order[], fresh: Order[], since: Date) => {

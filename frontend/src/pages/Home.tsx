@@ -14,7 +14,7 @@ import { StatCard, EmptyState, Spinner } from '../components/ui/Common';
 import { IconBox, IconClipboard, IconAlert, IconBuilding, IconEdit, IconCart, IconCheck, IconX, IconArrowUp, IconArrowDown, IconChevronRight, IconClock } from '../components/ui/Icons';
 import { brl, dateTimeBR, plural } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
-import { describeItem, describeStock, qtyUnit, toPackQty } from '../lib/units';
+import { describeItem, describeStock, qtyUnit, toPackQty, saiuDoEstoque, dataDaSaida } from '../lib/units';
 import { orderNo, shortItems } from '../lib/orders';
 import { stockStatus, minStockOf } from '../lib/stock';
 import { UnitType } from '../types';
@@ -51,7 +51,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
 
     const active = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending), [orders]);
-    // Mesma regra da tela Produtos (estoque mínimo do produto ou limite padrão)
+    // Mesma regra da tela Produtos e da lista de compras (ponto de reposição do produto ou limite padrão)
     const { low, out } = useMemo(() => {
         const low = active.filter((p) => stockStatus(p, threshold) === 'low');
         const out = active.filter((p) => stockStatus(p, threshold) === 'out');
@@ -86,7 +86,8 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
             acc.set(id, cur);
         };
         for (const o of orders) {
-            if (o.status !== OrderStatus.Authorized || new Date(o.authorizedAt || o.createdAt).getTime() < since) continue;
+            // Pedido com reserva só sai do estoque na entrega
+            if (!saiuDoEstoque(o) || dataDaSaida(o).getTime() < since) continue;
             o.items.forEach((i) => add(i, 1));
         }
         // desconta devoluções (material que voltou ao estoque)
@@ -144,7 +145,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
                 <StatCard title="Produtos ativos" value={active.length} description={`Estoque avaliado em ${brl(stockValue)}`} icon={<IconBox />} onClick={() => goProducts('all')} />
                 <StatCard title="Pedidos pendentes" value={pending.length} description="Aguardando autorização" icon={<IconClipboard />} tone="amber" onClick={() => setActiveView('orders')} />
                 <StatCard title="Estoque baixo" value={low.length} icon={<IconAlert />} tone="rose" onClick={() => goProducts('low')}
-                    description={<>No mínimo ou abaixo{out.length ? <> · <b className="text-rose-700">{out.length} sem estoque</b></> : null}</>}
+                    description={<>No ponto de reposição ou abaixo{out.length ? <> · <b className="text-rose-700">{out.length} sem estoque</b></> : null}</>}
                     action={podeAjustarLimite ? (
                         <button type="button" title="Alterar o limite padrão" aria-label="Alterar o limite padrão de estoque baixo"
                             onClick={() => { setDraft(String(threshold)); setModal(true); }}
@@ -172,20 +173,20 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
                     ) : <EmptyState title="Tudo em dia" description="Nenhum pedido aguardando autorização." icon={<IconCheck className="h-7 w-7" />} />}
                 </Card>
                 <Card>
-                    <CardHeader title="Produtos para repor" subtitle={`Zerados ou no estoque mínimo (padrão: ${threshold})`} actions={<Button size="sm" variant="ghost" onClick={() => goProducts('low')}>Ver produtos</Button>} />
+                    <CardHeader title="Produtos para repor" subtitle={`Zerados ou no ponto de reposição (geral: ${threshold})`} actions={<Button size="sm" variant="ghost" onClick={() => goProducts('low')}>Ver produtos</Button>} />
                     {toRestock.length ? (
                         <ul className="divide-y divide-gray-100">
                             {toRestock.slice(0, 10).map((p) => (
                                 <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3">
                                     <span className="min-w-0">
                                         <span className="block truncate text-sm text-gray-800">{p.name}</span>
-                                        <span className="block text-xs text-gray-600">mínimo: {qtyUnit(minStockOf(p, threshold), p.unit)}</span>
+                                        <span className="block text-xs text-gray-600">repor em: {qtyUnit(minStockOf(p, threshold), p.unit)}</span>
                                     </span>
                                     <span className={`chip shrink-0 normal-case tracking-normal ${p.quantity === 0 && !p.looseQuantity ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}`}>{describeStock(p)}</span>
                                 </li>
                             ))}
                         </ul>
-                    ) : <EmptyState title="Estoque saudável" description="Nenhum produto zerado ou no mínimo." icon={<IconCheck className="h-7 w-7" />} />}
+                    ) : <EmptyState title="Estoque saudável" description="Nenhum produto zerado ou no ponto de reposição." icon={<IconCheck className="h-7 w-7" />} />}
                 </Card>
             </div>
 
@@ -219,9 +220,9 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setModal(false)} disabled={saving}>Cancelar</Button><Button onClick={saveThreshold} loading={saving}>Salvar</Button></div>}>
                 <div className="space-y-3">
                     <Input id="low-stock-default" label="Alertar quando o estoque chegar a:" type="number" min="0" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus
-                        hint="Vale para os produtos sem estoque mínimo próprio. Use 0 para não alertar." />
+                        hint="Vale para os produtos sem ponto de reposição próprio, aqui e na lista de compras. Use 0 para não alertar." />
                     <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
-                        Dica: produtos que saem em ritmos diferentes merecem limites diferentes — defina o <b>estoque mínimo</b> no cadastro de cada produto (Produtos → Editar).
+                        Dica: produtos que saem em ritmos diferentes merecem limites diferentes — defina o <b>ponto de reposição</b> no cadastro de cada produto (Produtos → Editar).
                         O limite fica salvo no servidor e vale para todos os computadores.
                     </p>
                 </div>

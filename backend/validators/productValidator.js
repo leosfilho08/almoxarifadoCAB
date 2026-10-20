@@ -11,11 +11,11 @@ const productSchema = Joi.object({
     quantity: Joi.number().integer().min(0).required(),
     unit: Joi.string().required(),
     price: Joi.number().min(0).optional(),
+    reorderPoint: Joi.number().min(0).allow(null, '').optional(),
     barcode: Joi.string().allow('').max(20).optional(),
     fractionUnit: Joi.string().allow('').max(40).optional(),
     unitsPerPack: Joi.number().integer().min(1).max(100000).optional(),
     looseQuantity: Joi.number().integer().min(0).optional(),
-    minStock: Joi.number().min(0).max(1000000).allow(null).optional(),
 });
 
 module.exports = { productSchema };

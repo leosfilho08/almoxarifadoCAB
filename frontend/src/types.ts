@@ -6,6 +6,8 @@ export enum Role {
 export interface User {
     /** Permissões efetivas do papel (vêm do login) */
     permissions?: string[];
+    /** Senha padrão/fraca: a interface obriga a troca antes de continuar */
+    mustChangePassword?: boolean;
     id: string;
     name: string;
     username: string;
@@ -22,6 +24,12 @@ export interface Product {
     unit: string;
     price?: number;
     isActive?: boolean;
+    /** Ponto de reposição (na unidade de estoque); vazio = limite geral */
+    reorderPoint?: number | null;
+    /** Foto do produto (600×600) e miniatura (200×200) */
+    photo?: { url?: string; thumbUrl?: string; source?: string; sizeKB?: number; updatedAt?: string };
+    /** Reservado para pedidos autorizados não retirados (unidades básicas) */
+    reservedUnits?: number;
     /** Código de barras (EAN/GTIN) — permite lançar com leitor */
     barcode?: string;
     /** Retirada fracionada: unidade menor (ex.: "Folha") */
@@ -30,8 +38,6 @@ export interface Product {
     unitsPerPack?: number;
     /** Frações avulsas de embalagens já abertas */
     looseQuantity?: number;
-    /** Estoque mínimo (ponto de reposição). Vazio = usa o limite padrão do sistema. */
-    minStock?: number | null;
 }
 
 export interface Sector {
@@ -90,6 +96,8 @@ export interface Order {
     receiptToken?: string;
     receipt?: { confirmedAt: Date; confirmedByName: string; method: 'qr' | 'assinatura' | 'balcao'; signature?: string };
     origin?: 'sistema' | 'qr';
+    stockMode?: 'reserva' | 'baixa_na_aprovacao';
+    stockReleasedAt?: Date;
     requesterName?: string;
     requesterContact?: string;
 }
@@ -127,6 +135,8 @@ export interface ProductEntryItem {
     productId: Product; // Será populado
     quantity: number;
     price: number;
+    /** 'fraction' = comprado na unidade menor (ex.: gramas de um produto cuja unidade é Quilo) */
+    unitType?: UnitType;
 }
 
 export interface ProductEntry {

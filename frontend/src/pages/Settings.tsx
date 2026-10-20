@@ -5,6 +5,9 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader, Segmented } from '../components/ui/Common';
+import { BackupStatusCard } from '../components/BackupStatusCard';
+import { EmailReportCard } from '../components/EmailReportCard';
+import { DataFolderCard } from '../components/DataFolderCard';
 import { ThemeSelector } from '../components/ThemeToggle';
 import { IconSettings, IconDownload, IconUpload, IconRefresh, IconFile, IconBuilding, IconCheck, IconAlert } from '../components/ui/Icons';
 import { getDbStatus } from '../lib/api';
@@ -28,7 +31,7 @@ const StockSettingsCard: React.FC = () => {
     };
     return (
         <Card>
-            <CardHeader title="Estoque baixo" subtitle="Limite padrão para o alerta (produtos sem estoque mínimo próprio)" />
+            <CardHeader title="Estoque baixo" subtitle="Limite geral do alerta e da lista de compras (produtos sem ponto de reposição próprio)" />
             <div className="flex items-end gap-2 p-5">
                 <Input id="settings-low-stock" containerClassName="flex-1" label="Alertar quando chegar a" type="number" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
                 <Button onClick={save} loading={saving} disabled={!changed}>Salvar</Button>
@@ -93,6 +96,9 @@ const Settings: React.FC = () => {
     return (
         <div className="space-y-6">
             <PageHeader title="Backup e configurações" subtitle="Aparência, cópias de segurança, restauração do MongoDB e importação da planilha patrimonial." icon={<IconSettings />} />
+            <BackupStatusCard />
+            <DataFolderCard />
+            <EmailReportCard />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="space-y-6">

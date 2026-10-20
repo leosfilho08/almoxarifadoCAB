@@ -35,8 +35,21 @@ const PublicRequestView: React.FC = () => {
     }, [catalog, busca]);
 
     const escolhidos = Object.values(itens).filter((i) => i.quantity > 0);
-    const setQtd = (id: string, quantity: number, unitType: 'pack' | 'fraction' = 'pack') =>
-        setItens((prev) => ({ ...prev, [id]: { productId: id, quantity: Math.max(0, quantity), unitType } }));
+
+    /** Quanto ainda é possível pedir deste produto, na unidade escolhida. */
+    const limite = (p: PublicCatalog['products'][number], unitType: 'pack' | 'fraction') =>
+        unitType === 'fraction' ? p.availableFractions : p.availablePacks;
+
+    const setQtd = (id: string, quantity: number, unitType: 'pack' | 'fraction' = 'pack') => {
+        const p = catalog?.products.find((x) => x.id === id);
+        const max = p ? limite(p, unitType) : quantity;
+        const valor = Math.max(0, Math.min(quantity, max));
+        if (p && quantity > max) {
+            setErro(`${p.name}: só há ${max} ${unitType === 'fraction' ? p.fractionUnit : p.unit} em estoque.`);
+            window.setTimeout(() => setErro(''), 4000);
+        }
+        setItens((prev) => ({ ...prev, [id]: { productId: id, quantity: valor, unitType } }));
+    };
 
     const enviar = async () => {
         const partes = nome.trim().split(/\s+/).filter((p) => p.length > 1);
@@ -133,22 +146,35 @@ const PublicRequestView: React.FC = () => {
                 <ul className="space-y-2">
                     {lista.map((p) => {
                         const atual = itens[p.id]?.quantity || 0;
-                        const unidade = itens[p.id]?.unitType === 'fraction' ? p.fractionUnit : p.unit;
+                        const unidadeEscolhida = itens[p.id]?.unitType || 'pack';
+                        const unidade = unidadeEscolhida === 'fraction' ? p.fractionUnit : p.unit;
+                        const max = limite(p, unidadeEscolhida as 'pack' | 'fraction');
+                        const noLimite = atual >= max;
                         return (
                             <li key={p.id} className={`rounded-2xl border bg-white p-3 ${atual ? 'border-primary-400 ring-1 ring-primary-200' : 'border-gray-200'}`}>
                                 <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
+                                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
+                                        {p.thumbUrl
+                                            ? <img src={p.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+                                            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-600" aria-hidden="true">sem foto</div>}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
                                         <p className="font-bold text-gray-900 break-words">{p.name}</p>
                                         <p className="text-xs text-gray-500">{p.categoryName} · {unidade}</p>
+                                        <p className={`mt-0.5 text-xs font-bold ${max <= 3 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                            Disponível: {max} {unidade}
+                                            {p.fractionUnit && unidadeEscolhida === 'pack' && p.looseQuantity ? ` (+ ${p.looseQuantity} ${p.fractionUnit} avulsas)` : ''}
+                                        </p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-1">
                                         <button onClick={() => setQtd(p.id, atual - 1, itens[p.id]?.unitType)} disabled={!atual}
                                             className="h-11 w-11 rounded-xl border border-gray-300 text-xl font-bold text-gray-700 disabled:opacity-40" aria-label={`Diminuir ${p.name}`}>−</button>
                                         <span className="w-10 text-center text-lg font-black text-gray-900">{atual}</span>
-                                        <button onClick={() => setQtd(p.id, atual + 1, itens[p.id]?.unitType)}
-                                            className="h-11 w-11 rounded-xl bg-primary-600 text-xl font-bold text-white" aria-label={`Aumentar ${p.name}`}>+</button>
+                                        <button onClick={() => setQtd(p.id, atual + 1, itens[p.id]?.unitType)} disabled={noLimite}
+                                            className="h-11 w-11 rounded-xl bg-primary-600 text-xl font-bold text-white disabled:opacity-40" aria-label={`Aumentar ${p.name}`}>+</button>
                                     </div>
                                 </div>
+                                {noLimite && atual > 0 && <p className="mt-2 text-xs font-semibold text-amber-700">Quantidade máxima disponível.</p>}
                                 {p.fractionUnit && atual > 0 && (
                                     <div className="mt-2 flex gap-1 text-xs font-semibold">
                                         {(['pack', 'fraction'] as const).map((u) => (

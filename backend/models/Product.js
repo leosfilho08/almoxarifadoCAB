@@ -8,12 +8,27 @@ const productSchema = new mongoose.Schema({
     unit: { type: String, required: true },
     price: { type: Number, min: 0, default: 0 },
     // Retirada fracionada (ex.: unit "Pacote", fractionUnit "Folha", unitsPerPack 50)
-    barcode: { type: String, trim: true, default: '' }, // EAN/GTIN — permite lançar com leitor de código de barras
+    barcode: { type: String, trim: true, default: '' },
+    // Duplicados: pares confirmados como produtos diferentes, e destino de uma mesclagem
+    distinctFrom: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+    mergedInto: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+    // Ponto de reposição: abaixo deste saldo (na unidade de estoque) o produto entra na lista de compras.
+    // Vazio = usa o limite geral do sistema.
+    reorderPoint: { type: Number, min: 0 },
+    // Foto (600×600) e miniatura (200×200), já processadas no navegador
+    photo: {
+        url: { type: String, default: '' },
+        thumbUrl: { type: String, default: '' },
+        source: { type: String, default: '' },          // manual | camera | codigo_de_barras
+        sizeKB: { type: Number },
+        updatedAt: { type: Date },
+    }, // EAN/GTIN — permite lançar com leitor de código de barras
     fractionUnit: { type: String, trim: true, default: '' },
     unitsPerPack: { type: Number, min: 1, default: 1 },
+    // Reservado para pedidos autorizados ainda não retirados (em unidades básicas).
+    // Continua no saldo físico, mas não pode ser pedido por outro setor.
+    reservedUnits: { type: Number, default: 0, min: 0 },
     looseQuantity: { type: Number, min: 0, default: 0 }, // frações avulsas de embalagens abertas
-    // Estoque mínimo (ponto de reposição). null = usa o limite padrão das configurações
-    minStock: { type: Number, min: 0, default: null },
     isActive: { type: Boolean, default: true, index: true },
 });
 

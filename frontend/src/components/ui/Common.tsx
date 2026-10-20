@@ -35,10 +35,10 @@ export const StatCard: React.FC<{ title: string; value: React.ReactNode; descrip
     };
     const body = (
         <>
-            {icon && <div className={cn('hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', tones[tone])}>{icon}</div>}
+            {icon && <div className={cn('hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', tones[tone])} aria-hidden="true">{icon}</div>}
             <div className="min-w-0 flex-1">
                 <p className={cn('text-xs font-bold uppercase tracking-wider text-gray-600', action && 'pr-8')}>{title}</p>
-                <p className="mt-1 text-xl sm:text-2xl font-black leading-tight text-gray-900 break-words">{value}</p>
+                <p className="mt-1 text-xl sm:text-2xl font-black leading-tight text-gray-900 break-words tabular-nums">{value}</p>
                 {description && <p className="mt-0.5 text-xs text-gray-600">{description}</p>}
             </div>
         </>

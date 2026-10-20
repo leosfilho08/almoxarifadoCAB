@@ -1,6 +1,7 @@
 const { XMLParser } = require('fast-xml-parser');
 const Product = require('../models/Product');
 const Supplier = require('../models/Supplier');
+const { mapUnit } = require('../utils/unitMapping');
 const Category = require('../models/Category');
 const ProductEntry = require('../models/ProductEntry');
 const mongoose = require('mongoose');
@@ -79,6 +80,7 @@ const xmlImportController = {
 
             for (const item of det) {
                 const prod = item.prod;
+                const mapeada = mapUnit(prod.uCom);   // KG → Quilo (+ fração Grama, 1000)
                 const itemData = {
                     xmlCode: prod.cProd,
                     ean: prod.cEAN !== 'SEM GTIN' ? prod.cEAN : null,
@@ -87,7 +89,10 @@ const xmlImportController = {
                     quantity: parseFloat(prod.qCom),
                     price: parseFloat(prod.vUnCom),
                     total: parseFloat(prod.vProd),
-                    unit: prod.uCom
+                    unit: mapeada.unit,
+                    unitFromInvoice: prod.uCom,
+                    suggestedFractionUnit: mapeada.fractionUnit || '',
+                    suggestedUnitsPerPack: mapeada.unitsPerPack || 1
                 };
 
                 // Tenta encontrar o produto por EAN ou Nome
@@ -182,7 +187,9 @@ const xmlImportController = {
                         name: item.newProduct.name,
                         description: item.newProduct.description || item.newProduct.name,
                         category: item.newProduct.categoryId,
-                        unit: item.newProduct.unit || 'UN',
+                        unit: item.newProduct.unit || 'Unidade',
+                        fractionUnit: item.newProduct.fractionUnit || '',
+                        unitsPerPack: item.newProduct.unitsPerPack || 1,
                         price: item.price,
                         barcode: item.newProduct.barcode || item.ean || '',
                         quantity: 0, // Inicia em zero, o bulk incrementa

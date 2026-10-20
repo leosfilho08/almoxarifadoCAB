@@ -96,8 +96,9 @@ export interface StockMovementReport {
 export const getStockAdjustments = (start: Date, end: Date): Promise<any[]> =>
     apiFetch(`/reports/adjustments?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
 
-export const getStockMovementReport = (start: Date, end: Date): Promise<StockMovementReport> =>
-    apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+export const getStockMovementReport = (start: Date, end: Date, filtros: { sector?: string; category?: string; supplier?: string } = {}): Promise<StockMovementReport> =>
+    apiFetch(`/reports/stock-movement?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`
+        + Object.entries(filtros).filter(([, v]) => v).map(([k, v]) => `&${k}=${v}`).join(''));
 
 // --- Inventário (contagem física) ---
 export interface StockCountItem {
@@ -105,7 +106,7 @@ export interface StockCountItem {
     countedQuantity: number | null; countedLoose: number; countedAt?: string; countedBy?: { name: string }; note?: string;
 }
 export interface StockCountDoc {
-    id: string; name: string; status: 'Em contagem' | 'Conciliado' | 'Cancelado'; blind: boolean;
+    id: string; name: string; totalItems?: number; countedItems?: number; lastChangeAt?: string; status: 'Em contagem' | 'Conciliado' | 'Cancelado'; blind: boolean;
     scopeCategories: { id: string; name: string }[]; items: StockCountItem[];
     startedBy?: { name: string }; closedBy?: { name: string }; createdAt: string; closedAt?: string; notes?: string;
 }
@@ -113,11 +114,69 @@ export const listStockCounts = (): Promise<StockCountDoc[]> => apiFetch('/stock-
 export const getStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}`);
 export const createStockCount = (body: { name?: string; categories?: string[]; blind?: boolean; notes?: string }): Promise<StockCountDoc> =>
     apiFetch('/stock-counts', { method: 'POST', body: JSON.stringify(body) });
-export const countStockItem = (id: string, body: { productId: string; countedQuantity: number | null; countedLoose?: number; note?: string }): Promise<StockCountDoc> =>
+export const countStockItem = (id: string, body: { productId: string; countedQuantity: number | null; countedLoose?: number; note?: string }): Promise<{ item: StockCountItem; lastChangeAt: string; countedItems: number; totalItems: number }> =>
     apiFetch(`/stock-counts/${id}/items`, { method: 'PATCH', body: JSON.stringify(body) });
+/** O que outras pessoas contaram desde a última consulta. */
+export const getStockCountChanges = (id: string, since?: string): Promise<{ status: string; lastChangeAt: string; totalItems: number; countedItems: number; items: StockCountItem[] }> =>
+    apiFetch(`/stock-counts/${id}/changes${since ? `?since=${encodeURIComponent(since)}` : ''}`);
+/** Inclui produtos cadastrados depois da abertura da contagem. */
+export const syncStockCount = (id: string): Promise<{ added: number; count: StockCountDoc }> =>
+    apiFetch(`/stock-counts/${id}/sync`, { method: 'POST', body: JSON.stringify({}) });
 export const applyStockCount = (id: string): Promise<{ message: string; adjustments: any[]; count: StockCountDoc }> =>
     apiFetch(`/stock-counts/${id}/apply`, { method: 'POST', body: JSON.stringify({}) });
 export const cancelStockCount = (id: string): Promise<StockCountDoc> => apiFetch(`/stock-counts/${id}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+
+// --- Indicadores, patrimônio com análise e e-mail mensal ---
+export const getIndicators = (ref?: string, months = 12): Promise<any> => apiFetch(`/reports/indicators?months=${months}${ref ? `&ref=${ref}` : ''}`);
+export const setSectorBudget = (id: string, monthlyBudget: number | null) => apiFetch(`/sectors/${id}/budget`, { method: 'PUT', body: JSON.stringify({ monthlyBudget }) });
+export const getPatrimonyAnalysis = (parado = 24): Promise<any> => apiFetch(`/reports/patrimony-analysis?parado=${parado}`);
+export const saveDepreciationRules = (regras: any[]): Promise<any[]> => apiFetch('/reports/depreciation-rules', { method: 'PUT', body: JSON.stringify({ regras }) });
+export const getEmailStatus = (): Promise<any> => apiFetch('/admin/email-status');
+export const sendTestEmail = (para?: string): Promise<any> => apiFetch('/admin/email-test', { method: 'POST', body: JSON.stringify({ para }) });
+
+// --- Duplicados e pasta de dados ---
+export const getDuplicates = (limite = 0.75): Promise<any[]> => apiFetch(`/products/duplicates?limite=${limite}`);
+export const mergeProducts = (keepId: string, mergeIds: string[]): Promise<any> => apiFetch('/products/merge', { method: 'POST', body: JSON.stringify({ keepId, mergeIds }) });
+export const markDistinct = (id: string, others: string[]) => apiFetch(`/products/${id}/distinct`, { method: 'POST', body: JSON.stringify({ others }) });
+export const getDataStatus = (): Promise<any> => apiFetch('/admin/data-status');
+export const recoverPhotos = (pasta?: string): Promise<any> => apiFetch('/admin/recover-photos', { method: 'POST', body: JSON.stringify({ pasta }) });
+
+// --- Lista de compras e padronização de unidades ---
+export const getPurchaseSuggestion = (p: { dias?: number; janela?: number; limite?: number; todos?: boolean } = {}): Promise<any> =>
+    apiFetch(`/reports/purchase-suggestion?dias=${p.dias || 30}&janela=${p.janela || 90}&limite=${p.limite ?? 20}${p.todos ? '&todos=1' : ''}`);
+export const getUnitsSummary = (): Promise<{ unit: string; count: number; exemplos: string[]; sugestao: string | null }[]> => apiFetch('/products/units-summary');
+export const mergeUnits = (from: string[], to: string): Promise<{ message: string; alterados: number }> =>
+    apiFetch('/products/units-merge', { method: 'POST', body: JSON.stringify({ from, to }) });
+
+// --- Fotos dos produtos ---
+export const uploadProductPhoto = async (productId: string, foto: Blob, miniatura: Blob, origem: 'manual' | 'camera' | 'codigo_de_barras') => {
+    const form = new FormData();
+    const ext = (b: Blob) => (b.type === 'image/webp' ? 'webp' : 'jpg');
+    form.append('photo', foto, `foto.${ext(foto)}`);
+    form.append('thumb', miniatura, `miniatura.${ext(miniatura)}`);
+    form.append('source', origem);
+    return apiFetch(`/products/${productId}/photo`, { method: 'POST', body: form }) as Promise<{ photo: any }>;
+};
+export const deleteProductPhoto = (productId: string) => apiFetch(`/products/${productId}/photo`, { method: 'DELETE' });
+export const suggestProductPhoto = (ean: string): Promise<{ sugestoes: { url: string; fonte: string; nome: string }[]; message?: string }> =>
+    apiFetch(`/products/photo-suggestion?ean=${encodeURIComponent(ean)}`);
+/** Baixa a imagem sugerida pelo servidor (os sites de origem não liberam leitura direta pelo navegador). */
+export const fetchSuggestedImage = async (url: string): Promise<Blob> => {
+    const token = getToken();
+    const r = await fetch(`${BASE_URL}/products/photo-proxy?url=${encodeURIComponent(url)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Não foi possível baixar a imagem sugerida.');
+    return r.blob();
+};
+
+// --- Segurança, backup e auditoria ---
+export const changePassword = (currentPassword: string, newPassword: string): Promise<{ message: string }> =>
+    apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) });
+export const getBackupStatus = (): Promise<any> => apiFetch('/admin/backup-status');
+export const runBackupNow = (): Promise<any> => apiFetch('/admin/backup-now', { method: 'POST', body: JSON.stringify({}) });
+export const getAuditLog = (params: { q?: string; entidade?: string; limit?: number } = {}): Promise<any[]> => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
+    return apiFetch(`/admin/audit${qs ? `?${qs}` : ''}`);
+};
 
 // --- Administração de dados ---
 export const downloadBackup = async (): Promise<void> => {
@@ -211,7 +270,7 @@ export const confirmPublicReceipt = (token: string, confirmedByName: string, sig
 export interface PublicCatalog {
     sector: { id: string; name: string };
     knownRequesters?: { name: string; contact: string }[];
-    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; fractionUnit: string; unitsPerPack: number }[];
+    products: { id: string; name: string; description: string; unit: string; categoryName: string; available: boolean; availablePacks: number; availableFractions: number; looseQuantity: number; fractionUnit: string; unitsPerPack: number; thumbUrl?: string }[];
 }
 export const getPublicCatalog = (token: string): Promise<PublicCatalog> =>
     fetch(`${BASE_URL}/public/request/${encodeURIComponent(token)}`).then(async (r) => {

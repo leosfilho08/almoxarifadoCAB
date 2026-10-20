@@ -13,6 +13,11 @@ interface LabelData {
         unit: string;
         fractionUnit?: string;
         unitsPerPack?: number;
+        quantity?: number;
+        looseQuantity?: number;
+        totalInFractions?: number;
+        inStock?: boolean;
+        photoUrl?: string;
     };
     order: {
         id: string;
@@ -128,6 +133,33 @@ const PublicLabelView: React.FC = () => {
                             <div>
                                 <span className="text-[#94a3b8] text-xs font-semibold uppercase tracking-wider">Descrição</span>
                                 <p className="text-white mt-1">{product.description}</p>
+                            </div>
+                        )}
+                        {product.photoUrl && (
+                            <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
+                                <img src={product.photoUrl} alt={product.name} className="mx-auto h-56 w-full object-contain" />
+                            </div>
+                        )}
+                        {/* Saldo em estoque — a etiqueta de prateleira é lida na frente do material */}
+                        {product.quantity !== undefined && (
+                            <div className={`rounded-xl p-4 border ${product.inStock ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-rose-500/10 border-rose-500/20'}`}>
+                                <span className={`text-xs font-semibold uppercase tracking-wider ${product.inStock ? 'text-emerald-300' : 'text-rose-300'}`}>Em estoque agora</span>
+                                {product.inStock ? (
+                                    <>
+                                        <p className="mt-1 text-3xl font-extrabold text-emerald-400">
+                                            {product.quantity} <span className="text-base font-bold">{product.unit}</span>
+                                            {product.looseQuantity ? <span className="text-xl"> + {product.looseQuantity} <span className="text-sm">{product.fractionUnit}</span></span> : null}
+                                        </p>
+                                        {product.fractionUnit && (product.unitsPerPack || 1) > 1 && (
+                                            <p className="text-xs text-emerald-200/80">
+                                                equivale a {product.totalInFractions} {product.fractionUnit} · 1 {product.unit} = {product.unitsPerPack} {product.fractionUnit}
+                                            </p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="mt-1 text-2xl font-extrabold text-rose-400">Sem estoque</p>
+                                )}
+                                <p className="mt-2 text-[11px] text-white/50">Saldo do sistema no momento da leitura. Divergência? Avise o almoxarifado.</p>
                             </div>
                         )}
                         <div className="grid grid-cols-2 gap-4">

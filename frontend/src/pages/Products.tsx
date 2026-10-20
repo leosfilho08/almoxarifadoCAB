@@ -9,6 +9,12 @@ import { brl, normalize, shortId, round2, plural } from '../lib/format';
 import { stockStatus, minStockOf, StockStatus } from '../lib/stock';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
+import { SearchSelect } from '../components/ui/SearchSelect';
+import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
+import { ProductPhotoEditor } from '../components/ProductPhotoEditor';
+import { uploadProductPhoto } from '../lib/api';
+import { UnitsCleanupModal } from '../components/UnitsCleanupModal';
+import { DuplicatesModal } from '../components/DuplicatesModal';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -18,11 +24,11 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
-import { UNITS_OF_MEASURE, FRACTION_UNITS } from '../constants';
+import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
 import { isFractionable, stockEquivalent, perPack, unitFor, qtyUnit, pluralizeUnit } from '../lib/units';
 import toast from 'react-hot-toast';
 
-const ProductForm: React.FC<{ product?: Product; categories: Category[]; defaultMin: number; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, defaultMin, onSave, onCancel }) => {
+const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; defaultMin: number; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], defaultMin, onSave, onCancel }) => {
     const [name, setName] = useState(product?.name || '');
     const [description, setDescription] = useState(product?.description || '');
     const [categoryName, setCategoryName] = useState(product?.category?.name || '');
@@ -30,12 +36,12 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; default
     const [unit, setUnit] = useState(product?.unit || 'Unidade');
     const [price, setPrice] = useState(product?.price || 0);
     const [barcode, setBarcode] = useState(product?.barcode || '');
+    const [fotoPendente, setFotoPendente] = useState<any>(null);
+    const [reorderPoint, setReorderPoint] = useState<string>(product?.reorderPoint != null ? String(product.reorderPoint) : '');   // produto novo: foto sobe logo após criar
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
     const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
     const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
     const [looseQuantity, setLooseQuantity] = useState<number>(product?.looseQuantity || 0);
-    // Vazio = segue o limite padrão das configurações
-    const [minStock, setMinStock] = useState<string>(product?.minStock !== undefined && product?.minStock !== null ? String(product.minStock) : '');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -55,17 +61,17 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; default
                 unit, 
                 price,
                 barcode: barcode.replace(/\D/g, ''),
+                reorderPoint: reorderPoint === '' ? null : Math.max(0, Number(reorderPoint) || 0),
                 // Retirada fracionada (ex.: pacote com 50 folhas)
                 fractionUnit: allowFraction ? fractionUnit.trim() : '',
                 unitsPerPack: allowFraction ? Math.max(2, Math.floor(unitsPerPack) || 2) : 1,
                 looseQuantity: allowFraction ? Math.max(0, Math.min(Math.floor(looseQuantity) || 0, (Math.floor(unitsPerPack) || 2) * 1000)) : 0,
-                minStock: minStock.trim() === '' ? null : Math.max(0, Number(minStock.replace(',', '.')) || 0),
             };
             if (allowFraction && !fractionUnit.trim()) {
                 toast.error('Informe a unidade fracionada (ex.: Folha).');
                 return;
             }
-            await onSave(product ? { ...product, ...productData } : productData);
+            await onSave(product ? { ...product, ...productData } : { ...productData, __fotoPendente: fotoPendente });
         } finally {
             setIsSaving(false);
         }
@@ -98,17 +104,14 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; default
                         disabled={isSaving}
                         className="rounded-xl border-slate-200 focus:ring-primary-500"
                     />
-                    <Select 
-                        label="Categoria" 
-                        value={categoryName} 
-                        onChange={e => setCategoryName(e.target.value)} 
-                        required 
-                        disabled={isSaving}
-                        className="rounded-xl border-slate-200 focus:ring-primary-500"
-                    >
-                        <option value="" disabled>Selecione uma categoria</option>
-                        {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-                    </Select>
+                    <SearchSelect
+                        label="Categoria" required disabled={isSaving}
+                        value={categoryName} onChange={setCategoryName}
+                        options={categories.map(cat => ({ value: cat.name, label: cat.name }))}
+                        placeholder="Selecione uma categoria"
+                        searchPlaceholder="Buscar categoria..."
+                        emptyText="Nenhuma categoria com esse nome."
+                    />
                 </div>
             </div>
 
@@ -137,7 +140,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; default
                         required 
                         disabled={isSaving}
                     >
-                        {UNITS_OF_MEASURE.map(uom => <option key={uom} value={uom}>{uom}</option>)}
+                        {unidadesComAtual(unit).map(uom => <option key={uom} value={uom}>{uom}</option>)}
                     </Select>
                     <div className="col-span-2 lg:col-span-1">
                         <Input 
@@ -152,13 +155,21 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; default
                             disabled={isSaving} 
                         />
                     </div>
-                    <div className="col-span-2 lg:col-span-3">
-                        <Input id="product-min-stock" label="Estoque mínimo (opcional)" type="number" min="0" step="any" value={minStock} onChange={e => setMinStock(e.target.value)} disabled={isSaving}
-                            placeholder={`Padrão do sistema: ${defaultMin}`}
-                            hint={`Alerta de "estoque baixo" quando chegar a esta quantidade de ${pluralizeUnit(unit)}. Deixe vazio para usar o padrão (${defaultMin}).`} />
-                    </div>
                 </div>
             </div>
+
+            {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} ignoreId={product?.id} />}
+
+            <ProductPhotoEditor
+                productId={product?.id}
+                photoUrl={product?.photo?.url}
+                barcode={barcode.replace(/\D/g, '') || product?.barcode}
+                onPending={setFotoPendente}
+            />
+
+            <Input label={`Ponto de reposição (em ${pluralizeUnit(unit || 'Unidade').toLowerCase()}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
+                onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder={`Vazio = limite geral (${defaultMin})`}
+                hint={`Com o saldo neste valor ou abaixo, o produto aparece como estoque baixo e entra na lista de compras. Vazio usa o limite geral (${defaultMin}), definido em Configurações. Ex.: papel A4 = 20 pacotes; grampeador = 2.`} />
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
@@ -495,6 +506,15 @@ const ProductHistoryModal: React.FC<{
 
 
 type StockFilter = 'all' | 'in' | 'low' | 'out';
+
+/** Miniatura do produto na lista (carrega só quando aparece na tela). */
+const Miniatura: React.FC<{ p: Product }> = ({ p }) => (
+    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+        {p.photo?.thumbUrl
+            ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-600" aria-hidden="true">sem foto</div>}
+    </div>
+);
 type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
 
 const StatusBadge: React.FC<{ status: StockStatus }> = ({ status }) =>
@@ -505,12 +525,15 @@ const StatusBadge: React.FC<{ status: StockStatus }> = ({ status }) =>
 const Products: React.FC = () => {
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
-    const { products, categories, productEntries, suppliers, productPriceStats, settings, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
+    const { products, categories, productEntries, suppliers, productPriceStats, settings, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
 
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('all');
     const [stockFilter, setStockFilter] = useState<StockFilter>(() => (sessionStorage.getItem('gap-products-stock') as StockFilter) || 'all');
     const [sort, setSort] = useState<SortKey>('name');
+    const [semFoto, setSemFoto] = useState(false);
+    const [padronizando, setPadronizando] = useState(false);
+    const [revisandoDuplicados, setRevisandoDuplicados] = useState(false);
     const [perPage, setPerPage] = useState(50);
     const threshold = settings.lowStockDefault;
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -549,7 +572,8 @@ const Products: React.FC = () => {
     const filtered = useMemo(() => {
         const list = byCategory.filter((r) =>
             (stockFilter === 'all' || (stockFilter === 'in' && r.status !== 'out') || (stockFilter === 'low' && r.status === 'low') || (stockFilter === 'out' && r.status === 'out'))
-            && (!q || r.text.includes(q)));
+            && (!q || r.text.includes(q))
+            && (!semFoto || !r.p.photo?.url));
         const cmp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
         switch (sort) {
             case 'stock-asc': return list.sort((a, b) => a.eq - b.eq || cmp(a.p.name, b.p.name));
@@ -558,7 +582,7 @@ const Products: React.FC = () => {
             case 'category': return list.sort((a, b) => cmp(a.categoryName, b.categoryName) || cmp(a.p.name, b.p.name));
             default: return list.sort((a, b) => cmp(a.p.name, b.p.name));
         }
-    }, [byCategory, stockFilter, q, sort]);
+    }, [byCategory, stockFilter, q, sort, semFoto]);
 
     const totals = useMemo(() => ({
         filteredValue: round2(filtered.reduce((s, r) => s + r.value, 0)),
@@ -573,14 +597,23 @@ const Products: React.FC = () => {
     }, [rows]);
 
     const handleSave = async (productData: any) => {
-        if ('id' in productData) await updateProduct(productData);
-        else await addProduct(productData);
+        const { __fotoPendente, ...dados } = productData;
+        if ('id' in dados) await updateProduct(dados);
+        else {
+            const criado: any = await addProduct(dados);
+            // Produto novo com foto escolhida no cadastro: envia agora que existe o id
+            const id = criado?.id || criado?._id;
+            if (__fotoPendente && id) {
+                try { await uploadProductPhoto(id, __fotoPendente.foto.foto, __fotoPendente.foto.miniatura, __fotoPendente.origem); await refresh(['products'] as any); }
+                catch (e: any) { toast.error(`Produto salvo, mas a foto não: ${e.message}`); }
+            }
+        }
         setIsModalOpen(false);
         setEditingProduct(undefined);
     };
 
     const exportCsv = () => downloadCSV('produtos_estoque',
-        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque', 'Estoque mínimo'],
+        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque', 'Ponto de reposição'],
         filtered.map((r) => [shortId(r.p.id), r.p.name, r.p.description, r.categoryName, r.p.quantity, r.p.unit,
             isFractionable(r.p) ? `${r.p.looseQuantity || 0} ${r.p.fractionUnit}` : '',
             r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', csvNum(r.avg, 4), csvNum(r.value), minStockOf(r.p, threshold)]),
@@ -603,6 +636,11 @@ const Products: React.FC = () => {
                 {r.p.quantity.toLocaleString('pt-BR')}
             </span>
             <span className="ml-1 text-xs font-semibold uppercase text-gray-600">{unitFor(r.p.quantity, r.p.unit)}</span>
+            {(r.p as any).reservedUnits > 0 && (
+                <p className="text-[11px] font-semibold text-amber-700" title="Separado para pedidos autorizados que ainda não foram retirados">
+                    {(() => { const n = Math.round(((r.p as any).reservedUnits / perPack(r.p)) * 100) / 100; return `${n.toLocaleString('pt-BR')} ${n >= 2 ? 'reservados' : 'reservado'}`; })()}
+                </p>
+            )}
             {isFractionable(r.p) && (
                 <p className="text-[11px] font-semibold text-primary-700">
                     {r.p.looseQuantity ? `+ ${qtyUnit(r.p.looseQuantity, r.p.fractionUnit)}` : `${perPack(r.p)} ${unitFor(perPack(r.p), r.p.fractionUnit)}/${r.p.unit}`}
@@ -615,6 +653,8 @@ const Products: React.FC = () => {
         <div className="space-y-5">
             <PageHeader title="Produtos em estoque" subtitle="Consulte, filtre e mantenha o inventário do almoxarifado." icon={<IconBox />}
                 actions={isAdmin && <>
+                    <Button variant="outline" onClick={() => setRevisandoDuplicados(true)}>Revisar duplicados</Button>
+                    <Button variant="outline" onClick={() => setPadronizando(true)}>Padronizar unidades</Button>
                     <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>Categorias</Button>
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditingProduct(undefined); setIsModalOpen(true); }}>Novo produto</Button>
                 </>} />
@@ -622,7 +662,7 @@ const Products: React.FC = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard title="Valor em estoque" value={brl(hasFilters ? totals.filteredValue : totals.grandValue)} description={hasFilters ? `Filtro atual · total geral ${brl(totals.grandValue)}` : 'Custo médio ponderado'} icon={<IconBox />} />
                 <StatCard title="Com estoque" value={counts.in} description="Produtos disponíveis" icon={<IconArrowUp />} tone="emerald" onClick={() => setStockFilter('in')} />
-                <StatCard title="Estoque baixo" value={counts.low} description={`No mínimo ou abaixo (padrão: ${threshold})`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
+                <StatCard title="Estoque baixo" value={counts.low} description={`No ponto de reposição ou abaixo (geral: ${threshold})`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
                 <StatCard title="Sem estoque" value={counts.out} description="Zerados" icon={<IconArrowDown />} tone="rose" onClick={() => setStockFilter('out')} />
             </div>
 
@@ -649,6 +689,10 @@ const Products: React.FC = () => {
                         { value: 'low', label: <>Baixo <span className="ml-1 text-xs">{counts.low}</span></> },
                         { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs">{counts.out}</span></> },
                     ]} />
+                    <label className="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap">
+                        <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />
+                        Só sem foto <span className="text-xs text-gray-600">({rows.filter((r) => !r.p.photo?.url).length})</span>
+                    </label>
                     <div className="flex items-center gap-3 sm:ml-auto">
                         {hasFilters && <button onClick={clear} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
                         <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={exportCsv} disabled={!filtered.length}>Exportar</Button>
@@ -679,17 +723,22 @@ const Products: React.FC = () => {
                                     {pg.pageItems.map((r) => (
                                         <tr key={r.p.id}>
                                             <td className="!py-2.5">
+                                                <div className="flex items-center gap-3">
+                                                <Miniatura p={r.p} />
+                                                <div className="min-w-0">
                                                 <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
                                                 <p className="text-xs text-gray-600 break-words">
                                                     <span className="font-mono">REF {shortId(r.p.id)}</span>
                                                     {r.p.description && r.p.description !== r.p.name && <> · {r.p.description}</>}
                                                 </p>
+                                                </div>
+                                                </div>
                                             </td>
                                             <td className="text-sm text-gray-600">{r.categoryName}</td>
                                             <td><StockCell r={r} /></td>
                                             <td>
                                                 <StatusBadge status={r.status} />
-                                                <p className="mt-1 text-[11px] text-gray-600" title="Estoque mínimo">mín. {minStockOf(r.p, threshold).toLocaleString('pt-BR')}{r.p.minStock === null || r.p.minStock === undefined ? ' (padrão)' : ''}</p>
+                                                <p className="mt-1 text-[11px] text-gray-600" title="Ponto de reposição">repor em {minStockOf(r.p, threshold).toLocaleString('pt-BR')}{r.p.reorderPoint == null ? ' (geral)' : ''}</p>
                                             </td>
                                             <td className="text-right tabular-nums text-gray-700">{brl(r.avg)}</td>
                                             <td className="text-right tabular-nums font-semibold text-gray-900">{brl(r.value)}</td>
@@ -705,6 +754,7 @@ const Products: React.FC = () => {
                             {pg.pageItems.map((r) => (
                                 <li key={r.p.id} className="px-4 py-3">
                                     <div className="flex items-start gap-3">
+                                        <Miniatura p={r.p} />
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
                                             <p className="text-xs text-gray-600">{r.categoryName} · {brl(r.avg)} · <span className="font-mono">{shortId(r.p.id)}</span></p>
@@ -735,8 +785,10 @@ const Products: React.FC = () => {
             </Card>
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
-                {isModalOpen && <ProductForm product={editingProduct} categories={categories} defaultMin={threshold} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
+                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} defaultMin={threshold} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
+            <DuplicatesModal isOpen={revisandoDuplicados} onClose={() => setRevisandoDuplicados(false)} onDone={() => refresh(['products', 'productEntries', 'orders'] as any)} />
+            <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
             <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />
             <DeleteConfirmationModal product={deletingProduct} onClose={() => setDeletingProduct(null)} onConfirm={async (id) => { await deleteProduct(id); }} />

@@ -14,6 +14,7 @@ import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/u
 import { IconClipboard, IconEdit, IconPrint, IconCheck, IconX, IconSearch, IconCart, IconClock, IconBuilding, IconAlert, IconPlus } from '../components/ui/Icons';
 import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
 import { ReturnModal } from '../components/orders/ReturnModal';
+import { repetirPedido } from '../lib/repeatOrder';
 import { DeliveryModal } from '../components/orders/DeliveryModal';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { returnStatus } from '../lib/returns';
@@ -176,7 +177,7 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void; onEditI
         setConfirming(true);
         try {
             await updateOrderStatus(order.id, OrderStatus.Authorized);
-            toast.success(`Pedido ${orderNo(order)} autorizado e estoque baixado.`);
+            toast.success(`Pedido ${orderNo(order)} autorizado. O material fica reservado e sai do estoque na entrega.`);
             if (printToo) printReceipt({ ...order, status: OrderStatus.Authorized, authorizedAt: new Date() }, user?.name || '');
             onClose();
         } catch { /* mensagem já exibida */ } finally {
@@ -239,9 +240,13 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void; onEditI
 };
 
 /* ─────────────────────────── Página ─────────────────────────── */
-interface OrdersProps { setActiveView?: (v: string) => void; }
+interface OrdersProps {
+    setActiveView?: (v: string) => void;
+    /** Repetir pedido: coloca os itens no carrinho do novo pedido */
+    onRepeat?: (itens: any[], setorId: string) => void;
+}
 
-const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
+const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const { user } = useAuth();
     const { orders, sectors, products, updateOrderStatus, ordersComplete, loadAllOrders } = useData();
     const [loadingHistory, setLoadingHistory] = useState(false);
@@ -351,6 +356,10 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                             {faltando > 0 && <Badge variant="danger"><IconAlert className="h-3 w-3" />Estoque insuficiente</Badge>}
                                             {order.receipt?.confirmedAt && <Badge variant="success">Recebido</Badge>}
                                             {order.deliveredAt && !order.receipt?.confirmedAt && <Badge variant="warning">Aguardando confirmação</Badge>}
+                                            {order.status === OrderStatus.Authorized && order.stockMode === 'reserva' && !order.stockReleasedAt && (() => {
+                                                const dias = Math.floor((Date.now() - new Date(order.authorizedAt || order.createdAt).getTime()) / 86400000);
+                                                return <Badge variant={dias >= 7 ? 'danger' : 'info'}>Reservado · aguardando retirada{dias ? ` há ${dias} dia(s)` : ''}</Badge>;
+                                            })()}
                                             {returnStatus(order) === 'partial' && <Badge variant="info">Devolução parcial</Badge>}
                                             {returnStatus(order) === 'total' && <Badge variant="indigo">Devolvido</Badge>}
                                         </div>
@@ -383,6 +392,19 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView }) => {
                                         )}
                                         {podeDevolver && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
+                                        )}
+                                        {!pending && onRepeat && setActiveView && hasPermission(user as any, PERMISSIONS.ORDER_CREATE as any) && (
+                                            <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => {
+                                                const { itens, avisos } = repetirPedido(order.items as any, products);
+                                                if (!itens.length) { toast.error('Nenhum item deste pedido está disponível agora.'); return; }
+                                                onRepeat(itens, order.sectorId?.id || '');
+                                                setActiveView('new-order');
+                                                if (avisos.length) {
+                                                    toast(avisos.map((a) => a.motivo === 'ajustado'
+                                                        ? `${a.nome}: ${a.incluido} de ${a.pedido} ${a.unidade} (disponível)`
+                                                        : `${a.nome}: ${a.motivo === 'sem_estoque' ? 'sem estoque' : 'não está mais no catálogo'}`).join('\n'), { duration: 8000, icon: '⚠️' });
+                                                } else toast.success('Itens do pedido anterior no carrinho. Confira e envie.');
+                                            }}>Repetir pedido</Button>
                                         )}
                                         {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
                                         {!isAdmin && pending && <Button variant="ghost" icon={<IconClipboard className="h-4 w-4" />} onClick={() => setViewing(order)}>Ver</Button>}

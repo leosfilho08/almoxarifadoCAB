@@ -39,7 +39,7 @@ Sistema web para pedidos de material, controle de estoque, entradas por nota fis
 
 ---
 
-> **Manual do usuário:** `docs/GAP-Manual-do-Usuario.pdf` — passo a passo do **Solicitante** (pedido por QR e com login, retirada fracionada, acompanhar pedidos, confirmar recebimento) e do **Administrador** (produtos, entradas/cupom fiscal, pedidos, etiquetas, inventário, patrimônio, relatórios, setores, usuários e backup), com rotina sugerida e solução de problemas. Imprima e deixe uma cópia no balcão.
+> **Manual do usuário (versão 3.2, 11 páginas):** `docs/GAP-Manual-do-Usuario.pdf` — passo a passo do **Solicitante** (pedido por QR e com login, retirada fracionada, acompanhar pedidos, confirmar recebimento) e do **Administrador** (produtos, entradas/cupom fiscal, pedidos, etiquetas, inventário, patrimônio, relatórios, setores, usuários e backup), com rotina sugerida e solução de problemas. Imprima e deixe uma cópia no balcão.
 
 ## 2. Requisitos
 
@@ -258,7 +258,9 @@ Para que todos participem sem precisar de login:
 4. Quem pediu recebe um **número de protocolo** na tela.
 5. **Novo código** gera outro QR e invalida os cartazes antigos (use se um cartaz vazar para fora do colégio).
 
-Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público **não mostra saldos nem preços**.
+Cada produto mostra o **saldo disponível** (ex.: “Disponível: 3 Resma”) e o botão **+** trava ao chegar no limite, com o aviso “Quantidade máxima disponível”. Ao trocar para a unidade fracionada, o limite é recalculado (3 resmas = 1.500 folhas). O servidor valida de novo ao enviar, somando as unidades do mesmo produto, e recusa com a mensagem do estoque disponível.
+
+Proteções: no máximo 8 pedidos por setor a cada 10 minutos por dispositivo, 50 itens por pedido, e o catálogo público mostra apenas quantidade disponível — **nunca preços, custos ou valor do estoque**.
 
 ### Entrega sem papel (fim da corrida atrás de assinaturas)
 Ao entregar o material, o almoxarife clica em **Entregar** no pedido autorizado. Há dois caminhos, ambos sem imprimir nada:
@@ -273,7 +275,8 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 *Almoxarifado → Inventário (contagem)*. O estoque **não muda** durante a contagem: só na conciliação, no final.
 
 1. **Abrir contagem** escolhendo o escopo — recomendado **uma categoria por vez** (contagem cíclica), em vez de parar tudo.
-2. **Contagem cega** (padrão): o saldo do sistema fica oculto para não induzir quem conta. Dá para buscar pelo nome ou **bipar o código de barras**.
+2. Por padrão o **saldo do sistema aparece ao lado de cada item**, para conferência (a caixa “Mostrar o saldo do sistema” liga e desliga). A **contagem cega** continua disponível na abertura, para quem prefere que o contador não veja o número esperado.
+   Cada linha mostra **nome, descrição, categoria, unidade e código de barras**, além de quem contou e quando. Dá para buscar pelo nome ou **bipar o código de barras**, e a lista é paginada (50 por página).
 3. A tela mostra em tempo real: progresso, divergências, **acurácia (%)** e **impacto em R$**.
 4. **Conciliar**: o estoque passa a valer o que foi contado. Fica registrado quem contou cada item, quando, e quem conciliou.
 5. Relatório em **PDF** e **CSV** com sistema × contado × diferença × valor.
@@ -283,16 +286,54 @@ O status aparece na lista de pedidos: **Aguardando confirmação** e depois **Re
 * *Kardex*: linha **AJUSTE INVENT.** com o documento da contagem, quem conciliou e o saldo recalculado.
 * *Inventário contábil*: coluna **Ajustes** entre Saídas e Saldo atual, de modo que saldo anterior + entradas − saídas + ajustes = saldo atual.
 
-No *Inventário contábil* há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente itens com movimento no período*, *somente itens zerados* ou *todos os itens cadastrados*. O filtro escolhido sai impresso no cabeçalho do PDF e no nome do arquivo CSV.
+No *Inventário contábil*:
+* o **total sai apenas na última página** da impressão (antes repetia em todas);
+* há a coluna **Período** e a coluna **Últ. mov.** (data da última entrada, saída ou ajuste do item naquele intervalo);
+* o campo **Detalhar** permite *Período consolidado* (padrão) ou **Mês a mês**, que repete cada produto por mês com o fechamento do mês — útil em relatórios de vários meses. Nesse modo, o rodapé mostra o **valor do estoque no último mês**, não a soma dos meses, porque o valor do estoque é uma foto e não um fluxo.
+
+Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente itens com movimento no período*, *somente itens zerados* ou *todos os itens cadastrados*. O filtro escolhido sai impresso no cabeçalho do PDF e no nome do arquivo CSV.
 
 **Segregação:** o almoxarife conta, mas **não concilia**; a conciliação é do administrador ou do aprovador. Itens não contados ficam como estão.
 
+### Reserva de estoque (baixa na entrega)
+* **Autorizar** um pedido agora **reserva** o material: ele sai do *disponível* (ninguém mais consegue pedir), mas **continua no saldo físico**, porque ainda está na prateleira. Assim a contagem de inventário bate com o sistema.
+* **Entregar** (botão *Entregar* no pedido) faz a **baixa** de verdade. Entregar duas vezes não baixa duas vezes.
+* **Excluir** um pedido autorizado que não foi retirado **libera a reserva**.
+* **Devolução** só depois da retirada (antes disso, basta excluir o pedido).
+* Na lista de produtos aparece “N reservado(s)”; nos pedidos, o selo **Reservado · aguardando retirada há X dias** (vermelho a partir de 7 dias); no inventário, “inclui N reservado(s)”.
+* Pedido pelo QR e o seletor de produtos mostram só o **disponível** (físico − reservado).
+* Nos relatórios, a saída conta **na data da entrega**. Pedidos autorizados antes desta versão já tinham tido baixa na aprovação e foram marcados assim automaticamente (não são descontados de novo).
+
+### HTTPS (opcional)
+Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
+
+### Verificação antes de atualizar
+`VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **76 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
+
+### Segurança
+* **Bloqueio por tentativas:** 5 senhas erradas para o mesmo usuário e dispositivo bloqueiam o acesso por 15 minutos (proteção contra força bruta). O aviso “Restam N tentativa(s)” aparece antes.
+* **Troca obrigatória de senha padrão:** quem entrar com senha padrão ou fraca (ex.: `admin/admin`, `operador/123`) precisa trocá-la antes de usar o sistema. Regras: 8+ caracteres, letras e números, sem conter o nome de usuário e fora da lista de senhas óbvias. Qualquer usuário troca a própria senha em *menu do usuário → Alterar minha senha*.
+* **Segredo dos tokens gerado automaticamente:** se o `.env` ainda tiver o `JWT_SECRET` de exemplo, o servidor gera um segredo forte e grava no `.env` na primeira inicialização (quem estava logado precisa entrar de novo, uma única vez).
+* **Cabeçalhos de proteção HTTP** (nosniff, bloqueio de embutir em outro site, política de referência).
+
+### Backup automático e verificado
+O próprio servidor faz o backup **todos os dias a partir das 22h** (configurável com `BACKUP_HOUR`) e guarda 30 dias (`BACKUP_KEEP_DAYS`) em `backend/backups` (ou `BACKUP_DIR`). Se o computador estava desligado na hora marcada, o backup é feito assim que ele volta.
+
+Cada arquivo é **relido e conferido com o banco** logo depois de gravado. Em *Administração → Backup e configurações* aparecem o último backup, se foi conferido, o histórico e um alerta vermelho se passar de 30 horas sem backup verificado. O botão **Fazer backup agora** gera um na hora.
+
+O backup passou a incluir as **contagens de inventário** e a **trilha de auditoria**, que antes ficavam de fora. Recomendação: copie a pasta de backups periodicamente para outro local (pen drive, nuvem ou outro computador) — backup no mesmo disco não protege contra defeito do disco.
+
+### Auditoria
+*Administração → Auditoria* mostra **quem fez o quê, quando e de onde**: cadastro, alteração e exclusão de produtos, categorias, fornecedores, setores e patrimônio (com o valor antes e depois, ex.: `price: 20 → 23,5`), notas fiscais, autorização e negação de pedidos, devoluções, conciliação de inventário, logins, tentativas falhas e trocas de senha. O histórico é guardado por 2 anos.
+
+### Logs do servidor
+Os registros do servidor ficam em `backend/logs/gap-AAAA-MM-DD.log` (30 dias), com data, hora e nível — úteis para investigar um problema depois que ele aconteceu.
 ### Revisão de usabilidade e acessibilidade (UX/UI)
 Revisão feita com o sistema rodando (computador e celular, temas claro e escuro, todos os perfis) e auditoria automática WCAG 2 AA (axe-core) — as telas principais passaram de dezenas de alertas para **nenhum**.
 
 | Área | O que mudou |
 |---|---|
-| **Estoque mínimo por produto** | Novo campo *Estoque mínimo* no cadastro do produto. Sem valor próprio, vale o **limite padrão**, agora salvo **no servidor** (igual em todos os computadores) e editável no Início (lápis do cartão *Estoque baixo*) ou em *Backup e configurações*. Uma regra só — zerado, *no mínimo ou abaixo*, ok — usada no Início, em Produtos e nos alertas, então os números sempre batem. |
+| **Ponto de reposição e limite geral** | O **limite geral** (para produtos sem ponto de reposição próprio) agora fica salvo **no servidor** — igual em todos os computadores — e é editável no Início (lápis do cartão *Estoque baixo*) ou em *Backup e configurações*. Uma regra só — zerado, *no ponto de reposição ou abaixo* (pelo disponível: físico − reservado), ok — usada no Início, em Produtos, nos alertas e na lista de compras, então os números sempre batem. |
 | **Número do pedido** | Pedidos passam a ter número sequencial (**#1, #2, #3...**), fácil de falar no balcão. Os pedidos existentes são numerados por data de criação na primeira inicialização; a busca aceita o número. Comprovantes, protocolo do QR e relatórios usam o novo número. |
 | **Pedidos** | Um botão **Editar itens** (adicionar, ajustar e remover) no lugar de dois; selo **Estoque insuficiente** já na lista; na autorização, um único botão **Autorizar** com a opção *Imprimir o comprovante* (lembrada) e aviso de quais itens faltam. Clicar num pedido do Início abre aquele pedido. |
 | **Celular** | Barra de navegação inferior para o solicitante (Início, Novo pedido, Meus pedidos); contador de pendentes no menu do administrador; cartões de indicador sem números cortados; filtros que quebram linha em vez de esconder opções; situação do produto em texto (não só cor); botões de ação com área de toque de 40 px. |
@@ -327,7 +368,7 @@ Assim quem entrega o material deixa de ser quem autoriza — exigência básica 
 Cada tela tem uma URL (`/pedidos`, `/produtos`, `/relatorios`...), o botão Voltar do navegador funciona e é possível mandar link direto por e-mail ou WhatsApp — base para a aprovação em um clique da etapa 2.
 
 ### Testes automatizados
-`cd backend && npm test` executa 41 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo, devoluções e contagens de inventário), importação da planilha e numeração dos pedidos.
+`cd backend && npm test` executa 76 testes das regras críticas: permissões por papel, estoque com retirada fracionada, chave do cupom fiscal, leitura de backups (Compass, formato antigo e devoluções) e importação da planilha.
 
 ### Devolução de pedidos (total ou parcial)
 Quando parte do material retirado não é usado e volta ao almoxarifado:
@@ -357,6 +398,101 @@ Outros ganhos de velocidade:
 * **Conferência do total:** informe o valor impresso no documento e o sistema mostra na hora se bate com os itens lançados, ou a diferença.
 * **Importação de XML:** continua sendo o caminho mais completo (traz também os itens) e aceita NF-e (modelo 55) e NFC-e (modelo 65).
 
+### O sistema não abre nos outros aparelhos
+Rode **`./diagnostico-rede.sh`** (Linux) ou **`DIAGNOSTICO-REDE.bat`** (Windows). Ele testa, em ordem: se o sistema está rodando, se aceita conexões da rede, o endereço do computador (inclusive conflito com o roteador) e o **firewall** — a causa mais comum. Com `./diagnostico-rede.sh --liberar`, a porta é liberada **apenas para a rede local**.
+
+No aparelho que não abre, teste `http://IP-DO-SERVIDOR:4000/api/public/saude`: aparecendo `"ok"`, a rede funciona. Não abrindo com o computador já liberado, o aparelho está em outra rede ou o roteador isola os aparelhos (“isolamento de clientes”, comum em Wi-Fi de visitantes).
+
+O `iniciar.sh` também avisa, ao abrir, quando o firewall está ligado sem a porta liberada.
+
+### Relatórios: motor único, filtros e Excel
+* **Motor único no servidor** (`backend/utils/reportEngine.js`): inventário contábil, Kardex e consumo por setor passaram a ser calculados no servidor, com as mesmas regras de saldo, consumo, devolução, ajuste de inventário, compra fracionada e custo médio. Antes eram calculados no navegador, com regras duplicadas. Na troca, os dois cálculos foram comparados sobre os mesmos dados: **inventário contábil e Kardex idênticos** (12 produtos × 6 colunas; 16 movimentos linha a linha) e consumo por setor com diferença de R$ 0,02 por arredondamento (o novo arredonda só no total). O motor também corrige a **compra fracionada nas entradas**, que o cálculo antigo contava na unidade errada (100 folhas como 100 pacotes).
+* **Filtros** em *Saídas e reposições*: setor, categoria e fornecedor (o fornecedor afeta as reposições). As somas por setor e por categoria fecham com o total.
+* **Período rápido**: Este mês, Mês passado, Últimos 3 meses, Este ano, Ano passado.
+* **Kardex de vários produtos** ou de uma categoria inteira, num só PDF ou planilha.
+* **Excel de verdade (.xlsx)** em todos os relatórios de estoque e na lista de compras: números somáveis, título, cabeçalho congelado e filtro automático. A biblioteca é carregada só ao exportar.
+* **Número de página** ("Página X de Y") no rodapé dos PDFs.
+
+### Pasta de dados (fotos e configuração sobrevivem às atualizações)
+Fotos, backups, registros e configuração ficam numa **pasta fixa fora do programa**: `~/GAP-dados` no Linux (ou `C:\Users\<usuário>\GAP-dados` no Windows), ou a pasta definida em `GAP_DATA_DIR`.
+
+```
+GAP-dados/
+  gap.env     configuração (segredo dos logins, e-mail, porta...) — vale para qualquer versão
+  fotos/      fotos dos produtos
+  backups/    backups automáticos (com cópia das fotos)
+  logs/       registros do servidor
+```
+
+**Para atualizar, basta extrair a versão nova em qualquer pasta e iniciar** — fotos, backups e configuração continuam na pasta de dados, e ninguém precisa entrar de novo. Na primeira execução desta versão, o sistema copia para a pasta de dados o que estiver na pasta do programa e **procura sozinho as fotos deixadas em pastas de versões antigas** (na pasta do usuário), trazendo de volta as que o cadastro usa. Nada é apagado das pastas antigas. Em *Configurações → Pasta de dados* aparecem os caminhos, quantas fotos estão faltando e o botão **Procurar fotos perdidas** (com a opção de indicar uma pasta).
+
+Prioridade da configuração: variáveis do sistema > `GAP-dados/gap.env` > `backend/.env` do programa.
+
+### Revisar duplicados
+Botão em *Produtos*. Agrupa produtos com **nome idêntico** (ignorando acentos, maiúsculas e pontuação) ou **muito parecido**, mostrando estoque, unidade, foto, código de barras, quantas notas e pedidos usam cada um e a semelhança com o principal. Para cada grupo:
+* **Mesclar**: fica um só. O estoque (físico e reservado) é somado; notas fiscais, pedidos, devoluções e contagens passam a apontar para ele; foto, código de barras e ponto de reposição que faltarem são aproveitados dos outros. O **valor do estoque nos relatórios não muda** (testado: R$ 360 antes e depois) e o Kardex passa a mostrar o histórico completo. Recusa unidades diferentes (padronize antes) e produtos em contagem em andamento.
+* **Renomear** direto no nome, quando são produtos diferentes mas confundem (ex.: acrescentar a marca).
+* **Não são o mesmo produto**: o grupo não volta a aparecer.
+
+A sugestão automática só pré-marca para mesclar o que é praticamente igual (≥ 90%) e na mesma unidade — cores, tamanhos e marcas diferentes ficam para quem revisa decidir. Cadastrar ou renomear um produto com **nome idêntico** a outro ativo passou a ser recusado, indicando qual é.
+
+### Painel de indicadores (direção)
+*Relatórios → **Indicadores*** (aba inicial), calculado pelo mesmo motor dos relatórios — os valores batem com o consumo por setor:
+* gasto do mês com variação sobre o mês anterior e sobre o mesmo mês do ano passado; gráfico de 12 meses;
+* **gasto por setor mês a mês** e **orçamento mensal por setor** (clique em “definir”; amarelo a partir de 80%, vermelho ao estourar; fica na auditoria);
+* processo: mediana do tempo para aprovar e para retirar, % de negados, reservas paradas há 7+ dias, pedidos via QR;
+* inventário: acurácia de cada contagem conciliada e perdas por categoria.
+Exporta Excel (setores × meses) e PDF.
+
+### Patrimônio com análise e depreciação
+*Relatórios → **Patrimônio***: valor de aquisição, **depreciação linear** acumulada e **valor contábil líquido** por classificação e por setor; bens sem responsável, sem local, parados há mais de N meses e totalmente depreciados. **Regras de depreciação** editáveis por classificação (taxa anual e residual); as que não foram definidas usam taxas usuais (informática e veículos 20%, móveis/máquinas/instalações 10%, edificações 4%) e aparecem como “padrão”, a confirmar com a contabilidade. Somente com login — a ficha pública da plaqueta continua sem valores. As regras entram no backup.
+
+### Relatório mensal por e-mail
+No dia `REPORT_EMAIL_DAY` (padrão 1), a partir de `REPORT_EMAIL_HOUR` (padrão 8h), o servidor envia a `REPORT_EMAIL_TO` o resumo do mês anterior com a planilha de gasto por setor em anexo. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` no `backend/.env` (Google Workspace: `smtp.gmail.com`, porta 587 e **senha de app**). Sem isso, o envio fica desligado e nada mais é afetado. Se o servidor estava desligado no dia, envia assim que voltar. Em *Configurações*, o quadro mostra a situação e tem **Enviar teste**.
+
+### Ponto de reposição e lista de compras
+* No cadastro do produto, **Ponto de reposição** (opcional, na unidade de estoque): abaixo dele o produto aparece como estoque baixo. Vazio usa o limite geral.
+* *Relatórios → **Lista de compras***: produtos no ponto de reposição e a quantidade sugerida para cobrir N dias, pelo **consumo real** (saídas entregues menos devoluções, nos últimos 90 dias por padrão). Conta: `consumo diário × dias de cobertura − disponível`, nunca menos que o necessário para voltar ao ponto. Mostra quantos dias o estoque dura, o último fornecedor e o último preço; urgentes primeiro; exporta PDF e CSV.
+
+### Repetir pedido
+Em um pedido já atendido, **Repetir pedido** coloca os itens no carrinho, usando o cadastro atual e o **disponível de agora** (físico − reservado). O que precisou ser reduzido ou ficou de fora (sem estoque ou fora do catálogo) aparece num aviso.
+
+### Padronizar unidades
+Botão em *Produtos*: lista todas as unidades em uso (com quantidade de produtos e exemplos), sugere o nome padrão para siglas de nota (UN → Unidade, PCT → Pacote, CX → Caixa) e unifica as marcadas. Só o nome muda; estoque e quantidades ficam iguais. Fica registrado na auditoria.
+
+### Fotos dos produtos
+No cadastro do produto: **Tirar foto** (câmera do celular), **Enviar arquivo**, **Buscar pelo código de barras** e **Excluir foto**.
+
+* **Regras:** JPG, PNG, WebP ou foto do celular; até **10 MB**; mínimo **300 × 300 px**. Fora disso, aparece a mensagem com o motivo.
+* **Preparo automático, no próprio navegador** (o envio fica leve mesmo em Wi-Fi fraco): gira conforme a posição do celular, deixa **quadrada sem cortar o produto** (fundo branco; ou *Aproximar*), gera **600 × 600 px** e miniatura de **200 × 200 px** em WebP (~50 KB) e **remove os dados ocultos** (localização, modelo do aparelho, data).
+* **Busca pelo código de barras:** consulta a base aberta **Open Food Facts** (boa para limpeza, copa e higiene) e, se houver `COSMOS_TOKEN` no `.env`, a base brasileira **Cosmos/Bluesoft** (cadastro gratuito). Só **sugere**: quem cadastra confere e confirma. Requer internet no servidor; o resto funciona sem.
+* **Onde aparece:** miniatura na lista de produtos (com o filtro *Só sem foto*), no pedido com login, no pedido pelo QR e na ficha aberta pela etiqueta.
+* **Armazenamento:** `backend/uploads/produtos` (ou `PHOTOS_DIR`). O backup automático mantém cópia em `backups/fotos`, e o sistema recupera sozinho, ao iniciar, fotos que sumirem do disco.
+
+A lista de **unidades** foi completada (Quilo, Grama, Litro, Mililitro, Metro, Centímetro, Fardo, Dúzia...) e a unidade atual do produto passou a aparecer sempre na edição — antes, um produto em uma unidade fora da lista abria como "Unidade" e podia ser trocado sem aviso ao salvar.
+
+### Acessibilidade e celular
+* Todo campo com título tem o rótulo **ligado ao campo** (leitores de tela anunciam o nome; clicar no título coloca o cursor no campo), inclusive as dicas.
+* Botões de ação com área de toque de pelo menos 36 px (Usuários e Setores tinham 26 px).
+* Nos cartões de resumo, o valor **nunca é cortado** no celular: o ícone sobe e o número diminui.
+* Abas com muitas opções rolam no celular com um esmaecimento à direita indicando que há mais.
+
+### Listas longas com busca
+Os seletores com muitos itens passaram a ter **ordem alfabética e campo de busca** (sem acento, com destaque do trecho encontrado e navegação pelo teclado): **categoria** no cadastro de produto, **vincular a produto existente** e **categoria do item novo** na importação de XML, **produto** no relatório Kardex, **setor, local e responsável** do patrimônio (no cadastro e nos filtros), e **a contagem** na tela de Inventário — nesta, as contagens **Em contagem** aparecem em um grupo no topo, com situação, data, quem abriu e o progresso.
+
+### Compra em unidade fracionada (peso, volume, metragem)
+Produtos com fração configurada (ex.: unidade **Quilo**, fração **Grama**, 1000 por unidade) podem ser **comprados na unidade menor**:
+1. Escolha o produto; aparece o seletor **Comprado em** (*Quilo* ou *Grama*).
+2. Informe a quantidade na unidade da nota (ex.: **339 Grama**) e o **custo por Quilo** (ex.: R$ 29,50).
+3. O sistema calcula na hora: `339 Grama × R$ 29,50 por Quilo = R$ 10,00 · entra no estoque como 0,339 Quilo`.
+4. No estoque, o saldo fica como **embalagens fechadas + avulsas** (1.500 g viram `1 Quilo + 500 Grama`), e a retirada fracionada funciona normalmente.
+
+Os relatórios (reposições, custo médio, inventário contábil e Kardex) convertem a compra fracionada para a unidade de estoque, então o valor e a quantidade não ficam distorcidos. Editar ou excluir a nota estorna pelo mesmo cálculo.
+
+### Lançamento de itens: edição e cadastro rápido
+* Cada item já lançado na nota tem **Editar** (quantidade e preço) além de excluir — não é preciso remover e lançar de novo.
+* **Cadastrar Novo** cria o produto na hora, com a opção **Permitir fração (compra e retirada)**. O produto nasce com estoque zero: **o estoque só é somado quando a nota fiscal é salva**, e até lá os itens podem ser ajustados ou removidos.
+
 ### Busca de fornecedores e produtos na nota fiscal
 Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora têm busca: ordem alfabética, busca sem acento por nome, **nome fantasia**, **CNPJ (com ou sem pontuação)**, contato ou e-mail, navegação pelo teclado (↑ ↓ Enter Esc), fornecedores **usados recentemente** no topo, número de notas e data da última compra. **Cadastrar novo fornecedor** direto da lista, sem sair da nota.
 
@@ -366,7 +502,7 @@ Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora
 ### Etiquetas (prateleira, produto, placa e patrimônio)
 *Almoxarifado → Etiquetas*, em 3 passos: escolha os itens → ajuste → pré-visualização em tamanho real.
 * **Prateleira:** nome do produto em letras grandes, categoria e quantidade em destaque (ex.: `DETERGENTE NEUTRO · 4 UND`). A quantidade pode ser o **estoque atual**, um valor **definido** item a item ou ficar **em branco** para anotar à mão. Campo **Local** (ex.: Estante 2 · Prateleira B) geral ou por item.
-* **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado.
+* **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado. Ao ler o código (inclusive o da etiqueta de prateleira), a ficha mostra **o saldo em estoque no momento da leitura** — com a equivalência em frações, quando houver — além de categoria, unidade e preço unitário.
 * **Placa de categoria:** placa A4 com o nome da categoria para o topo da estante.
 * **Patrimônio:** plaqueta com tombamento, nome e local. O QR Code abre a **ficha pública do bem** (`/public/patrimonio/<tombamento>`) com setor, local, responsável, classificação contábil, nota fiscal, data de aquisição e últimas movimentações — sem login e sem exibir valores financeiros.
 * Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
@@ -448,7 +584,7 @@ Todas as rotas ficam em `/api` e exigem `Authorization: Bearer <token>` (exceto 
 | PATCH | `/api/orders/:id/status` | Autoriza/nega (admin) |
 | GET | `/api/reports/stock-movement?start=&end=` | Saídas, mais saída, mais reposição, série diária |
 | GET | `/api/orders?since=<data>` | Pedidos com movimentação desde a data + todos os pendentes (sem `since`: todos) |
-| GET | `/api/settings` | Configurações gerais (`lowStockDefault`: limite padrão de estoque baixo) |
+| GET | `/api/settings` | Configurações gerais (`lowStockDefault`: limite geral de estoque baixo e da lista de compras) |
 | PUT | `/api/settings` | Altera as configurações (permissão de estoque) |
 | GET | `/api/admin/export` | Backup completo (Extended JSON) |
 | POST | `/api/admin/restore` | Restauração (multipart `files[]`, `mode=merge\|replace`) |

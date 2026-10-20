@@ -43,6 +43,11 @@ const orderSchema = new mongoose.Schema({
     comments: { type: String, default: '' },
     itemsUpdatedAt: { type: Date },
     // ── Entrega e recebimento (substitui a assinatura em papel) ──────────────
+    // Como o estoque foi tratado neste pedido:
+    //  'reserva'            → autorizado reserva; a baixa acontece na entrega (padrão atual)
+    //  'baixa_na_aprovacao' → pedidos antigos, que já tiveram baixa ao serem autorizados
+    stockMode: { type: String, enum: ['reserva', 'baixa_na_aprovacao'] },
+    stockReleasedAt: { type: Date },   // quando saiu de fato do estoque (baixa)
     deliveredAt: { type: Date },
     deliveredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },   // quem entregou no balcão
     receiptToken: { type: String, index: true },                          // link/QR de confirmação do solicitante

@@ -39,6 +39,8 @@
   code { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 3px; padding: 0 4px; font-size: 9pt; }
   .campo { font-weight: bold; color: #9a3412; }
   .evitar-quebra { page-break-inside: avoid; }
+  table, .passo, .box { page-break-inside: avoid; }
+  h2, h3, h4 { page-break-after: avoid; }
   .rodape-nota { font-size: 8.5pt; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 6px; margin-top: 18px; }
 </style>
 </head>
@@ -50,298 +52,274 @@
   <h1>GAP — Manual do Usuário</h1>
   <div class="sub">Gestão de Almoxarifado e Patrimônio</div>
   <div class="sub" style="margin-top:6mm; font-size:11pt;">Passo a passo para o <b>Solicitante</b> e para o <b>Administrador</b></div>
-  <div class="tag">Colégio Americano Batista · Recife/PE<br/>Versão 3 · 29 de setembro de 2026</div>
+  <div class="tag">Colégio Americano Batista · Recife/PE<br/>Versão 3.2 · 8 de outubro de 2026</div>
 </div>
 
 <!-- SUMÁRIO -->
 <h2>Sumário</h2>
 <div class="sumario">
-  <b>Parte 1 — Solicitante (perfil Operador)</b>
+  <b>Parte 1 — Quem pede material (Solicitante)</b>
   <ol>
-    <li>Como entrar no sistema</li>
+    <li>Entrar no sistema e trocar a senha</li>
     <li>Pedir material pelo QR Code do setor (sem senha)</li>
     <li>Pedir material com login</li>
-    <li>Pedir parte de uma embalagem (retirada fracionada)</li>
+    <li>Pedir parte de uma embalagem</li>
     <li>Acompanhar pedidos e adicionar itens</li>
-    <li>Receber o material e confirmar (sem papel)</li>
-    <li>Dúvidas frequentes do solicitante</li>
+    <li>Retirar o material e confirmar o recebimento</li>
+    <li>Dúvidas frequentes</li>
   </ol>
-  <b>Parte 2 — Administrador (e equipe do almoxarifado)</b>
+  <b>Parte 2 — Equipe do almoxarifado, aprovadores e administração</b>
   <ol start="8">
+    <li>Perfis: quem faz o quê</li>
     <li>Painel inicial e navegação</li>
     <li>Produtos: cadastro campo a campo</li>
-    <li>Entradas: nota fiscal, cupom fiscal e XML</li>
-    <li>Pedidos: autorizar, negar, ajustar, entregar e devolver</li>
-    <li>Etiquetas: prateleira, produto, placa e patrimônio</li>
+    <li>Entradas: nota fiscal, XML, cupom fiscal e compra fracionada</li>
+    <li>Pedidos: aprovar, reservar, entregar e devolver</li>
+    <li>Etiquetas e QR Codes</li>
     <li>Inventário: alinhar o físico com o sistema</li>
     <li>Patrimônio e fichas de setor</li>
     <li>Relatórios</li>
     <li>Setores e cartazes com QR Code</li>
-    <li>Usuários e perfis de acesso</li>
-    <li>Backup e restauração</li>
+    <li>Usuários, senhas e segurança</li>
+    <li>Backup automático e restauração</li>
+    <li>Auditoria</li>
     <li>Rotina sugerida e solução de problemas</li>
   </ol>
 </div>
 
 <div class="box">
-  <p><b>Antes de começar:</b> o sistema é aberto pelo navegador, no endereço do servidor do colégio — por exemplo <code>http://192.168.1.43:4000</code>. Funciona em computador, tablet e celular, dentro da rede da escola. Guarde o endereço nos favoritos.</p>
+  <p><b>Antes de começar:</b> o sistema abre no navegador, no endereço do servidor do colégio — por exemplo <code>http://192.168.1.43:4000</code>. Cada tela tem endereço próprio (como <code>/pedidos</code> ou <code>/inventario</code>), então dá para salvar nos favoritos ou enviar o link para alguém. Funciona em computador, tablet e celular, dentro da rede da escola.</p>
 </div>
 
 <!-- PARTE 1 -->
 <div class="parte">
   <h2>Parte 1 — Solicitante</h2>
-  <p>Quem pede material para o seu setor. Perfil <b>Operador (Solicitante)</b> ou sem cadastro, pelo QR Code.</p>
+  <p>Quem pede material para o setor: com login (perfil Solicitante) ou sem cadastro, pelo QR Code do setor.</p>
 </div>
 
-<h2>1. Como entrar no sistema</h2>
-<p>Há duas formas de pedir material. A primeira não exige cadastro.</p>
-<table>
-  <thead><tr><th style="width:26%">Forma</th><th>Quando usar</th><th style="width:26%">Precisa de senha?</th></tr></thead>
-  <tbody>
-    <tr><td><b>QR Code do setor</b></td><td>No dia a dia, com o celular, lendo o cartaz fixado na parede do setor</td><td>Não</td></tr>
-    <tr><td><b>Login no sistema</b></td><td>Para acompanhar todos os seus pedidos, repetir pedidos e consultar produtos</td><td>Sim, usuário e senha</td></tr>
-  </tbody>
-</table>
-<h4>Entrando com login</h4>
-<div class="passo"><span class="n">1</span>Abra o endereço do sistema no navegador.</div>
-<div class="passo"><span class="n">2</span>Digite <span class="campo">Usuário</span> e <span class="campo">Senha</span> recebidos do administrador. Use <b>Mostrar</b> para conferir a senha digitada.</div>
-<div class="passo"><span class="n">3</span>Marque <span class="campo">Manter conectado neste computador</span> apenas em máquina de uso pessoal. Em computador compartilhado, não marque.</div>
-<div class="passo"><span class="n">4</span>Clique em <b>Entrar</b>. Para sair, use o seu nome no canto superior direito e depois <b>Sair do sistema</b>.</div>
+<h2>1. Entrar no sistema e trocar a senha</h2>
+<div class="passo"><span class="n">1</span>Abra o endereço do sistema e digite <span class="campo">Usuário</span> e <span class="campo">Senha</span>. Use <b>Mostrar</b> para conferir o que digitou.</div>
+<div class="passo"><span class="n">2</span>Marque <span class="campo">Manter conectado</span> só em computador de uso pessoal.</div>
+<div class="passo"><span class="n">3</span><b>Primeiro acesso ou senha padrão:</b> o sistema pede uma senha nova antes de liberar o uso. Ela precisa ter <b>8 caracteres ou mais, letras e números</b>, e não pode conter o seu nome de usuário.</div>
+<div class="passo"><span class="n">4</span>Para trocar a senha depois, clique no seu nome (canto superior direito) e em <b>Alterar minha senha</b>.</div>
+<div class="box alerta"><p><b>Errou a senha várias vezes?</b> Depois de 5 tentativas erradas, o acesso fica bloqueado por <b>15 minutos</b>. O sistema avisa quantas tentativas restam. Se esqueceu a senha, peça ao administrador para redefinir.</p></div>
 
 <h2>2. Pedir material pelo QR Code do setor (sem senha)</h2>
 <div class="passo"><span class="n">1</span>Aponte a câmera do celular para o cartaz do seu setor e toque no aviso que aparece.</div>
-<div class="passo"><span class="n">2</span>Preencha <span class="campo">Seu nome completo</span> — nome e sobrenome. O sistema recusa nomes genéricos como "secretaria" ou "teste", porque o pedido fica registrado no seu nome.</div>
-<div class="passo"><span class="n">3</span>Preencha <span class="campo">Ramal, WhatsApp ou e-mail</span> (opcional, mas ajuda o almoxarifado a avisar quando liberar).</div>
-<div class="passo"><span class="n">4</span>Use a busca para encontrar o material e toque em <b>+</b> para a quantidade. O <b>−</b> reduz.</div>
-<div class="passo"><span class="n">5</span>Se o produto permitir, escolha a unidade: por exemplo <b>Pacote</b> ou <b>Folha</b>.</div>
-<div class="passo"><span class="n">6</span>Escreva uma <span class="campo">Observação</span> se precisar, como "preciso até sexta".</div>
-<div class="passo"><span class="n">7</span>Toque em <b>Enviar pedido</b> e <b>guarde o número de protocolo</b> que aparece na tela.</div>
-<div class="box"><p>O cartaz de cada setor tem um código próprio, por isso o pedido já entra identificado com o seu setor. Se o cartaz sumir ou estiver rasgado, peça outro ao almoxarifado.</p></div>
+<div class="passo"><span class="n">2</span>Escreva o seu <span class="campo">nome completo</span> — nome e sobrenome. O sistema recusa nomes genéricos como "secretaria" ou "teste", porque o pedido fica registrado no seu nome. Se você já pediu antes, toque no seu nome em <b>Já pediram aqui</b>.</div>
+<div class="passo"><span class="n">3</span>Informe <span class="campo">Ramal, WhatsApp ou e-mail</span> (opcional) para ser avisado quando liberar.</div>
+<div class="passo"><span class="n">4</span>Busque o material. Cada item mostra quanto está <b>disponível</b>; o botão <b>+</b> trava quando chega no limite.</div>
+<div class="passo"><span class="n">5</span>Se o produto permitir, escolha a unidade (por exemplo <b>Pacote</b> ou <b>Folha</b>) — o limite muda junto.</div>
+<div class="passo"><span class="n">6</span>Toque em <b>Enviar pedido</b> e <b>guarde o número de protocolo</b>.</div>
 
 <h2>3. Pedir material com login</h2>
 <div class="passo"><span class="n">1</span>No painel inicial, clique em <b>Fazer novo pedido</b>.</div>
-<div class="passo"><span class="n">2</span>Busque o produto pelo nome ou filtre pela categoria nas etiquetas coloridas.</div>
-<div class="passo"><span class="n">3</span>Ajuste a quantidade com <b>−</b> e <b>+</b> e clique em <b>Adicionar</b>. O item vai para a lista à direita.</div>
-<div class="passo"><span class="n">4</span>Escolha o <span class="campo">Setor de destino</span>. O sistema lembra o último setor usado.</div>
-<div class="passo"><span class="n">5</span>Em <span class="campo">Enviar como</span>, você pode criar um <b>novo pedido</b> ou <b>somar os itens a um pedido pendente</b> que já tenha feito.</div>
-<div class="passo"><span class="n">6</span>Escreva as <span class="campo">Observações</span> se precisar e clique em <b>Enviar pedido</b>.</div>
-<div class="box ok"><p><b>Dica:</b> o carrinho não se perde ao trocar de tela nem ao recarregar a página. Dá para montar o pedido aos poucos.</p></div>
+<div class="passo"><span class="n">2</span>Busque o produto ou filtre pela categoria. O sistema mostra apenas o que está disponível.</div>
+<div class="passo"><span class="n">3</span>Ajuste a quantidade e clique em <b>Adicionar</b>.</div>
+<div class="passo"><span class="n">4</span>Escolha o <span class="campo">Setor de destino</span> e, em <span class="campo">Enviar como</span>, crie um pedido novo ou some os itens a um pedido pendente seu.</div>
+<div class="passo"><span class="n">5</span>Escreva as <span class="campo">Observações</span>, se precisar, e clique em <b>Enviar pedido</b>.</div>
 
 <h2>4. Pedir parte de uma embalagem</h2>
-<p>Alguns produtos podem ser retirados em parte. Exemplo: papel A4 em pacotes de 500 folhas. Se você precisa de 20 folhas, não é necessário levar o pacote inteiro.</p>
-<div class="passo"><span class="n">1</span>Ao adicionar o item, veja se aparecem dois botões de unidade, como <b>Pacote</b> e <b>Folha</b>.</div>
-<div class="passo"><span class="n">2</span>Escolha a unidade menor e informe a quantidade — por exemplo, 20 folhas.</div>
-<div class="passo"><span class="n">3</span>O almoxarifado abre um pacote, entrega as 20 folhas e as demais ficam disponíveis para outros setores.</div>
-<div class="box"><p>Se o produto não mostra a opção, ele só sai em embalagem fechada. Peça ao almoxarifado para configurar a fração, caso faça sentido.</p></div>
+<p>Produtos com fração configurada podem ser pedidos em parte: 20 folhas de um pacote, 500 gramas de estopa, 200 ml de álcool. Ao adicionar o item, escolha a unidade menor (Folha, Grama, Mililitro) e informe a quantidade. Se a opção não aparece, o produto só sai em embalagem fechada.</p>
 
 <h2>5. Acompanhar pedidos e adicionar itens</h2>
-<p>Em <b>Meus pedidos</b> você vê a situação de cada um:</p>
 <table>
-  <thead><tr><th style="width:24%">Situação</th><th>O que significa</th></tr></thead>
+  <thead><tr><th style="width:30%">Situação</th><th>O que significa</th></tr></thead>
   <tbody>
-    <tr><td><b>Pendente</b></td><td>Aguardando a autorização do responsável. Ainda dá para alterar.</td></tr>
-    <tr><td><b>Autorizado</b></td><td>Liberado; o material já saiu do estoque e pode ser retirado.</td></tr>
+    <tr><td><b>Pendente</b></td><td>Aguardando o responsável autorizar. Ainda dá para alterar ou acrescentar itens.</td></tr>
+    <tr><td><b>Reservado · aguardando retirada</b></td><td>Autorizado. O material está separado para você e ninguém mais consegue pedir. Passe no almoxarifado para retirar.</td></tr>
+    <tr><td><b>Aguardando confirmação</b></td><td>O almoxarifado entregou e falta você confirmar o recebimento.</td></tr>
+    <tr><td><b>Recebido</b></td><td>Você confirmou. Pedido encerrado.</td></tr>
     <tr><td><b>Negado</b></td><td>Não aprovado. Procure o responsável para entender o motivo.</td></tr>
-    <tr><td><b>Recebido</b></td><td>Você confirmou o recebimento. O pedido está encerrado.</td></tr>
   </tbody>
 </table>
-<h4>Esqueceu um item?</h4>
-<p>Enquanto estiver <b>Pendente</b>, clique em <b>Adicionar itens</b> no próprio pedido, busque o produto e salve. Se o produto já estiver no pedido, as quantidades são somadas. Em <b>Editar</b> você também ajusta quantidades ou remove itens.</p>
+<p><b>Pede sempre as mesmas coisas?</b> Em um pedido já atendido, clique em <b>Repetir pedido</b>: os itens vão para o carrinho, ajustados ao que está disponível agora. Confira e envie.</p>
+<p><b>Esqueceu um item?</b> Enquanto estiver Pendente, use <b>Adicionar itens</b> no próprio pedido. Se o produto já estiver lá, as quantidades são somadas.</p>
 
-<h2>6. Receber o material e confirmar</h2>
-<p>Não há mais papel para assinar. Ao retirar o material:</p>
-<div class="passo"><span class="n">1</span>O almoxarifado mostra um <b>QR Code</b> na tela do balcão.</div>
-<div class="passo"><span class="n">2</span>Aponte a câmera do seu celular e confira a lista de itens.</div>
-<div class="passo"><span class="n">3</span>Escreva o seu nome, assine com o dedo, se quiser, e toque em <b>Confirmar recebimento</b>.</div>
-<div class="passo"><span class="n">4</span>Se preferir não usar o celular, assine na tela do balcão: o resultado é o mesmo.</div>
+<h2>6. Retirar o material e confirmar o recebimento</h2>
+<p>Não há papel para assinar.</p>
+<div class="passo"><span class="n">1</span>No balcão, o almoxarifado mostra um <b>QR Code</b> na tela.</div>
+<div class="passo"><span class="n">2</span>Aponte a câmera, confira os itens, escreva o seu nome e, se quiser, assine com o dedo.</div>
+<div class="passo"><span class="n">3</span>Toque em <b>Confirmar recebimento</b>. Se preferir, assine direto na tela do balcão.</div>
 <div class="box ok"><p>Fica registrado quem pediu, quem autorizou, quem entregou e quem recebeu, com data e hora. É o que substitui a assinatura em papel.</p></div>
 
-<h2>7. Dúvidas frequentes do solicitante</h2>
+<h2>7. Dúvidas frequentes</h2>
 <table>
   <thead><tr><th style="width:38%">Situação</th><th>O que fazer</th></tr></thead>
   <tbody>
-    <tr><td>O QR Code não abre nada</td><td>Confira se o celular está na rede do colégio. Se continuar, avise o almoxarifado: o cartaz pode estar desatualizado.</td></tr>
-    <tr><td>Não encontro o produto na lista</td><td>Tente outra palavra (por exemplo "caneta" em vez de "esferográfica"). Se não existir, peça o cadastro ao almoxarifado.</td></tr>
-    <tr><td>O produto aparece, mas não dá para pedir</td><td>Está sem estoque. Peça ao almoxarifado para incluir na próxima compra.</td></tr>
-    <tr><td>Preciso cancelar um pedido</td><td>Peça ao almoxarifado ou ao responsável pela aprovação: ele pode negar o pedido.</td></tr>
-    <tr><td>Sobrou material que não vou usar</td><td>Devolva ao almoxarifado. Ele registra a devolução e o material volta ao estoque.</td></tr>
+    <tr><td>O QR Code não abre</td><td>Confirme que o celular está na rede do colégio. Se continuar, avise o almoxarifado: o cartaz pode estar desatualizado.</td></tr>
+    <tr><td>O produto aparece com disponível zero</td><td>Está sem estoque ou todo reservado para outros pedidos. Peça ao almoxarifado.</td></tr>
+    <tr><td>Pedi demais ou por engano</td><td>Peça ao responsável para negar ou excluir o pedido; o material reservado volta a ficar disponível.</td></tr>
+    <tr><td>Sobrou material</td><td>Devolva ao almoxarifado, que registra a devolução e o material volta ao estoque.</td></tr>
   </tbody>
 </table>
 
 <!-- PARTE 2 -->
 <div class="parte">
-  <h2>Parte 2 — Administrador</h2>
-  <p>Perfil <b>Admin</b>. As telas também valem para os perfis Almoxarife e Aprovador, conforme as permissões de cada um.</p>
+  <h2>Parte 2 — Equipe</h2>
+  <p>Almoxarifado, aprovadores, auditores e administração. Cada pessoa vê só o que o seu perfil permite.</p>
 </div>
 
-<h2>8. Painel inicial e navegação</h2>
-<p>O menu superior muda conforme o seu perfil. Com perfil Admin aparecem:</p>
+<h2>8. Perfis: quem faz o quê</h2>
 <table>
-  <thead><tr><th style="width:24%">Menu</th><th>O que reúne</th></tr></thead>
+  <thead><tr><th style="width:18%">Perfil</th><th>Pode</th><th style="width:30%">Não pode</th></tr></thead>
   <tbody>
-    <tr><td><b>Início</b></td><td>Painel com produtos ativos, pedidos pendentes, baixo estoque, bens patrimoniais, gráficos e variação de preços</td></tr>
-    <tr><td><b>Pedidos</b></td><td>Fila de pedidos por situação, com autorizar, negar, ajustar, entregar e devolver</td></tr>
-    <tr><td><b>Almoxarifado</b></td><td>Produtos, Entradas, Inventário, Etiquetas, Fornecedores e Setores</td></tr>
-    <tr><td><b>Patrimônio</b></td><td>Bens, Fichas de setor, Movimentações, Setores, Locais e Responsáveis</td></tr>
-    <tr><td><b>Relatórios</b></td><td>Saídas e reposições, Inventário contábil, Kardex, Consumo por setor e Patrimônio</td></tr>
-    <tr><td><b>Administração</b></td><td>Usuários e Backup/configurações</td></tr>
-  </tbody>
-</table>
-<p>No topo à direita: <b>atualizar</b> (sincroniza os dados), <b>lua/sol</b> (tema claro ou escuro) e o <b>seu nome</b> (aparência e sair).</p>
-
-<h2>9. Produtos: cadastro campo a campo</h2>
-<p>Em <b>Almoxarifado → Produtos e estoque</b>, use <b>Novo produto</b> ou o lápis para editar.</p>
-<table>
-  <thead><tr><th style="width:26%">Campo</th><th>Como preencher</th></tr></thead>
-  <tbody>
-    <tr><td><b>Nome do produto</b></td><td>Nome que o solicitante vai procurar. Prefira o termo usado no dia a dia: "Papel A4 75g".</td></tr>
-    <tr><td><b>Descrição</b></td><td>Detalhes que diferenciam: marca, cor, tamanho, gramatura.</td></tr>
-    <tr><td><b>Categoria</b></td><td>Agrupa o produto nas buscas e nos relatórios. Crie e edite em <b>Categorias</b>.</td></tr>
-    <tr><td><b>Quantidade</b></td><td>Saldo atual em estoque. No dia a dia, deixe que entradas, pedidos e inventário atualizem sozinhos.</td></tr>
-    <tr><td><b>Unidade</b></td><td>Como o produto é guardado: Pacote, Caixa, Unidade, Fardo, Resma.</td></tr>
-    <tr><td><b>Preço unitário</b></td><td>Último preço pago. É atualizado automaticamente a cada nota fiscal lançada.</td></tr>
-    <tr><td><b>Código de barras (EAN)</b></td><td>Opcional. Permite lançar entradas e localizar o produto com leitor.</td></tr>
-    <tr><td><b>Permitir retirada fracionada</b></td><td>Marque quando o setor puder levar parte da embalagem.</td></tr>
-    <tr><td><b>Unidade fracionada</b></td><td>O nome da parte: Folha, Unidade, Metro.</td></tr>
-    <tr><td><b>Quantidade por embalagem</b></td><td>Quantas frações cabem em uma unidade: 500 folhas por resma, 48 copos por caixa.</td></tr>
-    <tr><td><b>Frações avulsas</b></td><td>Saldo de uma embalagem já aberta. O sistema mantém sozinho depois.</td></tr>
-  </tbody>
-</table>
-<p>Na lista, os filtros são: busca, categoria, ordenação e <b>Estoque: Todos / Com estoque / Baixo / Sem estoque</b>. O botão <b>Exportar</b> gera um CSV do que está filtrado, e o relógio abre o histórico de compras do item.</p>
-
-<h2>10. Entradas: nota fiscal, cupom fiscal e XML</h2>
-<p>Em <b>Almoxarifado → Entradas (Notas fiscais)</b>. Toda entrada soma ao estoque.</p>
-<h4>a) Importando o XML (caminho mais completo)</h4>
-<div class="passo"><span class="n">1</span>Clique em <b>Importar XML</b> e escolha o arquivo da NF-e ou NFC-e.</div>
-<div class="passo"><span class="n">2</span>Confira o de-para entre os itens da nota e os produtos cadastrados. Itens novos podem ser cadastrados na hora.</div>
-<div class="passo"><span class="n">3</span>Confirme. Fornecedor, itens, quantidades, preços e códigos de barras entram de uma vez.</div>
-<h4>b) Cupom fiscal pela chave de acesso</h4>
-<div class="passo"><span class="n">1</span>Em <b>Entrada manual</b>, use o quadro <b>Cupom fiscal / NF-e — preencher pela chave</b>.</div>
-<div class="passo"><span class="n">2</span>Cole o link do QR Code do cupom, digite os 44 dígitos ou use <b>Foto do QR</b>.</div>
-<div class="passo"><span class="n">3</span>O sistema preenche fornecedor, número, série e mês. Confirme o dia da emissão.</div>
-<div class="passo"><span class="n">4</span>Se o fornecedor não existir, o cadastro abre preenchido pelos dados públicos do CNPJ — informe o contato e salve.</div>
-<div class="passo"><span class="n">5</span>Lance os itens: bipe o código de barras ou busque pelo nome, informe quantidade e custo, e clique em <b>Adicionar item</b>.</div>
-<div class="passo"><span class="n">6</span>Preencha <b>Total impresso no documento</b>: o sistema confere com a soma dos itens e avisa se houver diferença.</div>
-<div class="passo"><span class="n">7</span>Clique em <b>Salvar</b>. O estoque é somado na hora.</div>
-<div class="box alerta"><p><b>Atenção:</b> a chave identifica o documento, mas <b>não traz os itens</b> — isso só o XML traz, porque a Receita exige certificado digital. Se a mesma chave já tiver sido lançada, o sistema avisa para evitar entrada duplicada.</p></div>
-<p>Editar ou excluir uma entrada ajusta o estoque automaticamente. A exclusão é bloqueada se o material já tiver sido consumido.</p>
-
-<h2>11. Pedidos: autorizar, negar, ajustar, entregar e devolver</h2>
-<h4>Autorizar</h4>
-<div class="passo"><span class="n">1</span>Em <b>Pedidos</b>, aba <b>Pendentes</b> (os mais antigos aparecem primeiro), clique em <b>Autorizar</b>.</div>
-<div class="passo"><span class="n">2</span>Confira os itens e o estoque atual de cada um. O sistema destaca em vermelho o que está insuficiente.</div>
-<div class="passo"><span class="n">3</span>Escolha <b>Autorizar e imprimir</b> ou <b>Só autorizar</b>. A baixa no estoque acontece nesse momento.</div>
-<p>Com perfil <b>Aprovador</b>, a tela inicial já é a fila de aprovações, com a possibilidade de marcar vários pedidos e autorizar em lote.</p>
-<h4>Negar</h4>
-<p>Clique em <b>Negar</b> e confirme. Nada é retirado do estoque.</p>
-<h4>Ajustar itens</h4>
-<p>Enquanto o pedido estiver pendente: <b>Adicionar itens</b> inclui produtos e <b>Editar</b> altera quantidades ou remove.</p>
-<h4>Entregar (sem papel)</h4>
-<div class="passo"><span class="n">1</span>No pedido autorizado, clique em <b>Entregar</b>.</div>
-<div class="passo"><span class="n">2</span>Mostre o <b>QR Code</b> para quem está retirando confirmar pelo celular; a tela avisa sozinha quando a confirmação chega.</div>
-<div class="passo"><span class="n">3</span>Se preferir, use <b>Assinar aqui no balcão</b>: nome e assinatura na tela.</div>
-<div class="passo"><span class="n">4</span>O link também pode ser copiado e enviado por WhatsApp ou e-mail para quem não está presente.</div>
-<h4>Devolver material</h4>
-<div class="passo"><span class="n">1</span>No pedido autorizado, clique em <b>Devolução</b>.</div>
-<div class="passo"><span class="n">2</span>A janela mostra, por produto, o retirado, o já devolvido e o que ainda pode voltar.</div>
-<div class="passo"><span class="n">3</span>Informe a quantidade (ou <b>Tudo</b>), escolha a unidade e escreva o motivo.</div>
-<div class="passo"><span class="n">4</span>Confirme: o material volta ao estoque imediatamente.</div>
-<p>Se a devolução foi lançada por engano, use <b>Estornar</b>. A operação é bloqueada se o item já tiver sido usado em outro pedido.</p>
-
-<h2>12. Etiquetas</h2>
-<p>Em <b>Almoxarifado → Etiquetas</b>, em três passos: escolher os itens, ajustar e conferir a pré-visualização, que sai idêntica à impressão.</p>
-<table>
-  <thead><tr><th style="width:26%">Modo</th><th>Para que serve</th></tr></thead>
-  <tbody>
-    <tr><td><b>Prateleira</b></td><td>Nome grande, categoria e quantidade em destaque, como "DETERGENTE NEUTRO · 4 UND"</td></tr>
-    <tr><td><b>Produto (QR)</b></td><td>Identificação do item; ao ler o QR, abre a ficha do produto</td></tr>
-    <tr><td><b>Placa de categoria</b></td><td>Placa A4 para o topo da estante</td></tr>
-    <tr><td><b>Patrimônio</b></td><td>Plaqueta com tombamento; o QR abre a ficha do bem</td></tr>
-  </tbody>
-</table>
-<p>Recursos úteis: <b>Começar na etiqueta nº</b> reaproveita folhas já usadas; <b>Calibrar impressora</b> corrige deslocamento; <b>Contorno para recorte</b> ajuda quando o papel é comum. Há formatos de 8 a 40 etiquetas por folha e rolos térmicos.</p>
-<div class="box alerta"><p>Antes de imprimir QR, confira a faixa do endereço: se estiver <b>vermelha</b> indicando "localhost", o código só funcionaria neste computador. Ajuste em <b>Alterar</b> ou defina <code>PUBLIC_URL</code> no servidor.</p></div>
-
-<h2>13. Inventário: alinhar o físico com o sistema</h2>
-<div class="passo"><span class="n">1</span>Em <b>Almoxarifado → Inventário (contagem)</b>, clique em <b>Nova contagem</b>.</div>
-<div class="passo"><span class="n">2</span>Dê um nome e escolha o escopo. O ideal é <b>uma categoria por vez</b>, o que não para o almoxarifado.</div>
-<div class="passo"><span class="n">3</span>Mantenha a <b>contagem cega</b> marcada: o saldo do sistema fica oculto para não induzir quem conta.</div>
-<div class="passo"><span class="n">4</span>Conte fisicamente e digite o valor encontrado. É possível bipar o código de barras para localizar o item.</div>
-<div class="passo"><span class="n">5</span>Acompanhe progresso, divergências, acurácia e impacto em reais no topo da tela.</div>
-<div class="passo"><span class="n">6</span>Investigue as diferenças maiores antes de ajustar. Causas comuns: retirada sem registro, nota lançada duas vezes, unidade trocada.</div>
-<div class="passo"><span class="n">7</span>Clique em <b>Conciliar e ajustar estoque</b>. O estoque passa a valer o contado.</div>
-<div class="box"><p><b>Importante:</b> nada muda no estoque durante a contagem, só na conciliação. Quem conta não concilia: essa etapa é do Administrador ou do Aprovador. Os ajustes aparecem nos relatórios como movimento próprio, nunca como consumo de setor.</p></div>
-
-<h2>14. Patrimônio e fichas de setor</h2>
-<p>Em <b>Patrimônio → Bens patrimoniais</b>: cadastro com etiqueta (tombamento), nome, descrição, classificação contábil, nota fiscal, status, setor, local, responsável, data de aquisição, valor e quantidade. Há filtros por setor, local, status e classificação, além de importação por CSV (use <b>Modelo CSV</b> como referência).</p>
-<p>Em <b>Patrimônio → Fichas de setor</b>: escolha <b>Por local</b> ou <b>Por setor</b>, selecione um ou vários, informe responsável e gerente, inclua a foto do ambiente se quiser, e imprima. São 20 itens por página, com totalização e assinaturas na última.</p>
-<p>Em <b>Movimentações</b> ficam registradas as transferências de bens entre setores.</p>
-
-<h2>15. Relatórios</h2>
-<table>
-  <thead><tr><th style="width:30%">Relatório</th><th>Para que serve</th></tr></thead>
-  <tbody>
-    <tr><td><b>Saídas e reposições</b></td><td>Período semanal ou mensal, com saídas detalhadas, ranking de mais saída, de mais reposição, devoluções e ajustes de inventário</td></tr>
-    <tr><td><b>Inventário contábil</b></td><td>Saldo anterior, entradas, saídas, ajustes, saldo atual e valor pelo custo médio. Em <b>Mostrar</b>, escolha listar somente os itens com estoque, os que tiveram movimento no período, os zerados ou todos</td></tr>
-    <tr><td><b>Kardex</b></td><td>Histórico completo de um produto, movimento a movimento, com saldo linha a linha</td></tr>
-    <tr><td><b>Consumo por setor</b></td><td>Quanto cada setor consumiu, em quantidade e valor</td></tr>
-    <tr><td><b>Patrimônio</b></td><td>Inventário de bens com setor, local, classificação e valor</td></tr>
-  </tbody>
-</table>
-<p>Todos exportam em <b>PDF</b> e <b>Excel (CSV)</b>. Na aba de saídas, use ‹ e › para navegar entre semanas ou meses.</p>
-
-<h2>16. Setores e cartazes com QR Code</h2>
-<div class="passo"><span class="n">1</span>Em <b>Almoxarifado → Setores</b>, cadastre os setores solicitantes.</div>
-<div class="passo"><span class="n">2</span>Confira a faixa do endereço no topo: verde significa acessível pelos celulares da rede.</div>
-<div class="passo"><span class="n">3</span>Clique em <b>Cartaz com QR</b>, imprima em A4 e fixe no setor, de preferência perto da porta ou do mural.</div>
-<div class="passo"><span class="n">4</span>Use <b>Novo código</b> se um cartaz sair do colégio: o antigo deixa de funcionar imediatamente.</div>
-
-<h2>17. Usuários e perfis de acesso</h2>
-<p>Em <b>Administração → Usuários</b>: nome, usuário, senha e perfil.</p>
-<table>
-  <thead><tr><th style="width:20%">Perfil</th><th>Pode</th><th style="width:26%">Não pode</th></tr></thead>
-  <tbody>
-    <tr><td><b>Administrador</b></td><td>Tudo</td><td>—</td></tr>
-    <tr><td><b>Solicitante</b></td><td>Criar e acompanhar os próprios pedidos</td><td>Aprovar, ver pedidos de outros, mexer no estoque</td></tr>
-    <tr><td><b>Almoxarife</b></td><td>Estoque, entradas, etiquetas, patrimônio, entrega, devolução, contagem e relatórios</td><td>Aprovar pedidos e conciliar o próprio inventário</td></tr>
-    <tr><td><b>Aprovador</b></td><td>Autorizar ou negar pedidos, conciliar inventário e ver relatórios</td><td>Cadastrar produtos, lançar notas, entregar</td></tr>
+    <tr><td><b>Administrador</b></td><td>Tudo, incluindo usuários, backup e auditoria</td><td>—</td></tr>
+    <tr><td><b>Almoxarife</b></td><td>Produtos, entradas, etiquetas, setores e cartazes, patrimônio, <b>entregar</b> pedidos, devoluções, <b>contar</b> inventário, relatórios</td><td>Aprovar pedidos; conciliar o inventário que contou</td></tr>
+    <tr><td><b>Aprovador</b></td><td><b>Autorizar ou negar</b> pedidos, <b>conciliar</b> inventário, relatórios</td><td>Cadastrar produtos, lançar notas, entregar</td></tr>
+    <tr><td><b>Solicitante</b></td><td>Fazer e acompanhar os próprios pedidos</td><td>Ver pedidos de outros, aprovar, mexer no estoque</td></tr>
     <tr><td><b>Auditor</b></td><td>Consultar pedidos e relatórios</td><td>Qualquer alteração</td></tr>
   </tbody>
 </table>
-<div class="box"><p><b>Recomendação:</b> use o perfil Administrador apenas para manutenção. No dia a dia, trabalhe com Almoxarife e Aprovador, para que quem entrega não seja quem autoriza.</p></div>
+<div class="box"><p><b>Por que separar?</b> Quem entrega o material não deve ser quem autoriza, e quem conta o inventário não deve aprovar a própria diferença. É controle interno básico. Use o perfil Administrador só para manutenção.</p></div>
 
-<h2>18. Backup e restauração</h2>
-<div class="passo"><span class="n">1</span>Em <b>Administração → Backup e configurações</b>, clique em <b>Baixar backup completo</b>. Faça isso pelo menos uma vez por semana e guarde fora do servidor.</div>
-<div class="passo"><span class="n">2</span>No servidor, o arquivo <b>FAZER-BACKUP</b> gera uma pasta com um arquivo por coleção. Pode ser agendado para rodar todo dia.</div>
-<div class="passo"><span class="n">3</span>Para restaurar, arraste os arquivos na mesma tela e escolha <b>Mesclar</b> (mantém o que existe) ou <b>Substituir</b> (recomeça do backup).</div>
-<div class="passo"><span class="n">4</span>O quadro <b>Banco de dados</b> mostra a contagem por coleção: confira depois de restaurar.</div>
-<p>A tela também tem o botão de <b>importar a planilha patrimonial</b>, que cria locais e setores e não duplica bens já cadastrados.</p>
+<h2>9. Painel inicial e navegação</h2>
+<p>O menu muda conforme o perfil. O <b>Aprovador</b> entra direto na tela <b>Aprovações</b>, com a fila de pedidos pendentes, o estoque de cada item e a opção de autorizar vários de uma vez. Pedidos parados há 48 horas aparecem destacados.</p>
+<p>Listas longas (fornecedores, produtos, categorias, setores, locais, contagens) têm <b>campo de busca</b>, ordem alfabética e navegação pelo teclado: setas, Enter e Esc.</p>
 
-<h2>19. Rotina sugerida e solução de problemas</h2>
-<h4>Rotina</h4>
+<h2>10. Produtos: cadastro campo a campo</h2>
 <table>
-  <thead><tr><th style="width:22%">Quando</th><th>O que fazer</th></tr></thead>
+  <thead><tr><th style="width:28%">Campo</th><th>Como preencher</th></tr></thead>
   <tbody>
-    <tr><td><b>Diário</b></td><td>Autorizar os pedidos pendentes; entregar e confirmar recebimentos; lançar as notas recebidas</td></tr>
-    <tr><td><b>Semanal</b></td><td>Conferir baixo estoque; emitir o relatório semanal de saídas; baixar o backup</td></tr>
-    <tr><td><b>Mensal</b></td><td>Contagem de inventário de uma ou duas categorias; relatório mensal e consumo por setor</td></tr>
-    <tr><td><b>Semestral</b></td><td>Revisar cadastro de produtos e fichas patrimoniais; conferir perfis de usuários</td></tr>
+    <tr><td><b>Nome</b></td><td>Como as pessoas procuram: "Papel A4 75g". Se já houver produto parecido, aparece um aviso amarelo com os semelhantes — confira antes de criar outro.</td></tr>
+    <tr><td><b>Descrição</b></td><td>Marca, cor, tamanho, gramatura.</td></tr>
+    <tr><td><b>Categoria</b></td><td>Escolha na lista com busca.</td></tr>
+    <tr><td><b>Unidade</b></td><td>Como o produto é guardado: Pacote, Caixa, Quilo, Litro, Unidade.</td></tr>
+    <tr><td><b>Preço</b></td><td>Sempre o preço da unidade de estoque (por quilo, por pacote). Atualizado a cada nota.</td></tr>
+    <tr><td><b>Ponto de reposição</b></td><td>Opcional. Abaixo deste saldo o produto aparece como <b>estoque baixo</b> e entra na <b>lista de compras</b>. Cada item tem o seu: papel A4 pode ser 20 pacotes, grampeador 2. Vazio usa o limite geral.</td></tr>
+    <tr><td><b>Código de barras</b></td><td>Opcional. Permite lançar notas e contar inventário com leitor.</td></tr>
+    <tr><td><b>Foto</b></td><td><b>Tirar foto</b> (câmera do celular), <b>Enviar arquivo</b> ou <b>Buscar pelo código de barras</b> (sugestão de uma base pública; confira se é o mesmo produto antes de salvar). Aceita JPG, PNG, WebP e foto do celular, até 10 MB e no mínimo 300 × 300 px. O sistema deixa a foto quadrada sem cortar o produto (ou <b>Aproximar</b>, se preferir), reduz para cerca de 50 KB e remove dados ocultos como a localização. <b>Excluir foto</b> remove.</td></tr>
+    <tr><td><b>Permitir fração</b></td><td>Marque para produtos vendidos por peso, volume ou metragem, ou que podem sair em parte. Informe a unidade menor e quantas cabem em uma unidade (1000 gramas em 1 quilo, 500 folhas em 1 resma).</td></tr>
   </tbody>
 </table>
-<h4>Problemas comuns</h4>
+<p><b>Revisar duplicados</b> (botão na tela de Produtos) agrupa produtos com nome idêntico ou muito parecido e mostra, para cada um, estoque, unidade, foto, código de barras e quantas notas e pedidos o usam. Para cada grupo: <b>Mesclar</b> — fica um só, com o estoque somado e as notas, pedidos e contagens passando para ele (o valor do estoque nos relatórios não muda); <b>renomear</b> direto no nome, quando são produtos diferentes mas os nomes confundem (ex.: acrescentar a marca); ou <b>Não são o mesmo produto</b>, para o grupo não voltar. O sistema só pré-marca para mesclar o que é praticamente igual (90% ou mais) e na mesma unidade. Cadastrar um produto com nome idêntico a outro passou a ser recusado.</p>
+<p><b>Padronizar unidades</b> (botão na tela de Produtos) mostra todas as unidades em uso e quantos produtos usam cada uma, e unifica nomes da mesma unidade — "UN", "UND" e "Unidade" viram "Unidade". Siglas de nota conhecidas já vêm com sugestão. Só o nome muda; o estoque não. Cuidado: unifique apenas a <b>mesma</b> unidade (caixa e unidade são coisas diferentes).</p>
+<p>Na lista, cada produto tem a miniatura da foto, e o filtro <b>Só sem foto</b> ajuda a completar o catálogo aos poucos. O estoque aparece com o que está <b>reservado</b> para pedidos aprovados ainda não retirados. A foto também aparece para quem pede (com login e pelo QR) e na ficha aberta pela etiqueta.</p>
+
+<h2>11. Entradas: nota fiscal, XML, cupom fiscal e compra fracionada</h2>
+<h4>a) Importar o XML (caminho mais completo)</h4>
+<div class="passo"><span class="n">1</span>Clique em <b>Importar XML</b> e escolha o arquivo da NF-e ou NFC-e.</div>
+<div class="passo"><span class="n">2</span>Para cada item, escolha <b>Vincular existente</b> (busca por nome, descrição ou código de barras) ou <b>Novo produto</b>.</div>
+<div class="passo"><span class="n">3</span>Em produto novo, o sistema traduz a unidade da nota (KG vira Quilo, LT vira Litro, CX vira Caixa) e sugere a fração (1 Quilo = 1000 Grama). Se encontrar um produto parecido já cadastrado, mostra o aviso com o botão <b>Usar este</b>.</div>
+<h4>b) Cupom fiscal pela chave de acesso</h4>
+<div class="passo"><span class="n">1</span>Em <b>Entrada manual</b>, cole o link do QR Code do cupom, digite os 44 dígitos ou use <b>Foto do QR</b>.</div>
+<div class="passo"><span class="n">2</span>O sistema preenche fornecedor, número, série e mês. Se o fornecedor não existir, o cadastro abre já preenchido com os dados públicos do CNPJ.</div>
+<div class="passo"><span class="n">3</span>Se a mesma chave já foi lançada, aparece um aviso para evitar entrada duplicada.</div>
+<h4>c) Lançar os itens</h4>
+<div class="passo"><span class="n">1</span>Bipe o código de barras ou busque o produto.</div>
+<div class="passo"><span class="n">2</span>Se o produto tem fração, escolha <b>Comprado em</b>: Quilo ou Grama. Exemplo: <b>339 Grama</b> a <b>R$ 29,50 por Quilo</b>. O sistema calcula na hora: <b>R$ 10,00</b>, entrando no estoque como 0,339 Quilo.</div>
+<div class="passo"><span class="n">3</span>Clique em <b>Adicionar item</b>. Na lista, use <b>Editar</b> para corrigir quantidade ou preço.</div>
+<div class="passo"><span class="n">4</span>Informe o <b>Total impresso no documento</b>: o sistema avisa se não bater com a soma dos itens.</div>
+<div class="passo"><span class="n">5</span>Clique em <b>Salvar</b>.</div>
+<div class="box alerta"><p><b>Quando o estoque entra?</b> Só ao salvar a nota. Produtos criados pelo <b>Cadastrar novo</b> nascem com estoque zero. Editar ou excluir uma nota corrige o estoque automaticamente; a exclusão é bloqueada se o material já foi usado.</p></div>
+
+<h2>12. Pedidos: aprovar, reservar, entregar e devolver</h2>
+<table>
+  <thead><tr><th style="width:22%">Etapa</th><th>O que acontece com o estoque</th></tr></thead>
+  <tbody>
+    <tr><td><b>Autorizar</b></td><td>O material fica <b>reservado</b>: some do disponível, mas continua no saldo físico, porque ainda está na prateleira.</td></tr>
+    <tr><td><b>Entregar</b></td><td>Acontece a <b>baixa</b>. Entregar de novo não baixa duas vezes.</td></tr>
+    <tr><td><b>Excluir</b> (antes de entregar)</td><td>A reserva é <b>liberada</b>.</td></tr>
+    <tr><td><b>Devolução</b> (depois de entregar)</td><td>A quantidade volta ao estoque.</td></tr>
+  </tbody>
+</table>
+<h4>Entregar sem papel</h4>
+<div class="passo"><span class="n">1</span>No pedido autorizado, clique em <b>Entregar</b>.</div>
+<div class="passo"><span class="n">2</span>Mostre o QR Code para quem retira confirmar no celular — a tela avisa sozinha quando chega a confirmação. Ou use <b>Assinar aqui no balcão</b>.</div>
+<h4>Devolver</h4>
+<p>Em <b>Devolução</b>, a janela mostra o retirado, o já devolvido e o que pode voltar. Parte de uma embalagem (28 copos de uma caixa com 48) exige fração configurada no produto. <b>Estornar</b> desfaz uma devolução lançada por engano.</p>
+<div class="box"><p>Pedidos com o selo <b>Reservado</b> há <b>7 dias ou mais</b> ficam em vermelho. Cobre a retirada ou exclua o pedido para liberar o material.</p></div>
+
+<h2>13. Etiquetas e QR Codes</h2>
+<table>
+  <thead><tr><th style="width:24%">Modo</th><th>Para que serve</th></tr></thead>
+  <tbody>
+    <tr><td><b>Prateleira</b></td><td>Nome grande, categoria e quantidade. O QR abre a ficha com o <b>saldo em estoque</b> no momento da leitura.</td></tr>
+    <tr><td><b>Produto (QR)</b></td><td>Identificação do item, com a mesma ficha.</td></tr>
+    <tr><td><b>Placa de categoria</b></td><td>Placa A4 para o topo da estante.</td></tr>
+    <tr><td><b>Patrimônio</b></td><td>Plaqueta com tombamento. O QR abre a ficha do bem (setor, local, responsável, movimentações), <b>sem valores</b>.</td></tr>
+  </tbody>
+</table>
+<div class="box alerta"><p>Antes de imprimir, confira a faixa do endereço. Se estiver vermelha com "localhost", o QR só funcionaria neste computador. Corrija em <b>Alterar</b>.</p></div>
+
+<h2>14. Inventário: alinhar o físico com o sistema</h2>
+<div class="passo"><span class="n">1</span>Em <b>Almoxarifado → Inventário</b>, clique em <b>Nova contagem</b> e escolha o escopo — de preferência <b>uma categoria por vez</b>.</div>
+<div class="passo"><span class="n">2</span>Cada linha mostra nome, descrição, categoria e o <b>saldo do sistema</b> para comparar. A contagem cega, que esconde o saldo, é opcional na abertura.</div>
+<div class="passo"><span class="n">3</span>Digite o que contou ou bipe o código de barras. <b>Duas pessoas podem contar ao mesmo tempo</b>: a tela se atualiza sozinha e avisa quem contou o quê.</div>
+<div class="passo"><span class="n">4</span>O saldo inclui o material reservado, que continua na prateleira — conte-o normalmente.</div>
+<div class="passo"><span class="n">5</span>Use <b>Incluir produtos novos</b> se algo foi cadastrado depois da abertura.</div>
+<div class="passo"><span class="n">6</span>Investigue as diferenças grandes. Depois, o <b>Aprovador ou o Administrador</b> clica em <b>Conciliar e ajustar estoque</b>.</div>
+<div class="box"><p>Nada muda no estoque até a conciliação. Os ajustes aparecem nos relatórios como movimento próprio, nunca como consumo de setor.</p></div>
+
+<h2>15. Patrimônio e fichas de setor</h2>
+<p>Em <b>Patrimônio → Bens patrimoniais</b>: etiqueta (tombamento), nome, classificação contábil, nota fiscal, status, setor, local, responsável, aquisição e valor. Setor, local e responsável têm campo de busca. Em <b>Fichas de setor</b>, escolha por local ou setor, informe responsável e gerente e imprima.</p>
+
+<h2>16. Relatórios</h2>
+<table>
+  <thead><tr><th style="width:28%">Relatório</th><th>Destaques</th></tr></thead>
+  <tbody>
+    <tr><td><b>Indicadores</b> (abre primeiro)</td><td>Painel para a direção: gasto do mês com comparação ao mês anterior e ao mesmo mês do ano passado, gráfico de 12 meses, <b>gasto por setor mês a mês</b> com <b>orçamento mensal</b> (clique em "definir" para cadastrar; a barra fica amarela a partir de 80% e vermelha ao estourar), tempo para aprovar e para retirar, pedidos negados, reservas paradas, acurácia do inventário e perdas por categoria.</td></tr>
+    <tr><td><b>Patrimônio</b></td><td>Valor de aquisição, <b>depreciação acumulada</b> e <b>valor contábil líquido</b> por classificação e por setor; bens sem responsável, sem local, parados há muito tempo e totalmente depreciados. As <b>regras de depreciação</b> (taxa anual e residual por classificação) são editáveis — as marcadas como "padrão" devem ser confirmadas com a contabilidade. Os valores aparecem só aqui, nunca na ficha aberta pela plaqueta.</td></tr>
+    <tr><td><b>Lista de compras</b></td><td>O que está no ponto de reposição e quanto comprar para cobrir os próximos dias, pelo consumo real (saídas menos devoluções). Mostra quantos dias o estoque dura, o último fornecedor e o último preço. Urgentes (zerados ou que acabam em menos de 7 dias) aparecem primeiro. Exporta PDF e CSV para a cotação.</td></tr>
+    <tr><td><b>Saídas e reposições</b></td><td>Semanal ou mensal; saídas contam <b>na data da entrega</b>; devoluções em verde; ajustes de inventário em vermelho.</td></tr>
+    <tr><td><b>Inventário contábil</b></td><td>Colunas Período e <b>Últ. mov.</b>; <b>Detalhar mês a mês</b> com fechamento de cada mês; <b>Mostrar</b> só com estoque, com movimento, zerados ou todos; o <b>total sai só na última página</b>.</td></tr>
+    <tr><td><b>Kardex</b></td><td>Histórico de um produto, movimento a movimento, incluindo ajustes de inventário.</td></tr>
+    <tr><td><b>Consumo por setor</b></td><td>Quanto cada setor consumiu, já descontadas as devoluções.</td></tr>
+    <tr><td><b>Patrimônio</b></td><td>Inventário de bens por setor, local e classificação.</td></tr>
+  </tbody>
+</table>
+<p>Todos exportam em <b>PDF</b> (com número de página) e <b>Excel</b> (arquivo .xlsx de verdade: números somáveis, título, cabeçalho congelado e filtro). Use os botões de <b>período rápido</b> — Este mês, Mês passado, Últimos 3 meses, Este ano, Ano passado. Em <b>Saídas e reposições</b>, filtre por <b>setor</b>, <b>categoria</b> e <b>fornecedor</b>; o filtro usado sai no cabeçalho do relatório. O <b>Kardex</b> aceita vários produtos de uma vez, ou uma categoria inteira. Inventário contábil, Kardex e consumo por setor são calculados no servidor com as mesmas regras, então os números batem entre si. No modo mês a mês, o rodapé mostra o valor do estoque no último mês — não a soma dos meses, porque o estoque é uma foto e não um acumulado.</p>
+
+<h2>17. Setores e cartazes com QR Code</h2>
+<div class="passo"><span class="n">1</span>Em <b>Almoxarifado → Setores</b>, confira a faixa verde com o endereço do QR.</div>
+<div class="passo"><span class="n">2</span>Clique em <b>Cartaz com QR</b>, imprima em A4 e fixe no setor.</div>
+<div class="passo"><span class="n">3</span>Use <b>Novo código</b> se um cartaz sair do colégio: o antigo deixa de funcionar.</div>
+
+<h2>18. Usuários, senhas e segurança</h2>
+<p>Em <b>Administração → Usuários</b>: nome, usuário, senha e perfil. Regras que valem para todos:</p>
+<ul>
+  <li>Senha com <b>8 caracteres ou mais, letras e números</b>, sem o nome de usuário.</li>
+  <li>Senhas padrão ou fracas obrigam a troca no próximo acesso.</li>
+  <li><b>5 tentativas erradas</b> bloqueiam aquele usuário naquele aparelho por 15 minutos.</li>
+</ul>
+
+<h2>19. Backup automático e restauração</h2>
+<div class="box ok"><p><b>Pasta de dados:</b> fotos, backups, registros e configuração ficam numa pasta fixa, fora do programa (<code>GAP-dados</code>, na pasta do usuário do computador servidor). Para atualizar o sistema, basta extrair a versão nova em qualquer pasta e iniciar: as fotos e a configuração continuam lá. Em <b>Configurações → Pasta de dados</b> aparecem os caminhos e o botão <b>Procurar fotos perdidas</b>, que traz de volta fotos deixadas em pastas de versões antigas.</p></div>
+<p>As <b>fotos dos produtos</b> também entram no backup (pasta <code>fotos</code>), e voltam sozinhas se forem apagadas do servidor. O servidor faz <b>backup todos os dias a partir das 22h</b> e guarda 30 dias. Se o computador estava desligado, o backup sai quando ele volta. Cada arquivo é <b>conferido com o banco</b> logo depois de gravado.</p>
+<div class="passo"><span class="n">1</span>Em <b>Administração → Backup e configurações</b>, veja o último backup, o histórico e o selo <b>Conferido</b>. Uma faixa vermelha aparece se passar de 30 horas sem backup.</div>
+<div class="passo"><span class="n">2</span><b>Fazer backup agora</b> gera um na hora.</div>
+<div class="passo"><span class="n">3</span>Para restaurar, arraste os arquivos e escolha <b>Mesclar</b> ou <b>Substituir</b>.</div>
+<div class="box alerta"><p>Copie a pasta de backups para outro lugar (pen drive, nuvem ou outro computador) pelo menos uma vez por semana. Backup no mesmo disco não protege se o disco falhar.</p></div>
+
+<h2>20. Auditoria</h2>
+<p>Em <b>Administração → Auditoria</b> fica registrado quem cadastrou, alterou ou excluiu produtos, notas, pedidos, inventário e patrimônio — com o valor de antes e depois (por exemplo, <i>preço: 20 → 23,50</i>) — além de logins, tentativas que falharam e trocas de senha. Use a busca para localizar por produto, nota ou pessoa. O histórico é guardado por 2 anos.</p>
+
+<h2>21. Rotina sugerida e solução de problemas</h2>
+<table>
+  <thead><tr><th style="width:20%">Quando</th><th>O que fazer</th></tr></thead>
+  <tbody>
+    <tr><td><b>Diário</b></td><td>Aprovar pendentes; entregar e confirmar recebimentos; lançar as notas do dia</td></tr>
+    <tr><td><b>Semanal</b></td><td>Gerar a lista de compras; conferir pedidos reservados parados; olhar o backup e copiar para outro local; relatório semanal</td></tr>
+    <tr><td><b>Mensal</b></td><td>Inventário de uma ou duas categorias; relatório mensal e consumo por setor</td></tr>
+    <tr><td><b>Semestral</b></td><td>Revisar cadastro de produtos, perfis de usuários e fichas patrimoniais</td></tr>
+  </tbody>
+</table>
 <table>
   <thead><tr><th style="width:38%">Situação</th><th>Solução</th></tr></thead>
   <tbody>
-    <tr><td>"Não foi possível conectar ao servidor"</td><td>O sistema no servidor foi fechado ou o computador está fora da rede. Reabra o atalho de inicialização no servidor.</td></tr>
-    <tr><td>Estoque insuficiente ao autorizar</td><td>O saldo mudou. Atualize a tela; se o físico existir, faça uma contagem de inventário do item.</td></tr>
-    <tr><td>QR Code não abre em outro aparelho</td><td>O endereço do QR está como "localhost". Corrija em Etiquetas → Alterar ou defina PUBLIC_URL no servidor e reimprima.</td></tr>
-    <tr><td>Aprovador não vê botões</td><td>Confirme o perfil em Administração → Usuários e peça para sair e entrar de novo.</td></tr>
-    <tr><td>Tela desatualizada</td><td>Clique no ícone de atualizar no topo, ou pressione Ctrl+F5 para recarregar.</td></tr>
+    <tr><td>"Muitas tentativas" no login</td><td>Aguarde 15 minutos ou peça ao administrador para redefinir a senha.</td></tr>
+    <tr><td>Estoque insuficiente ao autorizar</td><td>Parte pode estar reservada para outros pedidos. Veja os reservados parados e cobre a retirada.</td></tr>
+    <tr><td>Não consigo entregar: estoque insuficiente</td><td>O físico mudou depois da autorização (ajuste de inventário?). Conte o item e concilie.</td></tr>
+    <tr><td>QR Code não abre em outro aparelho</td><td>Endereço do QR como "localhost". Corrija em Etiquetas → Alterar e reimprima.</td></tr>
+    <tr><td>Faixa vermelha de backup atrasado</td><td>Clique em Fazer backup agora. Se falhar, a mensagem de erro aparece na própria tela.</td></tr>
+    <tr><td>Tela desatualizada</td><td>Ícone de atualizar no topo, ou Ctrl+F5.</td></tr>
   </tbody>
 </table>
 
-<p class="rodape-nota">GAP — Gestão de Almoxarifado e Patrimônio · Colégio Americano Batista · Rua Dom Bosco, 1308, Boa Vista, Recife/PE.
-Este manual acompanha a versão 3 do sistema. Em caso de dúvida que não esteja aqui, procure o responsável pela TI.</p>
+<h4>Relatório mensal por e-mail</h4>
+<p>Configurado o e-mail de envio do colégio no servidor, no dia 1 de cada mês a direção recebe o resumo do mês anterior (gasto e comparações, gasto por setor com orçamento, processo) com a planilha em anexo. Em <b>Administração → Backup e configurações</b>, o quadro <b>Relatório mensal por e-mail</b> mostra a situação e permite <b>Enviar teste</b>.</p>
+
+<p class="rodape-nota">GAP — Gestão de Almoxarifado e Patrimônio · Colégio Americano Batista · Rua Dom Bosco, 1308, Boa Vista, Recife/PE. Manual da versão 3.2. Em caso de dúvida que não esteja aqui, procure o responsável pela TI.</p>
 
 </body>
 </html>

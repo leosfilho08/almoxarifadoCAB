@@ -59,4 +59,19 @@ router.post('/:id/request-token', requirePermission(PERMISSIONS.SECTOR_WRITE), a
     }
 });
 
+
+/** PUT /sectors/:id/budget — orçamento mensal de material do setor (R$; vazio remove). */
+router.put('/:id/budget', requirePermission(PERMISSIONS.SECTOR_WRITE), async (req, res, next) => {
+    try {
+        const Sector = require('../models/Sector');
+        const bruto = req.body?.monthlyBudget;
+        const valor = bruto === null || bruto === '' || bruto === undefined ? null : Number(bruto);
+        if (valor !== null && (isNaN(valor) || valor < 0)) return res.status(400).json({ message: 'Orçamento inválido.' });
+        const setor = await Sector.findByIdAndUpdate(req.params.id, valor === null ? { $unset: { monthlyBudget: 1 } } : { $set: { monthlyBudget: valor } }, { new: true });
+        if (!setor) return res.status(404).json({ message: 'Setor não encontrado.' });
+        require('../utils/audit').registrarAuditoria(req, { acao: 'orcamento', entidade: 'setor', entidadeId: setor._id, descricao: `Orçamento mensal de "${setor.name}": ${valor === null ? 'removido' : `R$ ${valor.toFixed(2)}`}` });
+        res.json(setor);
+    } catch (e) { next(e); }
+});
+
 module.exports = router;

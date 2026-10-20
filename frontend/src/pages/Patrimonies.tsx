@@ -6,6 +6,7 @@ import { PageHeader, EmptyState, StatCard, Segmented, useDebounced } from '../co
 import { IconBuilding, IconPlus, IconDownload, IconUpload, IconSearch, IconEdit, IconTrash, IconRefresh, IconFile, IconArrowDown } from '../components/ui/Icons';
 import { brl, dateBR, normalize, refId, refName, plural } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
+import { SearchSelect } from '../components/ui/SearchSelect';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { Role, Patrimony, PatrimonySector, PatrimonyStatus, PatrimonyLocation, PatrimonyResponsible } from '../types';
@@ -213,15 +214,18 @@ const PatrimonyForm: React.FC<{
             <section>
                 <h4 className="mb-3 border-b border-gray-100 pb-2 text-[11px] font-black uppercase tracking-widest text-gray-500">Localização e aquisição</h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <Select label="Setor" value={form.sector} onChange={set('sector')} required disabled={saving}>
-                        <option value="" disabled>Selecione...</option>{sectors.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </Select>
-                    <Select label="Local" value={form.location} onChange={set('location')} disabled={saving}>
-                        <option value="">Não informado</option>{locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </Select>
-                    <Select label="Responsável" value={form.responsible} onChange={set('responsible')} disabled={saving}>
-                        <option value="">Não informado</option>{responsibles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                    </Select>
+                    <SearchSelect label="Setor" required disabled={saving} value={form.sector}
+                        onChange={(v) => setForm({ ...form, sector: v })}
+                        options={sectors.map((s) => ({ value: s.id, label: s.name }))}
+                        placeholder="Selecione o setor..." searchPlaceholder="Buscar setor..." emptyText="Nenhum setor encontrado." />
+                    <SearchSelect label="Local" disabled={saving} value={form.location}
+                        onChange={(v) => setForm({ ...form, location: v })}
+                        options={locations.map((l) => ({ value: l.id, label: l.name }))}
+                        clearLabel="Não informado" placeholder="Não informado" searchPlaceholder="Buscar local..." emptyText="Nenhum local encontrado." />
+                    <SearchSelect label="Responsável" disabled={saving} value={form.responsible}
+                        onChange={(v) => setForm({ ...form, responsible: v })}
+                        options={responsibles.map((r) => ({ value: r.id, label: r.name, description: r.email || r.phone || undefined }))}
+                        clearLabel="Não informado" placeholder="Não informado" searchPlaceholder="Buscar responsável..." emptyText="Nenhum responsável encontrado." />
                     <Input label="Data de aquisição" type="date" value={form.acquisitionDate} onChange={set('acquisitionDate')} required disabled={saving} />
                     <Input label="Valor unitário (R$)" type="number" step="0.01" min="0" value={form.value} onChange={set('value')} disabled={saving} />
                     <Input label="Quantidade" type="number" min="1" value={form.quantity} onChange={set('quantity')} disabled={saving} />
@@ -347,8 +351,12 @@ const Patrimonies: React.FC = () => {
                     <Segmented value={view} onChange={setView} options={[{ value: 'table', label: 'Tabela' }, { value: 'cards', label: 'Cartões' }]} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <Select value={sector} onChange={(e) => setSector(e.target.value)} aria-label="Filtrar por setor"><option value="all">Todos os setores</option>{patrimonySectors.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
-                    <Select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Filtrar por local"><option value="all">Todos os locais</option>{patrimonyLocations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
+                    <SearchSelect value={sector === 'all' ? '' : sector} onChange={(v) => setSector(v || 'all')}
+                        options={patrimonySectors.map((s) => ({ value: s.id, label: s.name }))}
+                        clearLabel="Todos os setores" placeholder="Todos os setores" searchPlaceholder="Buscar setor..." />
+                    <SearchSelect value={location === 'all' ? '' : location} onChange={(v) => setLocation(v || 'all')}
+                        options={patrimonyLocations.map((l) => ({ value: l.id, label: l.name }))}
+                        clearLabel="Todos os locais" placeholder="Todos os locais" searchPlaceholder="Buscar local..." />
                     <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filtrar por status"><option value="all">Todos os status</option>{Object.values(PatrimonyStatus).map((s) => <option key={s} value={s}>{s}</option>)}</Select>
                     <Select value={classification} onChange={(e) => setClassification(e.target.value)} aria-label="Filtrar por classificação contábil"><option value="all">Todas as classificações</option>{classifications.map((c) => <option key={c} value={c}>{c}</option>)}</Select>
                 </div>

@@ -4,6 +4,8 @@ const createGenericController = require('./genericController');
 const toClient = require('../utils/toClient');
 const { isFractionable, simulateWithdrawal } = require('../utils/stock');
 const { can, PERMISSIONS } = require('../config/permissions');
+const { registrarAuditoria } = require('../utils/audit');
+const reserva = require('../utils/reservation');
 
 // Populate enxuto: somente os campos que a interface realmente usa (reduz o tamanho da resposta)
 const ORDER_POPULATE = [
@@ -76,6 +78,7 @@ orderController.getAll = async (req, res, next) => {
                 { deniedAt: { $gte: since } },
                 { itemsUpdatedAt: { $gte: since } },
                 { deliveredAt: { $gte: since } },
+                { stockReleasedAt: { $gte: since } },
                 { 'receipt.confirmedAt': { $gte: since } },
                 { 'returns.returnedAt': { $gte: since } },
             ];
@@ -143,47 +146,11 @@ orderController.updateStatus = async (req, res, next) => {
         }
 
         if (status === 'Autorizado') {
-            // Agrupa os itens por produto (um produto pode ter itens inteiros e fracionados)
-            const byProduct = new Map();
-            for (const item of order.items) {
-                const id = String(item.productId);
-                if (!byProduct.has(id)) byProduct.set(id, []);
-                byProduct.get(id).push({ quantity: item.quantity, unitType: item.unitType || 'pack' });
-            }
-            const products = await Product.find({ _id: { $in: [...byProduct.keys()] } })
-                .select('name unit quantity fractionUnit unitsPerPack looseQuantity').lean();
-            const prodById = new Map(products.map((p) => [String(p._id), p]));
-
-            // 1) Simula tudo antes de alterar qualquer estoque
-            const plan = [];
-            const problems = [];
-            for (const [id, items] of byProduct) {
-                const product = prodById.get(id);
-                if (!product) { problems.push('Produto removido do cadastro'); continue; }
-                const sim = simulateWithdrawal(product, items);
-                if (!sim.ok) problems.push(sim.reason);
-                else plan.push({ product, next: sim });
-            }
-            if (problems.length) {
-                return res.status(400).json({ message: `Estoque insuficiente: ${problems.join('; ')}` });
-            }
-
-            // 2) Aplica com verificação otimista (compare-and-set); estorna em caso de concorrência
-            const applied = [];
-            for (const { product, next } of plan) {
-                // Verificação otimista: confere se o estoque continua como foi lido.
-                // Produtos vindos de backups antigos podem NÃO ter o campo looseQuantity —
-                // por isso, quando o esperado é zero, aceita-se também o campo ausente/nulo.
-                const looseEsperado = product.looseQuantity || 0;
-                const result = await Product.updateOne(
-                    { _id: product._id, quantity: product.quantity, looseQuantity: looseEsperado === 0 ? { $in: [0, null] } : looseEsperado },
-                    { $set: { quantity: next.quantity, looseQuantity: next.looseQuantity } }
-                );
-                if (result.modifiedCount !== 1 && !(product.quantity === next.quantity && (product.looseQuantity || 0) === next.looseQuantity)) {
-                    await Promise.all(applied.map((a) => Product.updateOne({ _id: a._id }, { $set: { quantity: a.quantity, looseQuantity: a.looseQuantity || 0 } })));
-                    return res.status(409).json({ message: 'O estoque mudou durante a autorização. Atualize a tela e tente novamente.' });
-                }
-                applied.push(product);
+            // RESERVA: o material fica separado para este pedido; a baixa acontece na entrega.
+            try {
+                await reserva.reservar(order);
+            } catch (e) {
+                return res.status(e.statusCode || 400).json({ message: e.message });
             }
         }
 
@@ -193,6 +160,7 @@ orderController.updateStatus = async (req, res, next) => {
         if (status === 'Autorizado') {
             camposStatus.authorizedAt = new Date();
             camposStatus.authorizedBy = req.user.id;
+            camposStatus.stockMode = 'reserva';
             // já deixa pronto o link/QR de confirmação de recebimento (sem papel)
             camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
         } else if (status === 'Negado') {
@@ -200,6 +168,7 @@ orderController.updateStatus = async (req, res, next) => {
             camposStatus.deniedBy = req.user.id;
         }
         await Order.updateOne({ _id: orderId }, { $set: camposStatus });
+        registrarAuditoria(req, { acao: status === 'Autorizado' ? 'autorizar' : status === 'Negado' ? 'negar' : 'alterar', entidade: 'pedido', entidadeId: orderId, descricao: `Pedido #${String(orderId).slice(-6).toUpperCase()} → ${status}` });
         res.json(await findPopulated(orderId));
     } catch (error) {
         next(error);
@@ -310,6 +279,9 @@ orderController.addReturn = async (req, res, next) => {
         if (order.status !== 'Autorizado') {
             return res.status(400).json({ message: 'Só é possível devolver itens de pedidos autorizados (que já saíram do estoque).' });
         }
+        if (order.stockMode === 'reserva' && !order.stockReleasedAt) {
+            return res.status(400).json({ message: 'Este pedido ainda não foi retirado: o material continua reservado no estoque. Para desistir, exclua o pedido — a reserva é liberada.' });
+        }
 
         const items = mergeItems(req.body.items || []);
         if (!items.length) return res.status(400).json({ message: 'Informe ao menos um item para devolver.' });
@@ -358,6 +330,7 @@ orderController.addReturn = async (req, res, next) => {
             },
         })));
 
+        registrarAuditoria(req, { acao: 'devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Devolução no pedido #${String(order._id).slice(-6).toUpperCase()} (${items.length} item(ns))${entry.reason ? `: ${entry.reason}` : ''}` });
         res.status(201).json(await findPopulated(order._id));
     } catch (error) {
         next(error);
@@ -402,7 +375,27 @@ orderController.removeReturn = async (req, res, next) => {
         // Remove o registro regravando a lista (compatível com qualquer versão do MongoDB)
         const remaining = (order.returns || []).filter((r) => String(r._id) !== String(ret._id));
         await Order.updateOne({ _id: order._id }, { $set: { returns: remaining } });
+        registrarAuditoria(req, { acao: 'estornar_devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Estornou devolução do pedido #${String(order._id).slice(-6).toUpperCase()}` });
         res.json(await findPopulated(order._id));
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * DELETE /orders/:id — exclui o pedido. Se estava autorizado e ainda não foi retirado,
+ * libera a reserva para o material voltar a ficar disponível.
+ */
+orderController.remove = async (req, res, next) => {
+    try {
+        const order = await Order.findById(req.params.id).lean();
+        if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
+        if (order.status === 'Autorizado' && order.stockMode === 'reserva' && !order.stockReleasedAt) {
+            await reserva.liberar(order);
+        }
+        await Order.deleteOne({ _id: order._id });
+        registrarAuditoria(req, { acao: 'excluir', entidade: 'pedido', entidadeId: order._id, descricao: `Excluiu o pedido #${String(order._id).slice(-6).toUpperCase()} (${order.status})` });
+        res.status(204).send();
     } catch (error) {
         next(error);
     }

@@ -1,4 +1,9 @@
+// Variáveis já definidas no sistema (ex.: serviço, linha de comando) têm prioridade sobre os arquivos
+const variaveisDoSistema = new Set(Object.keys(process.env));
 require('dotenv').config();
+// Pasta de dados FORA do programa (fotos, backups, logs e configuração sobrevivem às atualizações)
+const avisosDados = require('./config/dataDir').prepararPastaDeDados(variaveisDoSistema);
+require('./config/ensureSecret').ensureJwtSecret();   // gera segredo forte se o .env tiver o de exemplo
 require('./config/mongoosePlugins'); // precisa vir antes de qualquer model
 
 const path = require('path');
@@ -9,6 +14,9 @@ const compression = require('compression');
 const connectDB = require('./config/db');
 const { seedDatabase } = require('./config/seeder');
 const { normalizeLegacyData } = require('./config/migrations');
+const { securityHeaders, avisosDeConfiguracao } = require('./utils/security');
+const { iniciarBackupAutomatico } = require('./utils/autoBackup');
+const log = require('./utils/logger');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -19,6 +27,8 @@ app.disable('x-powered-by');
 app.set('trust proxy', true);
 
 // ── Middlewares ────────────────────────────────────────────────────────────────
+app.disable('x-powered-by');
+app.use(securityHeaders);                      // cabeçalhos de proteção HTTP
 app.use(compression({ threshold: 1024 }));  // gzip nas respostas (JSON grandes ficam ~80% menores)
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -48,6 +58,10 @@ api.use((req, res) => res.status(404).json({ message: `Rota da API não encontra
 
 app.use('/api', api);
 
+// Fotos dos produtos (públicas: aparecem também no pedido pelo QR e na etiqueta)
+const fotosProdutos = require('./utils/productPhotos');
+app.use(fotosProdutos.URL_BASE, express.static(fotosProdutos.PASTA, { maxAge: '30d', immutable: true, fallthrough: false }));
+
 // ── Frontend (build de produção) ──────────────────────────────────────────────
 // Se existir a pasta frontend/dist, o próprio backend entrega o sistema:
 // basta acessar http://IP-DO-SERVIDOR:PORT
@@ -75,6 +89,17 @@ app.use(errorHandler);
     await connectDB();
     await seedDatabase();
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
+    iniciarBackupAutomatico();   // backup diário verificado
+    require('./utils/monthlyEmail').iniciarEnvioMensal();   // resumo mensal para a direção (se configurado)
+    // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
+    // Fotos citadas que sumiram: primeiro do backup; depois, das pastas de versões antigas do programa
+    fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA)
+        .then((n) => { if (n) log.info(`Fotos recuperadas do backup: ${n}`); return require('./utils/photoRecovery').recuperarFotos(); })
+        .then((r) => { if (r?.recuperadas) log.info(`Fotos recuperadas de instalações antigas: ${r.recuperadas} (de ${r.faltavam})`); if (r?.aindaFaltando) log.warn(`Ainda faltam ${r.aindaFaltando} arquivo(s) de foto — veja Configurações → Pasta de dados.`); })
+        .catch((e) => log.warn(`Recuperação de fotos: ${e.message}`));
+    for (const aviso of avisosDeConfiguracao()) log.warn(`Configuração: ${aviso}`);
+    log.info(`Pasta de dados: ${require('./config/dataDir').DATA_DIR}`);
+    for (const a of avisosDados) log.info(`Pasta de dados: ${a}`);
 
     // Garante os índices (performance de listagens e relatórios)
     const mongoose = require('mongoose');
@@ -89,6 +114,32 @@ app.use(errorHandler);
             else console.log('  Aviso: não foi possível detectar o IP da rede. Defina PUBLIC_URL no .env para os QR Codes.');
         }
     };
+    /*
+     * HTTPS opcional: com HTTPS_CERT e HTTPS_KEY no .env (arquivos .pem), o sistema responde
+     * em https:// e senhas/tokens deixam de trafegar em texto aberto na rede.
+     * HTTPS_PORT (padrão 443) recebe as conexões seguras; a porta normal redireciona para ela.
+     */
+    const certificado = process.env.HTTPS_CERT && process.env.HTTPS_KEY;
+    if (certificado) {
+        try {
+            const fs = require('fs');
+            const https = require('https');
+            const opcoes = { cert: fs.readFileSync(process.env.HTTPS_CERT), key: fs.readFileSync(process.env.HTTPS_KEY) };
+            const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 443;
+            https.createServer(opcoes, app).listen(HTTPS_PORT, '0.0.0.0', () => log.info(`HTTPS ativo na porta ${HTTPS_PORT}`));
+            // A porta antiga continua respondendo, mas manda para o endereço seguro
+            const http = require('http');
+            http.createServer((req, res) => {
+                const host = String(req.headers.host || '').replace(/:\d+$/, '');
+                res.writeHead(301, { Location: `https://${host}${HTTPS_PORT === 443 ? '' : `:${HTTPS_PORT}`}${req.url}` });
+                res.end();
+            }).listen(PORT, '0.0.0.0', () => log.info(`Porta ${PORT} redirecionando para HTTPS`));
+            return;
+        } catch (e) {
+            log.error(`Não foi possível ativar o HTTPS (${e.message}). Seguindo em HTTP.`);
+        }
+    }
+
     app.listen(PORT, '0.0.0.0', onListen(PORT));
     if (WEB_PORT && WEB_PORT !== PORT) app.listen(WEB_PORT, '0.0.0.0', onListen(WEB_PORT));
 })();

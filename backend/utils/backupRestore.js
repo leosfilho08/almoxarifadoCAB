@@ -30,6 +30,8 @@ const COLLECTIONS = {
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
     settings: 'Configurações',
+    depreciationrules: 'Regras de depreciação',
+    auditlogs: 'Trilha de auditoria',
 };
 
 // Ordem de restauração: dependências primeiro
@@ -38,13 +40,14 @@ const RESTORE_ORDER = Object.keys(COLLECTIONS);
 // Apelidos aceitos (nomes de arquivos / chaves do backup antigo)
 const ALIASES = {
     user: 'users', usuarios: 'users',
+    stockcount: 'stockcounts', inventarios: 'stockcounts', inventario: 'stockcounts', contagens: 'stockcounts',
+    auditlog: 'auditlogs', auditoria: 'auditlogs',
     category: 'categories', categorias: 'categories',
     sector: 'sectors', setores: 'sectors',
     supplier: 'suppliers', fornecedores: 'suppliers',
     product: 'products', produtos: 'products',
     productentry: 'productentries', entradas: 'productentries',
     order: 'orders', pedidos: 'orders',
-    stockcount: 'stockcounts', contagens: 'stockcounts', inventario: 'stockcounts',
     patrimonysector: 'patrimonysectors',
     patrimonylocation: 'patrimonylocations',
     patrimonyresponsible: 'patrimonyresponsibles',

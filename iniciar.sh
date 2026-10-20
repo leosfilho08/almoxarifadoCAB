@@ -11,6 +11,12 @@ verificar_mongo
 
 PORTA="$(grep -E '^PORT=' "$BACKEND/.env" | head -1 | cut -d= -f2 | tr -d '\r"')"
 PORTA="${PORTA:-4000}"
+# Aviso rápido: firewall ligado sem a porta liberada é a causa nº 1 de "não abre nos outros aparelhos"
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "status: active"; then
+    if ! ufw status 2>/dev/null | grep -qE "^${PORT:-4000}(/tcp)?[[:space:]]+ALLOW"; then
+        printf '\033[1;33m! Firewall ligado: outros aparelhos podem não conseguir abrir o sistema.\n  Rode ./diagnostico-rede.sh para conferir e liberar a porta.\033[0m\n'
+    fi
+fi
 IP="$( (hostname -I 2>/dev/null || ipconfig getifaddr en0 2>/dev/null) | awk '{print $1}')"
 
 echo

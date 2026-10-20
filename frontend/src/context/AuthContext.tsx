@@ -8,6 +8,7 @@ interface AuthContextType {
     isAuthLoading: boolean;
     login: (username: string, password: string, remember?: boolean) => Promise<boolean>;
     logout: () => void;
+    markPasswordChanged: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -55,8 +56,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, []);
 
     const logout = useCallback(() => { api.clearToken(); setUser(null); }, []);
+    /** Depois de trocar a senha, libera o uso do sistema. */
+    const markPasswordChanged = useCallback(() => setUser((u) => (u ? { ...u, mustChangePassword: false } : u)), []);
 
-    const value = useMemo(() => ({ user, isAuthLoading, login, logout }), [user, isAuthLoading, login, logout]);
+    const value = useMemo(() => ({ user, isAuthLoading, login, logout, markPasswordChanged }), [user, isAuthLoading, login, logout, markPasswordChanged]);
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 

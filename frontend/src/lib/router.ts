@@ -23,6 +23,7 @@ export const ROUTES: Record<string, string> = {
     reports: '/relatorios',
     users: '/usuarios',
     settings: '/configuracoes',
+    audit: '/auditoria',
 };
 
 const VIEW_BY_PATH = Object.fromEntries(Object.entries(ROUTES).map(([view, path]) => [path, view]));

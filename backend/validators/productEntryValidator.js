@@ -5,6 +5,7 @@ const objectId = () => Joi.string().hex().length(24);
 const productEntryItemSchema = Joi.object({
     productId: objectId().required(),
     quantity: Joi.number().integer().min(1).required(),
+    unitType: Joi.string().valid('pack', 'fraction').default('pack'),
     price: Joi.number().min(0).required(),
 });
 

@@ -4,11 +4,25 @@ import type { Product, UnitType } from '../types';
 export const isFractionable = (p?: Partial<Product> | null) => !!(p && p.fractionUnit && (p.unitsPerPack || 1) > 1);
 export const perPack = (p?: Partial<Product> | null) => (isFractionable(p) ? Number(p!.unitsPerPack) : 1);
 
-/** Total disponível expresso na unidade escolhida. */
-export const available = (p: Product, unitType: UnitType = 'pack') =>
-    unitType === 'fraction' && isFractionable(p)
-        ? p.quantity * perPack(p) + (p.looseQuantity || 0)
-        : p.quantity;
+/** Unidades reservadas para pedidos autorizados ainda não retirados. */
+export const reservedUnits = (p: Product) => Math.max(0, (p as any).reservedUnits || 0);
+
+/**
+ * Disponível para pedir, na unidade escolhida = físico − reservado.
+ * (O reservado continua na prateleira, mas já tem dono.)
+ */
+export const available = (p: Product, unitType: UnitType = 'pack') => {
+    const total = Math.max(0, p.quantity * perPack(p) + (isFractionable(p) ? p.looseQuantity || 0 : 0) - reservedUnits(p));
+    return unitType === 'fraction' && isFractionable(p) ? total : Math.floor(total / perPack(p));
+};
+
+/** Pedido já saiu do estoque? (pedidos com reserva só saem na entrega) */
+export const saiuDoEstoque = (o: { status?: string; stockMode?: string; stockReleasedAt?: any }) =>
+    o.status === 'Autorizado' && !(o.stockMode === 'reserva' && !o.stockReleasedAt);
+
+/** Data em que o pedido saiu do estoque (entrega; pedidos antigos: autorização). */
+export const dataDaSaida = (o: { stockReleasedAt?: any; authorizedAt?: any; createdAt?: any }) =>
+    new Date(o.stockReleasedAt || o.authorizedAt || o.createdAt);
 
 /** Estoque equivalente em unidades inteiras (ex.: 9 pacotes + 45 folhas = 9,9 pacotes). */
 export const stockEquivalent = (p: Product) => p.quantity + (isFractionable(p) ? (p.looseQuantity || 0) / perPack(p) : 0);

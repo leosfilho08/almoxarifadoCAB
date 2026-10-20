@@ -8,6 +8,20 @@ const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
 const publicRequest = require('../controllers/publicRequestController');
 
+/**
+ * GET /public/saude — teste de conexão. Abra no navegador do celular:
+ * http://IP-DO-SERVIDOR:4000/api/public/saude — se aparecer "ok", a rede está funcionando.
+ */
+router.get('/saude', (req, res) => {
+    res.json({
+        ok: true,
+        sistema: 'GAP - Colégio Americano Batista',
+        horario: new Date().toISOString(),
+        seuEndereco: req.ip,
+        bancoConectado: require('mongoose').connection.readyState === 1,
+    });
+});
+
 // Recibo digital: confirmação de recebimento pelo celular de quem retirou (sem login)
 const delivery = require('../controllers/deliveryController');
 router.get('/receipt/:token', delivery.getPublicReceipt);
@@ -23,11 +37,14 @@ router.post('/request/:token', publicRequest.createRequest);
  */
 router.get('/config', (req, res) => {
     const { url, source } = getPublicUrl();
-    const port = Number(process.env.PORT) || 4000;
+    const seguro = !!(process.env.HTTPS_CERT && process.env.HTTPS_KEY);
+    const port = seguro ? Number(process.env.HTTPS_PORT) || 443 : Number(process.env.PORT) || 4000;
+    const esquema = seguro ? 'https' : 'http';
+    const padrao = seguro ? 443 : 80;
     res.json({
         publicUrl: url,
         source, // 'env' = definido no .env | 'auto' = detectado | 'none'
-        candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `http://${a.address}${port === 80 ? '' : `:${port}`}` })),
+        candidates: listLanAddresses().map((a) => ({ interface: a.interface, url: `${esquema}://${a.address}${port === padrao ? '' : `:${port}`}` })),
     });
 });
 
@@ -141,6 +158,12 @@ router.get('/label/:productId', async (req, res, next) => {
                 unit: product.unit,
                 fractionUnit: product.fractionUnit || '',
                 unitsPerPack: product.unitsPerPack || 1,
+                // Saldo em estoque (a etiqueta de prateleira é lida na frente do material)
+                quantity: product.quantity || 0,
+                looseQuantity: product.looseQuantity || 0,
+                totalInFractions: require('../utils/stock').totalUnits(product),
+                inStock: (product.quantity || 0) > 0 || (product.looseQuantity || 0) > 0,
+                photoUrl: product.photo?.url || '',
             },
             order: orderInfo
         });

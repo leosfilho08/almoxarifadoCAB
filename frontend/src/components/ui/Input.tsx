@@ -3,19 +3,23 @@ import { cn } from './cn';
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { label?: string; icon?: React.ReactNode; hint?: string; containerClassName?: string };
 
-// Sem "id" explícito, gera um: o rótulo fica sempre ligado ao campo (leitor de tela e clique no rótulo)
+/**
+ * Campo de texto. O rótulo é sempre LIGADO ao campo (htmlFor/id), mesmo quando a tela
+ * não informa um id: assim leitores de tela anunciam o nome do campo e clicar no
+ * rótulo coloca o cursor no campo. A dica também é anunciada (aria-describedby).
+ */
 export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, id, icon, hint, className, containerClassName, ...props }, ref) => {
-    const autoId = useId();
-    const fieldId = id || autoId;
-    const hintId = hint ? `${fieldId}-hint` : undefined;
+    const automatico = useId();
+    const campoId = id || `campo-${automatico}`;
+    const dicaId = hint ? `${campoId}-dica` : undefined;
     return (
         <div className={containerClassName}>
-            {label && <label htmlFor={fieldId} className="field-label">{label}</label>}
+            {label && <label htmlFor={campoId} className="field-label">{label}</label>}
             <div className="relative">
-                {icon && <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">{icon}</div>}
-                <input ref={ref} id={fieldId} aria-describedby={hintId} {...props} className={cn('field', icon && 'pl-10', className)} />
+                {icon && <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500" aria-hidden="true">{icon}</div>}
+                <input ref={ref} id={campoId} aria-describedby={dicaId} {...props} className={cn('field', icon && 'pl-10', className)} />
             </div>
-            {hint && <p id={hintId} className="mt-1 text-xs text-gray-600">{hint}</p>}
+            {hint && <p id={dicaId} className="mt-1 text-xs text-gray-600">{hint}</p>}
         </div>
     );
 });
@@ -23,12 +27,12 @@ Input.displayName = 'Input';
 
 type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string };
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ label, id, className, ...props }, ref) => {
-    const autoId = useId();
-    const fieldId = id || autoId;
+    const automatico = useId();
+    const campoId = id || `texto-${automatico}`;
     return (
         <div>
-            {label && <label htmlFor={fieldId} className="field-label">{label}</label>}
-            <textarea ref={ref} id={fieldId} {...props} className={cn('field min-h-[72px]', className)} />
+            {label && <label htmlFor={campoId} className="field-label">{label}</label>}
+            <textarea ref={ref} id={campoId} {...props} className={cn('field min-h-[72px]', className)} />
         </div>
     );
 });

@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const productEntryItemSchema = new mongoose.Schema({
     productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     quantity: { type: Number, required: true, min: 1 },
-    price: { type: Number, required: true, min: 0 },
+    // 'pack' = unidade de estoque (ex.: Quilo) | 'fraction' = unidade menor (ex.: Grama)
+    unitType: { type: String, enum: ['pack', 'fraction'], default: 'pack' },
+    price: { type: Number, required: true, min: 0 },   // sempre o preço da UNIDADE DE ESTOQUE (ex.: R$/kg)
 }, { _id: false });
 
 const productEntrySchema = new mongoose.Schema({

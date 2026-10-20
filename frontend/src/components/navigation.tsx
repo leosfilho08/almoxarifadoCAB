@@ -15,7 +15,7 @@ export const isGroup = (e: NavEntry): e is NavGroup => (e as NavGroup).links !==
 const PERM_POR_VIEW: Record<string, string> = {
     products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
     suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
-    users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE,
+    users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
     patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
     'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
     'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
@@ -62,6 +62,7 @@ export const useNavigation = () => {
                 name: 'Administração', icon: <IconSettings className="h-4 w-4" />, links: [
                     { name: 'Usuários', view: 'users', icon: <IconUsers className="h-4 w-4" /> },
                     { name: 'Backup e configurações', view: 'settings', icon: <IconSettings className="h-4 w-4" /> },
+                    { name: 'Auditoria', view: 'audit', icon: <IconFile className="h-4 w-4" /> },
                 ],
             },
         ]

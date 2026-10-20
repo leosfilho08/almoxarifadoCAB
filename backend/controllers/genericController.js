@@ -9,7 +9,18 @@ const toClient = require('../utils/toClient');
  * @param {string|object|Array} populateOptions
  * @param {object} [opts] { sort }
  */
+const { registrarAuditoria, diferencas } = require('../utils/audit');
+
+/** Nome legível da entidade para a trilha de auditoria. */
+const NOMES = {
+    Product: 'produto', Category: 'categoria', Supplier: 'fornecedor', Sector: 'setor', User: 'usuário',
+    Patrimony: 'patrimônio', PatrimonySector: 'setor patrimonial', PatrimonyLocation: 'local', PatrimonyResponsible: 'responsável',
+    PatrimonyMovement: 'movimentação', ProductEntry: 'nota fiscal', Order: 'pedido',
+};
+const rotulo = (doc) => doc?.name || doc?.tagNumber || doc?.invoiceNumber || doc?.username || String(doc?._id || '');
+
 const createGenericController = (Model, populateOptions = '', opts = {}) => {
+    const entidade = NOMES[Model.modelName] || Model.modelName;
     const hasIsActive = !!Model.schema.path('isActive');
     const activeFilter = hasIsActive ? { isActive: { $ne: false } } : {};
 
@@ -44,6 +55,7 @@ const createGenericController = (Model, populateOptions = '', opts = {}) => {
                 const body = { ...req.body };
                 delete body.id; delete body._id;
                 const document = await Model.create(body);
+                registrarAuditoria(req, { acao: 'criar', entidade, entidadeId: document._id, descricao: `Cadastrou ${entidade} "${rotulo(document)}"` });
                 res.status(201).json(document);
             } catch (error) {
                 next(error);
@@ -54,12 +66,20 @@ const createGenericController = (Model, populateOptions = '', opts = {}) => {
             try {
                 const body = { ...req.body };
                 delete body.id; delete body._id; delete body.createdAt; delete body.updatedAt;
+                const antes = await Model.findById(req.params.id).lean();
                 const document = await Model.findByIdAndUpdate(req.params.id, body, {
                     new: true,
                     runValidators: true,
                 });
                 if (!document) {
                     return res.status(404).json({ message: 'Registro não encontrado.' });
+                }
+                const alteracoes = diferencas(antes, document.toObject ? document.toObject() : document);
+                if (alteracoes) {
+                    registrarAuditoria(req, {
+                        acao: 'alterar', entidade, entidadeId: document._id, alteracoes,
+                        descricao: `Alterou ${entidade} "${rotulo(document)}": ${Object.keys(alteracoes).join(', ')}`,
+                    });
                 }
                 res.json(document);
             } catch (error) {
@@ -73,6 +93,7 @@ const createGenericController = (Model, populateOptions = '', opts = {}) => {
                 if (!document) {
                     return res.status(404).json({ message: 'Registro não encontrado.' });
                 }
+                registrarAuditoria(req, { acao: 'excluir', entidade, entidadeId: document._id, descricao: `Excluiu ${entidade} "${rotulo(document)}"` });
                 res.status(204).send();
             } catch (error) {
                 next(error);

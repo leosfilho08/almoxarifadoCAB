@@ -6,6 +6,7 @@ import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
 import { IconLogout, IconMenu, IconX, IconChevronDown, IconRefresh } from './ui/Icons';
 import { NavGroup, isGroup, useNavigation } from './navigation';
+import { ChangePasswordModal } from './ChangePasswordModal';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }
 
@@ -22,6 +23,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const [openGroup, setOpenGroup] = useState<string | null>(null);
     const [userMenu, setUserMenu] = useState(false);
     const [syncing, setSyncing] = useState(false);
+    const [trocandoSenha, setTrocandoSenha] = useState(false);
     const navRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -102,6 +104,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                                 </button>
                                 {userMenu && (
                                     <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl animate-slide-up">
+                                        <button onClick={() => { setUserMenu(false); setTrocandoSenha(true); }} className="mb-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
                                         <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Aparência</p>
                                         <ThemeSelector />
                                         <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
@@ -150,13 +153,15 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                                 </button>
                             </div>
                             <ThemeSelector />
-                            <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600">
+                            <button onClick={() => { setMobileOpen(false); setTrocandoSenha(true); }} className="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-semibold text-gray-700">Alterar minha senha</button>
+                            <button onClick={logout} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600">
                                 <IconLogout className="h-4 w-4" /> Sair do sistema
                             </button>
                         </div>
                     </div>
                 )}
             </header>
+            <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
 
             {/* Barra inferior (celular) do solicitante: Início, Novo pedido e Meus pedidos sempre à mão */}
             {hasBottomNav && (
