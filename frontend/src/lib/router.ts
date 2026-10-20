@@ -35,6 +35,18 @@ export const pathToView = (path: string) => {
 
 export const viewToPath = (view: string) => ROUTES[view] || '/';
 
+/** Lê e remove um parâmetro da URL atual (ex.: ?pedido=<id> vindo do Início ou de um link). */
+export const takeQueryParam = (name: string) => {
+    const params = new URLSearchParams(window.location.search);
+    const value = params.get(name);
+    if (value !== null) {
+        params.delete(name);
+        const rest = params.toString();
+        window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    }
+    return value;
+};
+
 /** Estado da tela atual sincronizado com a URL (sem dependências externas). */
 export const useRoute = (fallback = 'home') => {
     const [view, setView] = useState(() => pathToView(window.location.pathname) || fallback);
@@ -45,10 +57,12 @@ export const useRoute = (fallback = 'home') => {
         return () => window.removeEventListener('popstate', onPop);
     }, [fallback]);
 
-    const navigate = useCallback((novaView: string, { replace = false } = {}) => {
-        const path = viewToPath(novaView);
-        if (window.location.pathname !== path) {
-            window.history[replace ? 'replaceState' : 'pushState']({ view: novaView }, '', path);
+    // Aceita parâmetros: navigate('orders?pedido=<id>') abre a tela já no pedido (link direto)
+    const navigate = useCallback((destino: string, { replace = false } = {}) => {
+        const [novaView, query] = destino.split('?');
+        const url = viewToPath(novaView) + (query ? `?${query}` : '');
+        if (`${window.location.pathname}${window.location.search}` !== url) {
+            window.history[replace ? 'replaceState' : 'pushState']({ view: novaView }, '', url);
         }
         setView(novaView);
     }, []);

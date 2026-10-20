@@ -76,10 +76,13 @@ router.put('/depreciation-rules', requirePermission(PERMISSIONS.PATRIMONY_WRITE)
 router.get('/purchase-suggestion', async (req, res, next) => {
     try {
         const { sugerirCompras } = require('../utils/purchaseSuggestion');
+        // Sem "limite" na URL vale o limite padrão salvo em Configurações (o mesmo do alerta de estoque baixo)
+        const padrao = (await require('../models/Setting').findById('app').lean())?.lowStockDefault ?? 20;
+        const limite = req.query.limite === undefined || req.query.limite === '' ? padrao : Number(req.query.limite);
         res.json(await sugerirCompras({
             diasCobertura: Math.min(365, Math.max(1, Number(req.query.dias) || 30)),
             janelaDias: Math.min(365, Math.max(7, Number(req.query.janela) || 90)),
-            limiteGeral: Math.max(0, Number(req.query.limite) || 20),
+            limiteGeral: Math.max(0, Number.isFinite(limite) ? limite : padrao),
             incluirTodos: req.query.todos === '1',
         }));
     } catch (e) { next(e); }

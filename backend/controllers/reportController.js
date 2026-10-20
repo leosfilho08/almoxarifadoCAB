@@ -108,7 +108,7 @@ const computeInNode = async (start, end, filtros = {}) => {
         for (const i of o.items) {
             const p = P.get(String(i.productId)) || {};
             exits.push({
-                orderId: o._id, date, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
+                orderId: o._id, orderNumber: o.number || null, date, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
                 currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
                 fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
                 sectorId: o.sectorId, sectorName: S.get(String(o.sectorId)) || 'Setor removido', requesterName: U.get(String(o.createdBy)) || '-',
@@ -144,7 +144,7 @@ const computeInNode = async (start, end, filtros = {}) => {
         if (!(r.returnedAt >= start && r.returnedAt <= end)) continue;
         for (const i of r.items) {
             const p = P.get(String(i.productId)) || {};
-            returnsRaw.push({ orderId: o._id, date: r.returnedAt, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
+            returnsRaw.push({ orderId: o._id, orderNumber: o.number || null, date: r.returnedAt, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
                 currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
                 fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
                 sectorId: o.sectorId, sectorName: S.get(String(o.sectorId)) || 'Setor removido', requesterName: 'Devolução', reason: r.reason || '' });
@@ -242,6 +242,7 @@ exports.stockMovement = async (req, res, next) => {
             { $project: {
                 _id: 0,
                 orderId: '$_id',
+                orderNumber: { $ifNull: ['$number', null] },
                 date: '$exitDate',
                 productId: '$items.productId',
                 productName: { $ifNull: ['$product.name', 'Produto removido'] },
@@ -308,7 +309,7 @@ exports.stockMovement = async (req, res, next) => {
             { $lookup: { from: 'sectors', localField: 'sectorId', foreignField: '_id', as: 'sector', pipeline: [{ $project: { name: 1 } }] } },
             { $unwind: { path: '$sector', preserveNullAndEmptyArrays: true } },
             { $project: {
-                _id: 0, orderId: '$_id', date: '$returns.returnedAt', productId: '$returns.items.productId',
+                _id: 0, orderId: '$_id', orderNumber: { $ifNull: ['$number', null] }, date: '$returns.returnedAt', productId: '$returns.items.productId',
                 productName: { $ifNull: ['$product.name', 'Produto removido'] }, unit: { $ifNull: ['$product.unit', 'un'] },
                 currentStock: { $ifNull: ['$product.quantity', 0] }, lastPrice: { $ifNull: ['$product.price', 0] },
                 quantity: '$returns.items.quantity', unitType: { $ifNull: ['$returns.items.unitType', 'pack'] },

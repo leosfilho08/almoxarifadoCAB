@@ -10,6 +10,7 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 const Patrimony = require('../models/Patrimony');
 const Sector = require('../models/Sector');
+const { syncOrderNumbers } = require('../utils/orderNumber');
 
 const normalizeLegacyData = async () => {
     try {
@@ -78,6 +79,10 @@ const normalizeLegacyData = async () => {
             await Sector.bulkWrite(semToken.map((s) => ({ updateOne: { filter: { _id: s._id }, update: { $set: { requestToken: Sector.novoToken(), allowPublicRequests: true } } } })));
             resultados.push(`setores com código de QR: ${semToken.length}`);
         }
+
+        // Número sequencial para pedidos antigos/restaurados e contador à frente do maior número
+        const numerados = await syncOrderNumbers(Order).catch((e) => { console.warn(`  Aviso ao numerar pedidos: ${e.message}`); return 0; });
+        if (numerados) resultados.push(`pedidos numerados: ${numerados}`);
 
         if (resultados.length) console.log(`✔ Dados de versões anteriores normalizados (${resultados.join(', ')}).`);
     } catch (error) {

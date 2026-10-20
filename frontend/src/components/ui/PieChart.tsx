@@ -17,14 +17,14 @@ export const PieChart: React.FC<PieChartProps> = ({ title, data }) => {
                     <div className="relative w-36 h-36 rounded-full shrink-0" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label={title}>
                         <div className="absolute inset-5 rounded-full bg-white flex flex-col items-center justify-center">
                             <span className="text-2xl font-black text-gray-900">{total}</span>
-                            <span className="text-[10px] uppercase tracking-wider text-gray-500">total</span>
+                            <span className="text-[10px] uppercase tracking-wider text-gray-600">total</span>
                         </div>
                     </div>
                     <div className="flex-1 w-full space-y-2">
                         {data.map((i) => (
                             <div key={i.label} className="flex items-center justify-between text-sm">
                                 <span className="flex items-center gap-2 text-gray-700"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: i.color }} />{i.label}</span>
-                                <span className="font-bold text-gray-900">{i.value} <span className="text-xs font-normal text-gray-500">({Math.round((i.value / total) * 100)}%)</span></span>
+                                <span className="font-bold text-gray-900">{i.value} <span className="text-xs font-normal text-gray-600">({Math.round((i.value / total) * 100)}%)</span></span>
                             </div>
                         ))}
                     </div>

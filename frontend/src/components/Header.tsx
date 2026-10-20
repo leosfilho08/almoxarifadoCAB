@@ -1,218 +1,187 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
-import { Role, OrderStatus } from '../types';
-import { PERMISSIONS, hasPermission } from '../lib/permissions';
-import { ChangePasswordModal } from './ChangePasswordModal';
 import logoWhite from '../logo-cab-white.png';
 import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
-import {
-    IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
-    IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh,
-} from './ui/Icons';
+import { IconLogout, IconMenu, IconX, IconChevronDown, IconRefresh } from './ui/Icons';
+import { NavGroup, isGroup, useNavigation } from './navigation';
+import { ChangePasswordModal } from './ChangePasswordModal';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }
 
-type NavLink = { name: string; view: string; icon?: React.ReactNode; badge?: number };
-type NavGroup = { name: string; icon: React.ReactNode; links: NavLink[] };
-type NavEntry = NavLink | NavGroup;
-const isGroup = (e: NavEntry): e is NavGroup => (e as NavGroup).links !== undefined;
+// Cor do número fixa (text-[#451a03]): o ajuste automático do tema escuro clareava "text-amber-950" e o número sumia no fundo amarelo
+const Badge = ({ n, className }: { n?: number; className?: string }) => (n
+    ? <span className={cn('ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-black leading-5 text-[#451a03] text-center', className)} aria-label={`${n} pendente${n === 1 ? '' : 's'}`}>{n}</span>
+    : null);
 
 const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const { user, logout } = useAuth();
-    const { orders, refresh, lastSync } = useData();
+    const { refresh, lastSync } = useData();
+    const { isAdmin, pending, navVisivel, bottomNav, hasBottomNav } = useNavigation();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [openGroup, setOpenGroup] = useState<string | null>(null);
     const [userMenu, setUserMenu] = useState(false);
     const [syncing, setSyncing] = useState(false);
-    const navRef = useRef<HTMLDivElement>(null);
-
-    const pode = (p: any) => hasPermission(user as any, p);
     const [trocandoSenha, setTrocandoSenha] = useState(false);
-    // Menu montado pelas PERMISSÕES do usuário (o servidor valida de novo em cada rota)
-    const isAdmin = pode(PERMISSIONS.ORDER_READ_ALL) || pode(PERMISSIONS.PRODUCT_WRITE) || pode(PERMISSIONS.REPORT_READ);
-    const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending).length, [orders]);
-
-    const nav: NavEntry[] = isAdmin
-        ? [
-            { name: 'Início', view: 'home', icon: <IconHome className="h-4 w-4" /> },
-            { name: 'Pedidos', view: 'orders', icon: <IconClipboard className="h-4 w-4" />, badge: pending },
-            {
-                name: 'Almoxarifado', icon: <IconBox className="h-4 w-4" />, links: [
-                    { name: 'Produtos e estoque', view: 'products', icon: <IconBox className="h-4 w-4" /> },
-                    { name: 'Entradas (Notas fiscais)', view: 'entries', icon: <IconFile className="h-4 w-4" /> },
-                    { name: 'Inventário (contagem)', view: 'inventory', icon: <IconCheck className="h-4 w-4" /> },
-                    { name: 'Etiquetas', view: 'labels', icon: <IconTag className="h-4 w-4" /> },
-                    { name: 'Fornecedores', view: 'suppliers', icon: <IconTruck className="h-4 w-4" /> },
-                    { name: 'Setores solicitantes', view: 'sectors', icon: <IconBuilding className="h-4 w-4" /> },
-                ],
-            },
-            {
-                name: 'Patrimônio', icon: <IconBuilding className="h-4 w-4" />, links: [
-                    { name: 'Bens patrimoniais', view: 'patrimony', icon: <IconBuilding className="h-4 w-4" /> },
-                    { name: 'Fichas de setor', view: 'patrimony-fichas', icon: <IconFile className="h-4 w-4" /> },
-                    { name: 'Movimentações', view: 'patrimony-movements', icon: <IconRefresh className="h-4 w-4" /> },
-                    { name: 'Setores', view: 'patrimony-sectors', icon: <IconBuilding className="h-4 w-4" /> },
-                    { name: 'Locais', view: 'patrimony-locations', icon: <IconMapPin className="h-4 w-4" /> },
-                    { name: 'Responsáveis', view: 'patrimony-responsibles', icon: <IconUsers className="h-4 w-4" /> },
-                ],
-            },
-            { name: 'Relatórios', view: 'reports', icon: <IconChart className="h-4 w-4" /> },
-            {
-                name: 'Administração', icon: <IconSettings className="h-4 w-4" />, links: [
-                    { name: 'Usuários', view: 'users', icon: <IconUsers className="h-4 w-4" /> },
-                    { name: 'Backup e configurações', view: 'settings', icon: <IconSettings className="h-4 w-4" /> },
-                    { name: 'Auditoria', view: 'audit', icon: <IconFile className="h-4 w-4" /> },
-                ],
-            },
-        ]
-        : [
-            { name: 'Início', view: 'home', icon: <IconHome className="h-4 w-4" /> },
-            { name: 'Novo pedido', view: 'new-order', icon: <IconCart className="h-4 w-4" /> },
-            { name: 'Meus pedidos', view: 'orders', icon: <IconClipboard className="h-4 w-4" />, badge: pending },
-            { name: 'Produtos', view: 'products', icon: <IconBox className="h-4 w-4" /> },
-        ];
-
-    const PERM_POR_VIEW: Record<string, string> = {
-        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
-        suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
-        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
-        patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
-        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
-        'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
-        'new-order': PERMISSIONS.ORDER_CREATE,
-    };
-    const permitido = (view?: string) => !view || !PERM_POR_VIEW[view] || pode(PERM_POR_VIEW[view] as any);
-    const navVisivel = nav
-        .map((e) => (isGroup(e) ? { ...e, links: e.links.filter((l) => permitido(l.view)) } : e))
-        .filter((e) => (isGroup(e) ? e.links.length > 0 : permitido(e.view)));
+    const navRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const onDown = (e: MouseEvent) => {
             if (navRef.current && !navRef.current.contains(e.target as Node)) { setOpenGroup(null); setUserMenu(false); }
         };
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpenGroup(null); setUserMenu(false); setMobileOpen(false); } };
         document.addEventListener('mousedown', onDown);
-        return () => document.removeEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
     }, []);
 
     const go = (view: string) => { setActiveView(view); setMobileOpen(false); setOpenGroup(null); setUserMenu(false); window.scrollTo({ top: 0 }); };
     const groupActive = (g: NavGroup) => g.links.some((l) => l.view === activeView);
 
     const doSync = async () => { setSyncing(true); await refresh(); setSyncing(false); };
-
-    const Badge = ({ n }: { n?: number }) => (n ? <span className="ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-black leading-5 text-amber-950 text-center">{n}</span> : null);
+    const syncTitle = lastSync ? `Atualizado às ${lastSync.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Sincronizar';
 
     return (
-        <header ref={navRef} className="sticky top-0 z-50 bg-primary-800 dark:bg-ink-900 border-b border-primary-900 dark:border-white/10 shadow-md print:hidden">
-            <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-                <div className="flex h-16 items-center justify-between gap-3">
-                    <button className="flex items-center gap-3 shrink-0" onClick={() => go('home')} aria-label="Ir para o início">
-                        <img src={logoWhite} alt="Colégio Americano Batista" className="h-10 w-auto" />
-                        <span className="hidden sm:flex lg:hidden 2xl:flex flex-col leading-none text-left">
-                            <span className="text-lg font-black tracking-tight text-white">GAP <span className="text-primary-200 dark:text-primary-400">CAB</span></span>
-                            <span className="text-[10px] font-semibold uppercase tracking-widest text-white/60">Almoxarifado · Patrimônio</span>
-                        </span>
-                    </button>
+        <>
+            <header ref={navRef} className="sticky top-0 z-50 bg-primary-800 dark:bg-ink-900 border-b border-primary-900 dark:border-white/10 shadow-md print:hidden">
+                <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+                    <div className="flex h-16 items-center justify-between gap-3">
+                        <button className="flex items-center gap-3 shrink-0" onClick={() => go('home')} aria-label="Ir para o início">
+                            <img src={logoWhite} alt="Colégio Americano Batista" className="h-10 w-auto" />
+                            <span className="hidden sm:flex lg:hidden 2xl:flex flex-col leading-none text-left">
+                                <span className="text-lg font-black tracking-tight text-white">GAP <span className="text-primary-200 dark:text-primary-400">CAB</span></span>
+                                <span className="text-[10px] font-semibold uppercase tracking-widest text-white/80">Almoxarifado · Patrimônio</span>
+                            </span>
+                        </button>
 
-                    {/* Navegação desktop */}
-                    <nav className="hidden lg:flex items-center gap-1">
-                        {navVisivel.map((entry) => isGroup(entry) ? (
-                            <div key={entry.name} className="relative">
-                                <button onClick={() => setOpenGroup(openGroup === entry.name ? null : entry.name)} aria-expanded={openGroup === entry.name}
+                        {/* Navegação desktop */}
+                        <nav className="hidden lg:flex items-center gap-1" aria-label="Menu principal">
+                            {navVisivel.map((entry) => isGroup(entry) ? (
+                                <div key={entry.name} className="relative">
+                                    <button onClick={() => setOpenGroup(openGroup === entry.name ? null : entry.name)} aria-expanded={openGroup === entry.name} aria-haspopup="menu"
+                                        className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
+                                            groupActive(entry) || openGroup === entry.name ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10 hover:text-white')}>
+                                        {entry.icon}{entry.name}
+                                        <IconChevronDown className={cn('h-4 w-4 transition-transform', openGroup === entry.name && 'rotate-180')} />
+                                    </button>
+                                    {openGroup === entry.name && (
+                                        <div className="absolute left-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl animate-slide-up" role="menu">
+                                            {entry.links.map((l) => (
+                                                <button key={l.view} onClick={() => go(l.view)} role="menuitem" aria-current={activeView === l.view ? 'page' : undefined}
+                                                    className={cn('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm',
+                                                        activeView === l.view ? 'bg-primary-50 font-semibold text-primary-700' : 'text-gray-700 hover:bg-gray-100')}>
+                                                    <span className="text-gray-500">{l.icon}</span>{l.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <button key={entry.view} onClick={() => go(entry.view)} aria-current={activeView === entry.view ? 'page' : undefined}
                                     className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
-                                        groupActive(entry) || openGroup === entry.name ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white')}>
-                                    {entry.icon}{entry.name}
-                                    <IconChevronDown className={cn('h-4 w-4 transition-transform', openGroup === entry.name && 'rotate-180')} />
+                                        activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10 hover:text-white',
+                                        entry.view === 'new-order' && activeView !== 'new-order' && 'bg-white text-primary-800 hover:bg-primary-50 hover:text-primary-900 dark:bg-primary-600 dark:text-white')}>
+                                    {entry.icon}{entry.name}<Badge n={entry.badge} />
                                 </button>
-                                {openGroup === entry.name && (
-                                    <div className="absolute left-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl animate-slide-up">
-                                        {entry.links.map((l) => (
-                                            <button key={l.view} onClick={() => go(l.view)}
-                                                className={cn('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm',
-                                                    activeView === l.view ? 'bg-primary-50 font-semibold text-primary-700' : 'text-gray-700 hover:bg-gray-100')}>
-                                                <span className="text-gray-400">{l.icon}</span>{l.name}
-                                            </button>
-                                        ))}
+                            ))}
+                        </nav>
+
+                        <div className="flex items-center gap-1">
+                            <button onClick={doSync} title={`${syncTitle} — clique para sincronizar`} aria-label="Sincronizar dados"
+                                className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
+                                <IconRefresh className={cn('h-5 w-5', syncing && 'animate-spin')} />
+                            </button>
+                            <ThemeToggle />
+                            <div className="relative hidden lg:block">
+                                <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} aria-haspopup="menu" className="ml-1 flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-white hover:bg-white/10">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 font-bold">{user?.name?.charAt(0).toUpperCase()}</span>
+                                    <span className="hidden xl:block text-left leading-tight">
+                                        <span className="block max-w-[140px] truncate text-sm font-semibold">{user?.name}</span>
+                                        <span className="block text-[10px] font-bold uppercase tracking-widest text-white/80">{user?.role}</span>
+                                    </span>
+                                    <IconChevronDown className="h-4 w-4 text-white/80" />
+                                </button>
+                                {userMenu && (
+                                    <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl animate-slide-up">
+                                        <button onClick={() => { setUserMenu(false); setTrocandoSenha(true); }} className="mb-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
+                                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Aparência</p>
+                                        <ThemeSelector />
+                                        <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
+                                            <IconLogout className="h-4 w-4" /> Sair do sistema
+                                        </button>
                                     </div>
                                 )}
                             </div>
+                            <button onClick={() => setMobileOpen(!mobileOpen)} className="relative lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10"
+                                aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={mobileOpen}>
+                                {mobileOpen ? <IconX /> : <IconMenu />}
+                                {/* Pendentes visíveis também no celular (no solicitante a contagem fica na barra inferior) */}
+                                {!mobileOpen && isAdmin && pending > 0 && <Badge n={pending} className="absolute -right-0.5 -top-0.5 ml-0" />}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Menu mobile */}
+                {mobileOpen && (
+                    <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-primary-900 dark:bg-ink-950 px-3 pb-4 pt-2 animate-slide-up">
+                        {!hasBottomNav && navVisivel.map((entry) => isGroup(entry) ? (
+                            <div key={entry.name} className="mt-3">
+                                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/70">{entry.name}</p>
+                                <div className="grid grid-cols-2 gap-1">
+                                    {entry.links.map((l) => (
+                                        <button key={l.view} onClick={() => go(l.view)} aria-current={activeView === l.view ? 'page' : undefined}
+                                            className={cn('flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium',
+                                                activeView === l.view ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10')}>{l.icon}{l.name}</button>
+                                    ))}
+                                </div>
+                            </div>
                         ) : (
-                            <button key={entry.view} onClick={() => go(entry.view)}
-                                className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
-                                    activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white',
-                                    entry.view === 'new-order' && activeView !== 'new-order' && 'bg-white text-primary-800 hover:bg-primary-50 hover:text-primary-900 dark:bg-primary-600 dark:text-white')}>
+                            <button key={entry.view} onClick={() => go(entry.view)} aria-current={activeView === entry.view ? 'page' : undefined}
+                                className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold',
+                                    activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10')}>
                                 {entry.icon}{entry.name}<Badge n={entry.badge} />
                             </button>
                         ))}
-                    </nav>
-
-                    <div className="flex items-center gap-1">
-                        <button onClick={doSync} title={lastSync ? `Atualizado às ${lastSync.toLocaleTimeString('pt-BR')} — clique para sincronizar` : 'Sincronizar'}
-                            className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
-                            <IconRefresh className={cn('h-5 w-5', syncing && 'animate-spin')} />
-                        </button>
-                        <ThemeToggle />
-                        <div className="relative hidden lg:block">
-                            <button onClick={() => setUserMenu(!userMenu)} className="ml-1 flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-white hover:bg-white/10">
-                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 font-bold">{user?.name?.charAt(0).toUpperCase()}</span>
-                                <span className="hidden xl:block text-left leading-tight">
-                                    <span className="block max-w-[140px] truncate text-sm font-semibold">{user?.name}</span>
-                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-white/60">{user?.role}</span>
-                                </span>
-                                <IconChevronDown className="h-4 w-4 text-white/70" />
-                            </button>
-                            {userMenu && (
-                                <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl animate-slide-up">
-                                    <button onClick={() => { setTrocandoSenha(true); }} className="mb-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
-                                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Aparência</p>
-                                    <ThemeSelector />
-                                    <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
-                                        <IconLogout className="h-4 w-4" /> Sair do sistema
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                        <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10" aria-label="Menu">
-                            {mobileOpen ? <IconX /> : <IconMenu />}
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Menu mobile */}
-            {mobileOpen && (
-                <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-primary-900 dark:bg-ink-950 px-3 pb-4 pt-2 animate-slide-up">
-                    {navVisivel.map((entry) => isGroup(entry) ? (
-                        <div key={entry.name} className="mt-3">
-                            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">{entry.name}</p>
-                            <div className="grid grid-cols-2 gap-1">
-                                {entry.links.map((l) => (
-                                    <button key={l.view} onClick={() => go(l.view)} className={cn('flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium',
-                                        activeView === l.view ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10')}>{l.icon}{l.name}</button>
-                                ))}
+                        <div className="mt-4 rounded-xl bg-white p-3">
+                            <div className="mb-3 flex items-center gap-3">
+                                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-700">{user?.name?.charAt(0).toUpperCase()}</span>
+                                <div className="min-w-0 flex-1"><p className="truncate font-semibold text-gray-900">{user?.name}</p><p className="text-xs text-gray-600">{user?.role}</p></div>
+                                <button onClick={doSync} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-gray-200 px-3 text-xs font-semibold text-gray-700" aria-label="Sincronizar dados">
+                                    <IconRefresh className={cn('h-4 w-4', syncing && 'animate-spin')} /> {syncTitle}
+                                </button>
                             </div>
+                            <ThemeSelector />
+                            <button onClick={() => { setMobileOpen(false); setTrocandoSenha(true); }} className="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-semibold text-gray-700">Alterar minha senha</button>
+                            <button onClick={logout} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600">
+                                <IconLogout className="h-4 w-4" /> Sair do sistema
+                            </button>
                         </div>
-                    ) : (
-                        <button key={entry.view} onClick={() => go(entry.view)} className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold',
-                            activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10')}>
-                            {entry.icon}{entry.name}<Badge n={entry.badge} />
-                        </button>
-                    ))}
-                    <div className="mt-4 rounded-xl bg-white p-3">
-                        <div className="mb-3 flex items-center gap-3">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-700">{user?.name?.charAt(0).toUpperCase()}</span>
-                            <div><p className="font-semibold text-gray-900">{user?.name}</p><p className="text-xs text-gray-500">{user?.role}</p></div>
-                        </div>
-                        <ThemeSelector />
-                        <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600">
-                            <IconLogout className="h-4 w-4" /> Sair do sistema
-                        </button>
                     </div>
-                </div>
-            )}
-        <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
+                )}
             </header>
+            <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
+
+            {/* Barra inferior (celular) do solicitante: Início, Novo pedido e Meus pedidos sempre à mão */}
+            {hasBottomNav && (
+                <nav aria-label="Navegação principal" className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgba(0,0,0,0.06)] print:hidden">
+                    <div className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${bottomNav.length}, minmax(0, 1fr))` }}>
+                        {bottomNav.map((l) => (
+                            <button key={l.view} onClick={() => go(l.view)} aria-current={activeView === l.view ? 'page' : undefined}
+                                className={cn('flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold',
+                                    activeView === l.view ? 'text-primary-700' : 'text-gray-600')}>
+                                <span className="relative [&>svg]:h-6 [&>svg]:w-6">
+                                    {l.icon}
+                                    {!!l.badge && <Badge n={l.badge} className="absolute -right-3 -top-1.5 ml-0" />}
+                                </span>
+                                {l.name}
+                            </button>
+                        ))}
+                    </div>
+                </nav>
+            )}
+        </>
     );
 };
 

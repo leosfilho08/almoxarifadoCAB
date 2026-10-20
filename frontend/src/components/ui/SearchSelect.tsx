@@ -146,9 +146,9 @@ export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
                         e.preventDefault(); setTerm((t) => t + e.key); inputRef.current?.focus();
                     } else if (open) onKey(e);
                 }}
-                className={cn('field flex items-center justify-between gap-2 text-left', !selected && 'text-gray-400', open && 'border-primary-500 ring-2 ring-primary-500/30')}>
+                className={cn('field flex items-center justify-between gap-2 text-left', !selected && 'text-gray-500', open && 'border-primary-500 ring-2 ring-primary-500/30')}>
                 <span className="min-w-0 truncate">{selected ? selected.label : (value === '' && clearLabel ? <span className="text-gray-900">{clearLabel}</span> : placeholder)}</span>
-                <IconChevronDown className={cn('h-4 w-4 text-gray-400 transition-transform', open && 'rotate-180')} />
+                <IconChevronDown className={cn('h-4 w-4 text-gray-500 transition-transform', open && 'rotate-180')} />
             </button>
             {/* campo oculto para validação "required" em formulários */}
             {required && <input tabIndex={-1} aria-hidden="true" className="sr-only" value={value} onChange={() => undefined} required />}
@@ -175,7 +175,7 @@ export const SearchSelect = forwardRef<SearchSelectHandle, Props>(({
                                     <span className="block text-sm text-gray-900 break-words"><Highlight text={it.o.label} term={q} /></span>
                                     {it.o.description && <span className="block text-xs text-gray-500 break-words"><Highlight text={it.o.description} term={q} /></span>}
                                 </span>
-                                {it.o.meta && <span className="shrink-0 text-[11px] text-gray-400">{it.o.meta}</span>}
+                                {it.o.meta && <span className="shrink-0 text-[11px] text-gray-600">{it.o.meta}</span>}
                             </div>
                         ) : (
                             <p key={`g-${i}`} className="px-4 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">{it.group}</p>

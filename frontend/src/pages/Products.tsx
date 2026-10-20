@@ -5,7 +5,9 @@ import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../components/ui/Common';
 import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
-import { brl, normalize, shortId, round2 } from '../lib/format';
+import { brl, normalize, shortId, round2, plural } from '../lib/format';
+import { stockStatus, minStockOf, StockStatus } from '../lib/stock';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
@@ -23,10 +25,10 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
-import { isFractionable, stockEquivalent, perPack } from '../lib/units';
+import { isFractionable, stockEquivalent, perPack, unitFor, qtyUnit, pluralizeUnit } from '../lib/units';
 import toast from 'react-hot-toast';
 
-const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], onSave, onCancel }) => {
+const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; defaultMin: number; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], defaultMin, onSave, onCancel }) => {
     const [name, setName] = useState(product?.name || '');
     const [description, setDescription] = useState(product?.description || '');
     const [categoryName, setCategoryName] = useState(product?.category?.name || '');
@@ -80,12 +82,12 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
             <div className="space-y-4">
                 <div className="flex items-center gap-2 mb-2">
                     <div className="h-6 w-1 bg-primary-600 rounded-full"></div>
-                    <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Informações Básicas</h3>
+                    <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Informações básicas</h3>
                 </div>
                 
                 <div className="grid grid-cols-1 gap-4">
                     <Input 
-                        label="Nome do Produto" 
+                        label="Nome do produto" 
                         placeholder="Ex: Papel A4 75g"
                         value={name} 
                         onChange={e => setName(e.target.value)} 
@@ -115,8 +117,8 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
 
             <div className="space-y-4 pt-2">
                 <div className="flex items-center gap-2 mb-2">
-                    <div className="h-6 w-1 bg-blue-500 rounded-full"></div>
-                    <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Estoque & Valores</h3>
+                    <div className="h-6 w-1 bg-primary-600 rounded-full"></div>
+                    <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Estoque e valores</h3>
                 </div>
                 
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
@@ -143,7 +145,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                     <div className="col-span-2 lg:col-span-1">
                         <Input 
                             className="rounded-xl border-slate-200 focus:ring-primary-500" 
-                            label="Preço Unitário (R$)" 
+                            label="Preço unitário (R$)" 
                             type="number" 
                             value={price} 
                             onChange={e => setPrice(parseFloat(e.target.value) || 0)} 
@@ -165,9 +167,9 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 onPending={setFotoPendente}
             />
 
-            <Input label={`Ponto de reposição (em ${unit || 'unidades'}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
-                onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder="Vazio = usa o limite geral"
-                hint="Abaixo deste saldo o produto aparece como estoque baixo e entra na lista de compras. Ex.: papel A4 = 20 pacotes; grampeador = 2." />
+            <Input label={`Ponto de reposição (em ${pluralizeUnit(unit || 'Unidade').toLowerCase()}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
+                onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder={`Vazio = limite geral (${defaultMin})`}
+                hint={`Com o saldo neste valor ou abaixo, o produto aparece como estoque baixo e entra na lista de compras. Vazio usa o limite geral (${defaultMin}), definido em Configurações. Ex.: papel A4 = 20 pacotes; grampeador = 2.`} />
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
@@ -197,31 +199,9 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 )}
             </div>
 
-            <div className="flex justify-end items-center gap-3 pt-6 border-t border-slate-100">
-                <Button 
-                    type="button" 
-                    variant="secondary" 
-                    onClick={onCancel} 
-                    disabled={isSaving}
-                    className="px-6 rounded-xl font-bold !text-slate-600 !bg-slate-100 hover:!bg-slate-200 transition-all border-0"
-                >
-                    Cancelar
-                </Button>
-                <Button 
-                    type="submit" 
-                    disabled={isSaving}
-                    className={`px-8 rounded-xl font-bold text-white shadow-lg transition-all duration-300 ${isSaving ? 'bg-slate-400' : 'gradient-blue premium-shadow-hover hover:scale-[1.02]'}`}
-                >
-                    {isSaving ? (
-                        <span className="flex items-center gap-2">
-                            <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Salvando...
-                        </span>
-                    ) : 'Salvar Produto'}
-                </Button>
+            <div className="flex justify-end items-center gap-3 pt-6 border-t border-gray-100">
+                <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
+                <Button type="submit" loading={isSaving}>{isSaving ? 'Salvando...' : 'Salvar produto'}</Button>
             </div>
         </form>
     );
@@ -237,6 +217,7 @@ const CategoryManagerModal: React.FC<{
 }> = ({ isOpen, onClose, categories, addCategory, updateCategory, deleteCategory }) => {
     const [newCategoryName, setNewCategoryName] = useState('');
     const [editingCategory, setEditingCategory] = useState<{ id: string, name: string } | null>(null);
+    const confirm = useConfirm();
 
     const handleAddCategory = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -253,34 +234,34 @@ const CategoryManagerModal: React.FC<{
         }
     };
     
-    const handleDeleteCategory = async (categoryId: string) => {
-        // Confirmation is handled with a simple browser confirm here for speed, 
-        // but we could use a custom modal if needed. The user wanted UX improvement.
-        if (window.confirm('Tem certeza que deseja excluir esta categoria? Esta ação não pode ser desfeita.')) {
-            await deleteCategory(categoryId);
-            toast.success('Categoria excluída!');
-        }
+    const handleDeleteCategory = async (cat: Category) => {
+        const ok = await confirm({
+            title: 'Excluir categoria?', danger: true, confirmText: 'Excluir',
+            message: <>A categoria <b>{cat.name}</b> será excluída. Se houver produtos nela, ela apenas fica desativada no histórico.</>,
+        });
+        if (!ok) return;
+        await deleteCategory(cat.id);
+        toast.success('Categoria excluída.');
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Gerir Categorias">
+        <Modal isOpen={isOpen} onClose={onClose} title="Categorias">
             <div className="space-y-6">
                 <form onSubmit={handleAddCategory} className="flex gap-3">
                     <Input
                         placeholder="Nome da nova categoria..."
+                        aria-label="Nome da nova categoria"
                         value={newCategoryName}
                         onChange={e => setNewCategoryName(e.target.value)}
-                        className="flex-grow rounded-xl border-slate-200 focus:ring-primary-500"
+                        containerClassName="flex-grow"
                     />
-                    <Button type="submit" className="gradient-blue text-white font-bold rounded-xl px-6 premium-shadow-hover">
-                        Adicionar
-                    </Button>
+                    <Button type="submit" icon={<IconPlus className="h-4 w-4" />}>Adicionar</Button>
                 </form>
                 
                 <div className="space-y-3">
                      <div className="flex items-center gap-2 mb-2">
                         <div className="h-5 w-1 bg-slate-300 rounded-full"></div>
-                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Categorias Existentes</h3>
+                        <h3 className="text-xs font-bold text-gray-600 uppercase tracking-widest">Categorias existentes</h3>
                     </div>
                     <div className="max-h-72 overflow-y-auto pr-2 custom-scrollbar">
                         <ul className="space-y-2">
@@ -295,29 +276,29 @@ const CategoryManagerModal: React.FC<{
                                                 autoFocus
                                             />
                                             <div className="flex gap-1">
-                                                <button onClick={handleUpdateCategory} className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors">
+                                                <button onClick={handleUpdateCategory} className="p-2 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors" aria-label="Salvar nome">
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
                                                 </button>
-                                                <button onClick={() => setEditingCategory(null)} className="p-2 text-slate-400 hover:bg-slate-100 rounded-lg transition-colors">
+                                                <button onClick={() => setEditingCategory(null)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors" aria-label="Cancelar edição">
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
                                                 </button>
                                             </div>
                                         </div>
                                     ) : (
                                         <>
-                                            <span className="text-slate-700 font-medium">{cat.name}</span>
-                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-gray-800 font-medium">{cat.name}</span>
+                                            <div className="flex gap-1">
                                                 <button 
                                                     onClick={() => setEditingCategory({ id: cat.id, name: cat.name })}
-                                                    className="p-2 text-slate-400 hover:text-primary-600 hover:bg-blue-50 rounded-lg transition-all"
-                                                    title="Editar"
+                                                    className="p-2 text-gray-500 hover:text-primary-700 hover:bg-gray-100 rounded-lg transition-all"
+                                                    title="Editar" aria-label={`Editar ${cat.name}`}
                                                 >
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                                                 </button>
                                                 <button 
-                                                    onClick={() => handleDeleteCategory(cat.id)}
-                                                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                                    title="Excluir"
+                                                    onClick={() => handleDeleteCategory(cat)}
+                                                    className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                    title="Excluir" aria-label={`Excluir ${cat.name}`}
                                                 >
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                                 </button>
@@ -372,7 +353,7 @@ const DeleteConfirmationModal: React.FC<{
     };
 
     return (
-        <Modal isOpen={!!product} onClose={onClose} title="Confirmar Exclusão">
+        <Modal isOpen={!!product} onClose={onClose} title="Excluir produto?">
             <div className="space-y-6">
                 <div className="bg-red-50/50 p-4 rounded-2xl border border-red-100">
                     <p className="text-slate-800 font-medium">
@@ -384,7 +365,7 @@ const DeleteConfirmationModal: React.FC<{
                 </div>
                 
                 <div className="space-y-3">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Confirmação de Segurança</p>
+                    <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">Confirmação de segurança</p>
                     <p className="text-sm text-slate-600">Digite o nome do produto para confirmar:</p>
                     <Input
                         value={confirmationText}
@@ -419,7 +400,7 @@ const DeleteConfirmationModal: React.FC<{
                         disabled={isDeleting || confirmationText.toLowerCase() !== product.name.toLowerCase()}
                         className={`rounded-xl px-6 font-bold shadow-lg transition-all duration-300 ${isDeleting ? 'bg-slate-400' : 'bg-red-600 hover:bg-red-700 premium-shadow-hover hover:scale-[1.02]'}`}
                     >
-                        {isDeleting ? 'Excluindo...' : 'Remover Produto'}
+                        {isDeleting ? 'Excluindo...' : 'Excluir produto'}
                     </Button>
                 </div>
             </div>
@@ -531,22 +512,12 @@ const Miniatura: React.FC<{ p: Product }> = ({ p }) => (
     <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
         {p.photo?.thumbUrl
             ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
-            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-600" aria-hidden="true">sem foto</div>}
     </div>
 );
 type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
-const LOW_KEY = 'gap-low-stock';
 
-/** Situação do estoque considerando embalagens fechadas + unidades avulsas. */
-const stockStatus = (p: Product, threshold: number): 'out' | 'low' | 'ok' => {
-    const eq = stockEquivalent(p);
-    if (eq <= 0) return 'out';
-    // ponto de reposição do próprio produto; sem ele, o limite geral
-    if (eq <= (p.reorderPoint ?? threshold - 1)) return 'low';
-    return 'ok';
-};
-
-const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
+const StatusBadge: React.FC<{ status: StockStatus }> = ({ status }) =>
     status === 'out' ? <Badge variant="danger">Sem estoque</Badge>
         : status === 'low' ? <Badge variant="warning">Baixo</Badge>
             : <Badge variant="success">Em estoque</Badge>;
@@ -554,7 +525,7 @@ const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
 const Products: React.FC = () => {
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
-    const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
+    const { products, categories, productEntries, suppliers, productPriceStats, settings, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
 
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('all');
@@ -564,7 +535,7 @@ const Products: React.FC = () => {
     const [padronizando, setPadronizando] = useState(false);
     const [revisandoDuplicados, setRevisandoDuplicados] = useState(false);
     const [perPage, setPerPage] = useState(50);
-    const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
+    const threshold = settings.lowStockDefault;
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
@@ -642,37 +613,37 @@ const Products: React.FC = () => {
     };
 
     const exportCsv = () => downloadCSV('produtos_estoque',
-        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque'],
+        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque', 'Ponto de reposição'],
         filtered.map((r) => [shortId(r.p.id), r.p.name, r.p.description, r.categoryName, r.p.quantity, r.p.unit,
             isFractionable(r.p) ? `${r.p.looseQuantity || 0} ${r.p.fractionUnit}` : '',
-            r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', csvNum(r.avg, 4), csvNum(r.value)]),
-        ['', 'TOTAL', '', '', '', '', '', '', '', csvNum(totals.filteredValue)]);
+            r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', csvNum(r.avg, 4), csvNum(r.value), minStockOf(r.p, threshold)]),
+        ['', 'TOTAL', '', '', '', '', '', '', '', csvNum(totals.filteredValue), '']);
 
     const clear = () => { setSearch(''); setCategory('all'); setStockFilter('all'); setSort('name'); };
     const hasFilters = !!search || category !== 'all' || stockFilter !== 'all';
 
     const Actions: React.FC<{ p: Product }> = ({ p }) => (
         <div className="flex items-center justify-end gap-0.5">
-            <button onClick={() => { setHistoryProduct(p); setIsHistoryModalOpen(true); }} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Histórico de compras" aria-label={`Histórico de ${p.name}`}><IconClock className="h-4 w-4" /></button>
-            {isAdmin && <button onClick={() => { setEditingProduct(p); setIsModalOpen(true); }} className="rounded-lg p-2 text-gray-400 hover:bg-primary-50 hover:text-primary-700" title="Editar" aria-label={`Editar ${p.name}`}><IconEdit className="h-4 w-4" /></button>}
-            {isAdmin && <button onClick={() => setDeletingProduct(p)} className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Excluir" aria-label={`Excluir ${p.name}`}><IconTrash className="h-4 w-4" /></button>}
+            <button onClick={() => { setHistoryProduct(p); setIsHistoryModalOpen(true); }} className="inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700" title="Histórico de compras" aria-label={`Histórico de ${p.name}`}><IconClock className="h-4 w-4" /></button>
+            {isAdmin && <button onClick={() => { setEditingProduct(p); setIsModalOpen(true); }} className="inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-primary-50 hover:text-primary-700" title="Editar" aria-label={`Editar ${p.name}`}><IconEdit className="h-4 w-4" /></button>}
+            {isAdmin && <button onClick={() => setDeletingProduct(p)} className="inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600" title="Excluir" aria-label={`Excluir ${p.name}`}><IconTrash className="h-4 w-4" /></button>}
         </div>
     );
 
     const StockCell: React.FC<{ r: typeof rows[number] }> = ({ r }) => (
         <div className="text-right leading-tight">
-            <span className={cn('text-base font-black tabular-nums', r.status === 'out' ? 'text-rose-600' : r.status === 'low' ? 'text-amber-600' : 'text-gray-900')}>
+            <span className={cn('text-base font-black tabular-nums', r.status === 'out' ? 'text-rose-700' : r.status === 'low' ? 'text-amber-700' : 'text-gray-900')}>
                 {r.p.quantity.toLocaleString('pt-BR')}
             </span>
-            <span className="ml-1 text-xs font-semibold uppercase text-gray-500">{r.p.unit}</span>
+            <span className="ml-1 text-xs font-semibold uppercase text-gray-600">{unitFor(r.p.quantity, r.p.unit)}</span>
             {(r.p as any).reservedUnits > 0 && (
                 <p className="text-[11px] font-semibold text-amber-700" title="Separado para pedidos autorizados que ainda não foram retirados">
-                    {Math.round(((r.p as any).reservedUnits / perPack(r.p)) * 100) / 100} reservado(s)
+                    {(() => { const n = Math.round(((r.p as any).reservedUnits / perPack(r.p)) * 100) / 100; return `${n.toLocaleString('pt-BR')} ${n >= 2 ? 'reservados' : 'reservado'}`; })()}
                 </p>
             )}
             {isFractionable(r.p) && (
                 <p className="text-[11px] font-semibold text-primary-700">
-                    {r.p.looseQuantity ? `+ ${r.p.looseQuantity} ${r.p.fractionUnit}` : `${perPack(r.p)} ${r.p.fractionUnit}/${r.p.unit}`}
+                    {r.p.looseQuantity ? `+ ${qtyUnit(r.p.looseQuantity, r.p.fractionUnit)}` : `${perPack(r.p)} ${unitFor(perPack(r.p), r.p.fractionUnit)}/${r.p.unit}`}
                 </p>
             )}
         </div>
@@ -691,7 +662,7 @@ const Products: React.FC = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard title="Valor em estoque" value={brl(hasFilters ? totals.filteredValue : totals.grandValue)} description={hasFilters ? `Filtro atual · total geral ${brl(totals.grandValue)}` : 'Custo médio ponderado'} icon={<IconBox />} />
                 <StatCard title="Com estoque" value={counts.in} description="Produtos disponíveis" icon={<IconArrowUp />} tone="emerald" onClick={() => setStockFilter('in')} />
-                <StatCard title="Estoque baixo" value={counts.low} description={`No ponto de reposição (geral: ${threshold})`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
+                <StatCard title="Estoque baixo" value={counts.low} description={`No ponto de reposição ou abaixo (geral: ${threshold})`} icon={<IconAlert />} tone="amber" onClick={() => setStockFilter('low')} />
                 <StatCard title="Sem estoque" value={counts.out} description="Zerados" icon={<IconArrowDown />} tone="rose" onClick={() => setStockFilter('out')} />
             </div>
 
@@ -711,16 +682,16 @@ const Products: React.FC = () => {
                     </Select>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Estoque:</span>
-                    <Segmented value={stockFilter} onChange={setStockFilter} className="overflow-x-auto" options={[
-                        { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-60">{counts.all}</span></> },
-                        { value: 'in', label: <>Com estoque <span className="ml-1 text-xs opacity-60">{counts.in}</span></> },
-                        { value: 'low', label: <>Baixo <span className="ml-1 text-xs opacity-60">{counts.low}</span></> },
-                        { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs opacity-60">{counts.out}</span></> },
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-600">Estoque:</span>
+                    <Segmented value={stockFilter} onChange={setStockFilter} options={[
+                        { value: 'all', label: <>Todos <span className="ml-1 text-xs">{counts.all}</span></> },
+                        { value: 'in', label: <>Com estoque <span className="ml-1 text-xs">{counts.in}</span></> },
+                        { value: 'low', label: <>Baixo <span className="ml-1 text-xs">{counts.low}</span></> },
+                        { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs">{counts.out}</span></> },
                     ]} />
                     <label className="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap">
                         <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />
-                        Só sem foto <span className="text-xs text-gray-400">({rows.filter((r) => !r.p.photo?.url).length})</span>
+                        Só sem foto <span className="text-xs text-gray-600">({rows.filter((r) => !r.p.photo?.url).length})</span>
                     </label>
                     <div className="flex items-center gap-3 sm:ml-auto">
                         {hasFilters && <button onClick={clear} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
@@ -750,13 +721,13 @@ const Products: React.FC = () => {
                                 </thead>
                                 <tbody>
                                     {pg.pageItems.map((r) => (
-                                        <tr key={r.p.id} className={cn(r.status === 'out' && 'opacity-80')}>
+                                        <tr key={r.p.id}>
                                             <td className="!py-2.5">
                                                 <div className="flex items-center gap-3">
                                                 <Miniatura p={r.p} />
                                                 <div className="min-w-0">
                                                 <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
-                                                <p className="text-xs text-gray-500 break-words">
+                                                <p className="text-xs text-gray-600 break-words">
                                                     <span className="font-mono">REF {shortId(r.p.id)}</span>
                                                     {r.p.description && r.p.description !== r.p.name && <> · {r.p.description}</>}
                                                 </p>
@@ -765,7 +736,10 @@ const Products: React.FC = () => {
                                             </td>
                                             <td className="text-sm text-gray-600">{r.categoryName}</td>
                                             <td><StockCell r={r} /></td>
-                                            <td><StatusBadge status={r.status} /></td>
+                                            <td>
+                                                <StatusBadge status={r.status} />
+                                                <p className="mt-1 text-[11px] text-gray-600" title="Ponto de reposição">repor em {minStockOf(r.p, threshold).toLocaleString('pt-BR')}{r.p.reorderPoint == null ? ' (geral)' : ''}</p>
+                                            </td>
                                             <td className="text-right tabular-nums text-gray-700">{brl(r.avg)}</td>
                                             <td className="text-right tabular-nums font-semibold text-gray-900">{brl(r.value)}</td>
                                             <td><Actions p={r.p} /></td>
@@ -778,35 +752,40 @@ const Products: React.FC = () => {
                         {/* Celular: lista compacta */}
                         <ul className="md:hidden divide-y divide-gray-100">
                             {pg.pageItems.map((r) => (
-                                <li key={r.p.id} className="flex items-start gap-3 px-4 py-3">
-                                    <Miniatura p={r.p} />
-                                    <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', r.status === 'out' ? 'bg-rose-500' : r.status === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
-                                        <p className="text-xs text-gray-500">{r.categoryName} · {brl(r.avg)} · <span className="font-mono">{shortId(r.p.id)}</span></p>
-                                        <div className="mt-1"><Actions p={r.p} /></div>
+                                <li key={r.p.id} className="px-4 py-3">
+                                    <div className="flex items-start gap-3">
+                                        <Miniatura p={r.p} />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
+                                            <p className="text-xs text-gray-600">{r.categoryName} · {brl(r.avg)} · <span className="font-mono">{shortId(r.p.id)}</span></p>
+                                        </div>
+                                        <StockCell r={r} />
                                     </div>
-                                    <StockCell r={r} />
+                                    {/* Situação em texto (não só cor) e ações com área de toque de 40px */}
+                                    <div className="mt-1 flex items-center justify-between gap-2">
+                                        <StatusBadge status={r.status} />
+                                        <Actions p={r.p} />
+                                    </div>
                                 </li>
                             ))}
                         </ul>
 
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-gray-100 px-4">
-                            <label className="flex items-center gap-2 pt-3 sm:pt-0 text-xs text-gray-500">
+                            <label className="flex items-center gap-2 pt-3 sm:pt-0 text-xs text-gray-600">
                                 Itens por página
                                 <select className="field !w-auto !py-1" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
                                     {[25, 50, 100, 200].map((n) => <option key={n} value={n}>{n}</option>)}
                                 </select>
                             </label>
                             <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} />
-                            {pg.totalPages <= 1 && <p className="py-3 text-sm text-gray-500">{filtered.length} produto(s)</p>}
+                            {pg.totalPages <= 1 && <p className="py-3 text-sm text-gray-600">{plural(filtered.length, 'produto', 'produtos')}</p>}
                         </div>
                     </>
                 )}
             </Card>
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
-                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
+                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} defaultMin={threshold} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
             </Modal>
             <DuplicatesModal isOpen={revisandoDuplicados} onClose={() => setRevisandoDuplicados(false)} onDone={() => refresh(['products', 'productEntries', 'orders'] as any)} />
             <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />

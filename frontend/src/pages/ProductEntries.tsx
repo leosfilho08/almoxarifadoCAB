@@ -20,6 +20,7 @@ import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { UNITS_OF_MEASURE } from '../constants';
 import { PageHeader } from '../components/ui/Common';
+import { IconUpload, IconPlus } from '../components/ui/Icons';
 import { IconFile } from '../components/ui/Icons';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './entries/icons';
@@ -29,6 +30,7 @@ import { BulkAddModal } from './entries/BulkAddModal';
 import { ProductEntryForm } from './entries/EntryForm';
 import { DeleteEntryConfirmationModal } from './entries/DeleteEntryModal';
 import { InconsistencyReportModal } from './entries/XmlImportReview';
+import { orderNo } from '../lib/orders';
 
 type ViewMode = 'list' | 'form';
 
@@ -63,7 +65,7 @@ const ProductEntries: React.FC = () => {
             setImportData(data);
             setShowImportModal(true);
         } catch (error: any) {
-            alert('Erro ao processar XML: ' + error.message);
+            toast.error(`Não foi possível ler o XML: ${error.message}`, { duration: 7000 });
         } finally {
             setIsImporting(false);
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -75,13 +77,13 @@ const ProductEntries: React.FC = () => {
         try {
             const newEntry = await finalizeProductEntryImport(finalData);
             if (newEntry) {
-                alert('Nota fiscal processada e entrada de produto(s) finalizada com sucesso.');
+                toast.success('Nota fiscal lançada: os produtos entraram no estoque.');
                 setShowImportModal(false);
                 setImportData(null);
                 // O contexto já deve atualizar a lista via useData, mas se não, poderíamos dar um reload
             }
         } catch (error: any) {
-            alert('Erro ao finalizar importação: ' + error.message);
+            toast.error(`Erro ao finalizar a importação: ${error.message}`, { duration: 7000 });
         } finally {
             setIsImporting(false);
         }
@@ -99,7 +101,7 @@ const ProductEntries: React.FC = () => {
             );
 
             if (isDuplicate) {
-                alert('Já existe uma nota fiscal com este número para o fornecedor selecionado.');
+                toast.error('Já existe uma nota fiscal com este número para este fornecedor.', { duration: 6000 });
                 return; 
             }
             await addProductEntry(entryData);
@@ -225,44 +227,13 @@ const ProductEntries: React.FC = () => {
                 subtitle={`${filteredEntries.length} ${filteredEntries.length === 1 ? 'registro' : 'registros'}${hasActiveFilters ? ' · com filtros ativos' : ''} — notas fiscais, cupons e importações de XML.`}
             />
             <Card className="overflow-hidden">
-                <div className="px-4 py-3 sm:px-5 flex flex-col lg:flex-row justify-end items-stretch lg:items-center gap-3 border-b border-gray-100">
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleImportXML}
-                            accept=".xml"
-                            className="hidden"
-                        />
-                        <Button 
-                            onClick={() => fileInputRef.current?.click()} 
-                            disabled={isImporting}
-                            className="w-full lg:w-auto bg-orange-100 !text-orange-700 hover:bg-orange-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
-                        >
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">
-                                    {isImporting ? 'Processando...' : 'Importação Digital'}
-                                </span>
-                                <span className="text-sm font-black flex items-center gap-1.5 whitespace-nowrap">
-                                    {isImporting ? (
-                                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-400 border-t-slate-800"></div>
-                                    ) : (
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                    )}
-                                    {isImporting ? 'Processando...' : 'Importar XML'}
-                                </span>
-                            </div>
-                        </Button>
-
-                        <Button onClick={openAddForm} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar nova</span>
-                                <span className="text-sm font-black whitespace-nowrap">+ Entrada manual</span>
-                            </div>
-                        </Button>
-                    </div>
+                {/* Ações no padrão do sistema (sem os micro-rótulos de baixo contraste) */}
+                <div className="flex flex-wrap justify-end gap-2 border-b border-gray-100 px-4 py-3 sm:px-5">
+                    <input type="file" ref={fileInputRef} onChange={handleImportXML} accept=".xml" className="hidden" aria-hidden="true" tabIndex={-1} />
+                    <Button variant="outline" loading={isImporting} icon={<IconUpload className="h-4 w-4" />} onClick={() => fileInputRef.current?.click()} title="Importar o XML da NF-e">
+                        {isImporting ? 'Processando...' : 'Importar XML da NF-e'}
+                    </Button>
+                    <Button icon={<IconPlus className="h-4 w-4" />} onClick={openAddForm}>Entrada manual</Button>
                 </div>
 
                 {/* Área de Filtros */}
@@ -273,7 +244,7 @@ const ProductEntries: React.FC = () => {
                             Filtros
                             {hasActiveFilters && (
                                 <span className="bg-primary-100 text-primary-700 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                    {[searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length} ativo(s)
+                                    {(() => { const n = [searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length; return n === 1 ? '1 ativo' : `${n} ativos`; })()}
                                 </span>
                             )}
                         </div>
@@ -373,7 +344,7 @@ const ProductEntries: React.FC = () => {
                                             <td className="px-4 py-4 text-center">
                                                 <span className="inline-flex flex-col items-center">
                                                     <span className="text-sm font-semibold text-gray-800">{totalQty.toLocaleString('pt-BR')}</span>
-                                                    <span className="text-xs text-gray-400">{distinctProducts} produto{distinctProducts !== 1 ? 's' : ''}</span>
+                                                    <span className="text-xs text-gray-600">{distinctProducts} produto{distinctProducts !== 1 ? 's' : ''}</span>
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4 text-right">
@@ -414,7 +385,7 @@ const ProductEntries: React.FC = () => {
                                                                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                                                                     <span className="w-2 h-2 rounded-full bg-primary-500"></span>
                                                                     <h4 className="font-bold text-gray-800 text-sm">Itens desta Nota Fiscal</h4>
-                                                                    <span className="ml-auto text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{entry.items.length} produto(s)</span>
+                                                                    <span className="ml-auto text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full">{entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                                                 </div>
                                                                 <div className="p-3">
                                                                     <PaginatedEntryItemsTable items={entry.items} readOnly={true} itemsPerPage={8} />
@@ -426,7 +397,7 @@ const ProductEntries: React.FC = () => {
                                                                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
                                                                     <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                                                                     <h4 className="font-bold text-gray-800 text-sm">Pedidos Associados</h4>
-                                                                    <span className="ml-auto text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{associatedOrders.length} pedido(s)</span>
+                                                                    <span className="ml-auto text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded-full">{associatedOrders.length === 1 ? '1 pedido' : `${associatedOrders.length} pedidos`}</span>
                                                                 </div>
                                                                 <div className="p-3">
                                                                     {associatedOrders.length > 0 ? (
@@ -434,8 +405,8 @@ const ProductEntries: React.FC = () => {
                                                                             {associatedOrders.map(order => (
                                                                                 <li key={order.id} className="text-sm text-gray-700 px-3 py-2 bg-amber-50 rounded-lg border border-amber-100 flex items-center gap-2">
                                                                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0"></span>
-                                                                                    <span>Pedido <strong>#{order.id.slice(-6)}</strong> — {getSectorName(order.sectorId)}</span>
-                                                                                    <span className="ml-auto text-xs text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
+                                                                                    <span>Pedido <strong>{orderNo(order)}</strong> — {getSectorName(order.sectorId)}</span>
+                                                                                    <span className="ml-auto text-xs text-gray-600">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
                                                                                 </li>
                                                                             ))}
                                                                         </ul>
@@ -505,7 +476,7 @@ const ProductEntries: React.FC = () => {
                                 </div>
                                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                     <span>📅 {new Date(entry.issueDate).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>
-                                    <span>📦 {totalQty} unid. / {entry.items.length} produto(s)</span>
+                                    <span>📦 {totalQty} unid. / {entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                 </div>
                                 <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
                                     <button
@@ -528,7 +499,7 @@ const ProductEntries: React.FC = () => {
                                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
                                             <span className="w-2 h-2 rounded-full bg-primary-500"></span>
                                             <h4 className="font-bold text-gray-800 text-xs">Itens da Nota</h4>
-                                            <span className="ml-auto text-xs text-gray-400">{entry.items.length} produto(s)</span>
+                                            <span className="ml-auto text-xs text-gray-600">{entry.items.length === 1 ? '1 produto' : `${entry.items.length} produtos`}</span>
                                         </div>
                                         <div className="p-2">
                                             <PaginatedEntryItemsTable items={entry.items} readOnly={true} itemsPerPage={5} />
@@ -539,20 +510,20 @@ const ProductEntries: React.FC = () => {
                                         <div className="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center gap-2">
                                             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                                             <h4 className="font-bold text-gray-800 text-xs">Pedidos Associados</h4>
-                                            <span className="ml-auto text-xs text-gray-400">{associatedOrders.length}</span>
+                                            <span className="ml-auto text-xs text-gray-600">{associatedOrders.length}</span>
                                         </div>
                                         <div className="p-2">
                                             {associatedOrders.length > 0 ? (
                                                 <ul className="space-y-1.5 max-h-40 overflow-y-auto">
                                                     {associatedOrders.map(order => (
                                                         <li key={order.id} className="text-xs text-gray-700 px-2 py-1.5 bg-amber-50 rounded-lg border border-amber-100 flex justify-between">
-                                                            <span>Pedido <strong>#{order.id.slice(-6)}</strong> — {getSectorName(order.sectorId)}</span>
+                                                            <span>Pedido <strong>{orderNo(order)}</strong> — {getSectorName(order.sectorId)}</span>
                                                             <span className="text-gray-400">{new Date(order.createdAt).toLocaleDateString('pt-BR')}</span>
                                                         </li>
                                                     ))}
                                                 </ul>
                                             ) : (
-                                                <p className="text-xs text-gray-400 italic py-3 text-center">Nenhum pedido associado.</p>
+                                                <p className="text-xs text-gray-600 italic py-3 text-center">Nenhum pedido associado.</p>
                                             )}
                                         </div>
                                     </div>

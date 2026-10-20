@@ -22,7 +22,7 @@ export const Pagination: React.FC<PaginationProps> = ({ currentPage, totalPages,
 
     return (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-1 py-3">
-            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
                 <p>Mostrando <b className="text-gray-800">{start}</b>–<b className="text-gray-800">{end}</b> de <b className="text-gray-800">{totalItems}</b></p>
                 {onPerPageChange && (
                     <label className="flex items-center gap-1.5 text-xs">Por página

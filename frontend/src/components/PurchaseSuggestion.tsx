@@ -9,6 +9,7 @@ import { IconDownload, IconPrint, IconAlert, IconCart, IconBox } from './ui/Icon
 import { getPurchaseSuggestion } from '../lib/api';
 import { brl, dateBR } from '../lib/format';
 import { printReport, downloadXLSX } from '../lib/print';
+import { useData } from '../context/DataContext';
 
 /**
  * Lista de compras sugerida: o que está no ponto de reposição e quanto comprar
@@ -17,7 +18,9 @@ import { printReport, downloadXLSX } from '../lib/print';
 export const PurchaseSuggestion: React.FC = () => {
     const [dias, setDias] = useState(30);
     const [janela, setJanela] = useState(90);
-    const [limite, setLimite] = useState(() => Number(localStorage.getItem('gap-low-stock')) || 20);
+    // Limite geral = o mesmo do alerta de estoque baixo (salvo no servidor, igual em todos os computadores)
+    const { settings } = useData();
+    const [limite, setLimite] = useState(settings.lowStockDefault);
     const [dados, setDados] = useState<any>(null);
     const [carregando, setCarregando] = useState(true);
 

@@ -14,9 +14,10 @@ import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../compone
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
 import { getStockMovementReport, getStockAdjustments, StockMovementReport, apiFetch } from '../lib/api';
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
-import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
+import { brl, num, dateBR, shortId, round2, refId, refName, plural } from '../lib/format';
+import { orderNo } from '../lib/orders';
 import { printReport, downloadCSV, downloadXLSX, htmlTable, escapeHtml, csvNum } from '../lib/print';
-import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
+import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida, unitFor } from '../lib/units';
 
 /** Atalhos de período: preenchem as datas com um clique. */
 const AtalhosPeriodo: React.FC<{ aoEscolher: (inicio: string, fim: string) => void }> = ({ aoEscolher }) => {
@@ -44,6 +45,24 @@ type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'com
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
 
 const fmtQty = (n: number) => num(n, Number.isInteger(n) ? 0 : 2);
+/** Documento da linha: número do pedido (ou referência da contagem de inventário) */
+const docOf = (e: any) => (e.movement === 'adjust' ? `INV ${shortId(e.orderId)}` : e.orderNumber ? `#${e.orderNumber}` : `#${shortId(e.orderId)}`);
+/** Todos os dias do período (dias sem movimento aparecem zerados, em vez de sumirem do gráfico) */
+const daysBetween = (start: Date, end: Date) => {
+    const out: string[] = [];
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    while (d <= last && out.length < 62) {
+        out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+        d.setDate(d.getDate() + 1);
+    }
+    return out;
+};
+const DAILY_SERIES = [
+    { key: 'exits', label: 'Saídas', color: 'bg-primary-500' },
+    { key: 'returns', label: 'Devoluções', color: 'bg-sky-500' },
+    { key: 'entries', label: 'Reposições', color: 'bg-emerald-500' },
+] as const;
 
 /* ════════════════════ Movimentação semanal / mensal (servidor) ════════════════════ */
 const MovementReport: React.FC = () => {
@@ -88,6 +107,10 @@ const MovementReport: React.FC = () => {
 
     const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})${descricaoFiltros ? ` · ${descricaoFiltros}` : ''}`;
     const maxDaily = Math.max(1, ...(data?.daily || []).map((d: any) => Math.max(d.exits, d.entries, d.returns || 0)));
+    const dailyFull = useMemo(() => {
+        const byDate = new Map((data?.daily || []).map((d: any) => [d.date, d]));
+        return daysBetween(range.start, range.end).map((date) => byDate.get(date) || { date, exits: 0, entries: 0, returns: 0 });
+    }, [data, range]);
 
     const exportRows = () => {
         if (!data) return null;
@@ -98,9 +121,9 @@ const MovementReport: React.FC = () => {
                 title: 'Saídas e devoluções de produtos',
                 headers: ['Data', 'Movimento', 'Pedido', 'Setor', 'Solicitante / motivo', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
                 align: ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'c', 'r', 'r'],
-                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : e.movement === 'adjust' ? 'AJUSTE INVENT.' : 'Saída', `#${shortId(e.orderId)}`, e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
+                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : e.movement === 'adjust' ? 'AJUSTE INVENT.' : 'Saída', docOf(e), e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, brl(unitCost(e), 4), brl(sign(e) * e.totalValue)]),
-                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : e.movement === 'adjust' ? 'Ajuste de inventário' : 'Saída', shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
+                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : e.movement === 'adjust' ? 'Ajuste de inventário' : 'Saída', docOf(e), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, csvNum(unitCost(e), 4), csvNum(sign(e) * e.totalValue)]),
                 footer: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', brl(netValue)],
                 csvFooter: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', csvNum(netValue)],
@@ -153,8 +176,8 @@ const MovementReport: React.FC = () => {
                     <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => setRef(shiftPeriod(type, ref, -1))} aria-label="Período anterior"><IconChevronLeft className="h-4 w-4" /></Button>
                         {type === 'week'
-                            ? <input type="date" className="field w-44" aria-label="Data de referência do período" value={toInputDate(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(e.target.value))} />
-                            : <input type="month" className="field w-44" value={toInputMonth(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(`${e.target.value}-01`))} />}
+                            ? <input type="date" className="field w-44" aria-label="Dia de referência da semana" value={toInputDate(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(e.target.value))} />
+                            : <input type="month" className="field w-44" aria-label="Mês de referência" value={toInputMonth(ref)} onChange={(e) => e.target.value && setRef(fromInputDate(`${e.target.value}-01`))} />}
                         <Button variant="outline" size="sm" onClick={() => setRef(shiftPeriod(type, ref, 1))} aria-label="Próximo período"><IconChevronRight className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="sm" onClick={() => setRef(new Date())}>Atual</Button>
                     </div>
@@ -177,29 +200,33 @@ const MovementReport: React.FC = () => {
             {loading && !data ? <Spinner label="Processando relatório no servidor..." /> : data && (
                 <>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={`${data.totals.exitOrders} pedido(s) · ${data.totals.exitProducts} produto(s)`} icon={<IconArrowDown />} tone="rose" />
-                        <StatCard title="Devoluções" value={fmtQty(data.totals.returnQuantity || 0)} description={`${data.totals.returnCount || 0} lançamento(s) · ${brl(data.totals.returnValue || 0)} · líquido ${brl(netValue)}`} icon={<IconClipboard />} tone="sky" />
-                        <StatCard title="Reposições" value={fmtQty(data.totals.entryQuantity)} description={`${data.totals.entryDocuments} nota(s) fiscal(is)`} icon={<IconArrowUp />} tone="emerald" />
-                        <StatCard title="Valor reposto" value={brl(data.totals.entryValue)} description={`${data.totals.entryProducts} produto(s)`} icon={<IconBox />} tone="sky" />
+                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={<>{plural(data.totals.exitOrders, 'pedido', 'pedidos')} · {plural(data.totals.exitProducts, 'produto', 'produtos')}<br />valor líquido {brl(netValue)}</>} icon={<IconArrowDown />} tone="rose" />
+                        <StatCard title="Devoluções" value={fmtQty(data.totals.returnQuantity || 0)} description={`${plural(data.totals.returnCount || 0, 'lançamento', 'lançamentos')} · ${brl(data.totals.returnValue || 0)}`} icon={<IconClipboard />} tone="sky" />
+                        <StatCard title="Reposições" value={fmtQty(data.totals.entryQuantity)} description={plural(data.totals.entryDocuments, 'nota fiscal', 'notas fiscais')} icon={<IconArrowUp />} tone="emerald" />
+                        <StatCard title="Valor reposto" value={brl(data.totals.entryValue)} description={plural(data.totals.entryProducts, 'produto', 'produtos')} icon={<IconBox />} tone="sky" />
                         {!!data.totals.adjustmentCount && (
                             <StatCard title="Ajustes de inventário" value={fmtQty(data.totals.adjustmentQuantity || 0)}
-                                description={`${data.totals.adjustmentCount} item(ns) · impacto ${brl(data.totals.adjustmentValue || 0)}${data.totals.adjustmentLoss ? ` · perdas ${brl(data.totals.adjustmentLoss)}` : ''}`}
+                                description={`${plural(data.totals.adjustmentCount, 'item', 'itens')} · impacto ${brl(data.totals.adjustmentValue || 0)}${data.totals.adjustmentLoss ? ` · perdas ${brl(data.totals.adjustmentLoss)}` : ''}`}
                                 icon={<IconAlert />} tone="rose" />
                         )}
                     </div>
 
                     {data.daily.length > 0 && (
                         <Card>
-                            <CardHeader title="Movimento diário" subtitle="Barras: saídas (laranja), devoluções (azul) e reposições (verde)" />
-                            <div className="flex items-end gap-1.5 overflow-x-auto px-5 pb-4 pt-6 h-48">
-                                {data.daily.map((d: any) => (
+                            <CardHeader title="Movimento diário" subtitle="Quantidades equivalentes por dia (passe o mouse sobre o dia para ver os números)"
+                                actions={<ul className="flex flex-wrap gap-3 text-xs text-gray-700" aria-label="Legenda">
+                                    {DAILY_SERIES.map((s) => <li key={s.key} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${s.color}`} aria-hidden="true" />{s.label}</li>)}
+                                </ul>} />
+                            <div className="flex items-end gap-1.5 overflow-x-auto px-5 pb-4 pt-6 h-48" role="img"
+                                aria-label={`Movimento diário: saídas ${fmtQty(data.totals.exitQuantity)}, devoluções ${fmtQty(data.totals.returnQuantity || 0)}, reposições ${fmtQty(data.totals.entryQuantity)} no período`}>
+                                {dailyFull.map((d: any) => (
                                     <div key={d.date} className="flex min-w-[34px] flex-1 flex-col items-center gap-1" title={`${d.date.split('-').reverse().join('/')}: saídas ${fmtQty(d.exits)} · devoluções ${fmtQty(d.returns || 0)} · reposições ${fmtQty(d.entries)}`}>
                                         <div className="flex h-28 w-full items-end justify-center gap-0.5">
                                             <div className="w-1/3 max-w-[12px] rounded-t bg-primary-500" style={{ height: `${(d.exits / maxDaily) * 100}%` }} />
                                             <div className="w-1/3 max-w-[12px] rounded-t bg-sky-500" style={{ height: `${((d.returns || 0) / maxDaily) * 100}%` }} />
                                             <div className="w-1/3 max-w-[12px] rounded-t bg-emerald-500" style={{ height: `${(d.entries / maxDaily) * 100}%` }} />
                                         </div>
-                                        <span className="text-[10px] text-gray-500">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
+                                        <span className="text-[10px] text-gray-600">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
                                     </div>
                                 ))}
                             </div>
@@ -213,7 +240,7 @@ const MovementReport: React.FC = () => {
                                 { value: 'top-exits', label: 'Mais saída' },
                                 { value: 'top-replenished', label: 'Mais reposição' },
                             ]} />
-                            {loading && <span className="text-xs text-gray-500">Atualizando...</span>}
+                            {loading && <span className="text-xs text-gray-600" role="status">Atualizando...</span>}
                         </div>
                         <div className="overflow-x-auto max-h-[60vh]">
                             {view === 'exits' && (movementRows.length ? (
@@ -225,11 +252,11 @@ const MovementReport: React.FC = () => {
                                         const sinal = ret ? -1 : adj ? Math.sign(e.quantity) : 1;
                                         return (
                                         <tr key={i} className={ret ? 'bg-emerald-50/60' : adj ? 'bg-rose-50/50' : ''}>
-                                            <td className="whitespace-nowrap">{dateBR(e.date)}</td><td>#{shortId(e.orderId)}</td>
-                                            <td>{e.sectorName}<p className="text-xs text-gray-500">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : adj ? `${e.requesterName} · ${e.reason}` : e.requesterName}</p></td>
+                                            <td className="whitespace-nowrap">{dateBR(e.date)}</td><td className="whitespace-nowrap">{docOf(e)}</td>
+                                            <td>{e.sectorName}<p className="text-xs text-gray-600">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : adj ? `${e.requesterName} · ${e.reason}` : e.requesterName}</p></td>
                                             <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{adj && <span className="mr-1.5 chip bg-rose-100 text-rose-700">Ajuste</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
                                             <td className={`text-right font-bold whitespace-nowrap ${ret ? 'text-emerald-700' : adj ? (sinal < 0 ? 'text-rose-700' : 'text-emerald-700') : ''}`}>
-                                                {ret ? '−' : adj && e.quantity > 0 ? '+' : ''}{adj ? fmtQty(e.quantity) : e.quantity} {e.unitLabel || e.unit}
+                                                {ret ? '−' : adj && e.quantity > 0 ? '+' : ''}{adj ? fmtQty(e.quantity) : e.quantity} {unitFor(Math.abs(e.quantity), e.unitLabel || e.unit)}
                                             </td>
                                             <td className={`text-right ${ret ? 'text-emerald-700' : adj && sinal < 0 ? 'text-rose-700' : ''}`}>{ret ? '−' : ''}{brl(e.totalValue)}</td>
                                         </tr>); })}
@@ -241,11 +268,11 @@ const MovementReport: React.FC = () => {
                                     <thead className="sticky top-0"><tr><th>#</th><th>Produto</th><th className="!text-right">Saída líquida</th><th className="!text-right">Pedidos</th><th>Maior consumidor</th><th className="!text-right">Estoque</th><th className="!text-right">Valor</th></tr></thead>
                                     <tbody>{data.topExits.map((t: any, i) => (
                                         <tr key={t.productId}>
-                                            <td className="font-black text-gray-400">{i + 1}</td>
+                                            <td className="font-black text-gray-600">{i + 1}</td>
                                             <td className="font-medium text-gray-900">{t.productName}
                                                 <div className="mt-1 h-1.5 w-full max-w-[220px] rounded-full bg-gray-100"><div className="h-1.5 rounded-full bg-primary-500" style={{ width: `${(t.totalQuantity / data.topExits[0].totalQuantity) * 100}%` }} /></div>
                                             </td>
-                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {t.unit}
+                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {unitFor(t.totalQuantity, t.unit)}
                                                 {t.returnedQuantity ? <p className="text-xs font-normal text-emerald-700">saiu {fmtQty(t.grossQuantity)} · voltou {fmtQty(t.returnedQuantity)}</p> : null}
                                                 {t.fractionQuantity ? <p className="text-xs font-normal text-primary-700">inclui {t.fractionQuantity} {t.fractionUnit}</p> : null}</td>
                                             <td className="text-right">{t.ordersCount}</td><td>{t.topSector}</td>
@@ -260,9 +287,9 @@ const MovementReport: React.FC = () => {
                                     <thead className="sticky top-0"><tr><th>#</th><th>Produto</th><th className="!text-right">Reposto</th><th className="!text-right">Reposições</th><th>Fornecedores</th><th className="!text-right">Preço médio</th><th className="!text-right">Valor</th></tr></thead>
                                     <tbody>{data.topReplenished.map((t, i) => (
                                         <tr key={t.productId}>
-                                            <td className="font-black text-gray-400">{i + 1}</td>
+                                            <td className="font-black text-gray-600">{i + 1}</td>
                                             <td className="font-medium text-gray-900">{t.productName}<p className="text-xs text-gray-500">NF {t.invoices.join(', ')} · última {dateBR(t.lastEntry)}</p></td>
-                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {t.unit}</td>
+                                            <td className="text-right font-bold whitespace-nowrap">{fmtQty(t.totalQuantity)} {unitFor(t.totalQuantity, t.unit)}</td>
                                             <td className="text-right">{t.replenishments}</td>
                                             <td className="max-w-[220px] truncate" title={t.suppliers.join(', ')}>{t.suppliers.join(', ')}</td>
                                             <td className="text-right">{brl(t.averagePrice, 4)}</td>
@@ -317,7 +344,7 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
             const totalLinhas = linhas.filter((l) => !l.subtotal).length;
             const rotuloTotal = mensal ? `ESTOQUE EM ${r.blocos[r.blocos.length - 1]?.periodo || ''}` : 'TOTAL GERAL';
             const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
-            const legenda = `${period} · ${rotuloFiltro} · ${mensal ? 'detalhado mês a mês' : 'período consolidado'} · ${totalLinhas} linha(s)`;
+            const legenda = `${period} · ${rotuloFiltro} · ${mensal ? 'detalhado mês a mês' : 'período consolidado'} · ${plural(totalLinhas, 'linha', 'linhas')}`;
             if (format === 'pdf') {
                 printReport('Inventário de estoque (contábil)', legenda, headers, linhas.map((l) => (l.subtotal
                     ? ['', '', `VALOR DO ESTOQUE EM ${l.periodo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', brl(l.valor)]
@@ -379,7 +406,7 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
                 return [p.tagNumber, p.name, refName(p.sector), refName(p.location), p.classification || '-', p.invoiceNumber || '-', p.status, dateBR(p.acquisitionDate, { timeZone: 'UTC' }), brl(v)];
             });
             const headers = ['Etiqueta', 'Bem', 'Setor', 'Local', 'Classificação', 'NF', 'Status', 'Aquisição', 'Valor R$'];
-            if (format === 'pdf') printReport('Relatório de patrimônio', `Inventário de bens — ${list.length} item(ns)`, headers, rows, { align: ['l', 'l', 'l', 'l', 'l', 'c', 'c', 'c', 'r'], footer: ['', '', '', '', '', '', '', 'TOTAL', brl(total)] });
+            if (format === 'pdf') printReport('Relatório de patrimônio', `Inventário de bens — ${plural(list.length, 'bem', 'bens')}`, headers, rows, { align: ['l', 'l', 'l', 'l', 'l', 'c', 'c', 'c', 'r'], footer: ['', '', '', '', '', '', '', 'TOTAL', brl(total)] });
             else downloadCSV('relatorio_patrimonio', headers, rows.map((r, i) => { const x = [...r]; x[8] = csvNum((Number(list[i].value) || 0) * (list[i].quantity || 1)); return x; }), ['', '', '', '', '', '', '', 'TOTAL', csvNum(total)]);
         }
     };

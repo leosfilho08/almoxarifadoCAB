@@ -23,12 +23,13 @@ const COLLECTIONS = {
     products: 'Produtos',
     productentries: 'Entradas de produtos (NF)',
     orders: 'Pedidos',
+    stockcounts: 'Contagens de inventário',
     patrimonysectors: 'Setores de patrimônio',
     patrimonylocations: 'Locais de patrimônio',
     patrimonyresponsibles: 'Responsáveis de patrimônio',
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
-    stockcounts: 'Contagens de inventário',
+    settings: 'Configurações',
     depreciationrules: 'Regras de depreciação',
     auditlogs: 'Trilha de auditoria',
 };
@@ -39,7 +40,7 @@ const RESTORE_ORDER = Object.keys(COLLECTIONS);
 // Apelidos aceitos (nomes de arquivos / chaves do backup antigo)
 const ALIASES = {
     user: 'users', usuarios: 'users',
-    stockcount: 'stockcounts', inventarios: 'stockcounts', contagens: 'stockcounts',
+    stockcount: 'stockcounts', inventarios: 'stockcounts', inventario: 'stockcounts', contagens: 'stockcounts',
     auditlog: 'auditlogs', auditoria: 'auditlogs',
     category: 'categories', categorias: 'categories',
     sector: 'sectors', setores: 'sectors',
@@ -57,8 +58,9 @@ const ALIASES = {
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
+    'countedBy', 'startedBy', 'closedBy', 'deniedBy', 'deliveredBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'countedAt', 'appliedAt', 'closedAt', 'deniedAt', 'deliveredAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

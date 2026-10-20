@@ -16,10 +16,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, id, icon
         <div className={containerClassName}>
             {label && <label htmlFor={campoId} className="field-label">{label}</label>}
             <div className="relative">
-                {icon && <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400" aria-hidden="true">{icon}</div>}
+                {icon && <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500" aria-hidden="true">{icon}</div>}
                 <input ref={ref} id={campoId} aria-describedby={dicaId} {...props} className={cn('field', icon && 'pl-10', className)} />
             </div>
-            {hint && <p id={dicaId} className="mt-1 text-xs text-gray-500">{hint}</p>}
+            {hint && <p id={dicaId} className="mt-1 text-xs text-gray-600">{hint}</p>}
         </div>
     );
 });

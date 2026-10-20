@@ -12,3 +12,5 @@ export const normalize = (s: string) => (s || '').normalize('NFD').replace(/[\u0
 /** Pega o id de um campo que pode vir populado (objeto) ou como string. */
 export const refId = (v: any): string => (v && typeof v === 'object' ? v.id || v._id || '' : v || '');
 export const refName = (v: any, fallback = '-'): string => (v && typeof v === 'object' ? v.name || fallback : fallback);
+/** "1 item" / "3 itens" — evita os "item(ns)" e "pedido(s)" na tela. */
+export const plural = (n: number, singular: string, pluralForm: string) => `${(Number(n) || 0).toLocaleString('pt-BR')} ${n === 1 ? singular : pluralForm}`;

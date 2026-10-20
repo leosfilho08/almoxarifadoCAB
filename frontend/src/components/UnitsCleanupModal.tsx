@@ -74,7 +74,7 @@ export const UnitsCleanupModal: React.FC<{ isOpen: boolean; onClose: () => void;
                                         <td>{l.sugestao ? (
                                             <button type="button" disabled={aplicando} onClick={() => unificar([l.unit], l.sugestao!)}
                                                 className="rounded-lg border border-sky-300 px-2 py-1 text-xs font-bold text-sky-800 hover:bg-sky-50">→ {l.sugestao}</button>
-                                        ) : <span className="text-xs text-gray-400">—</span>}</td>
+                                        ) : <span className="text-xs text-gray-600">—</span>}</td>
                                     </tr>
                                 ))}
                             </tbody>

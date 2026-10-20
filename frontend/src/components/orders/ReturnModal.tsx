@@ -9,7 +9,8 @@ import { cn } from '../ui/cn';
 import { IconCheck, IconAlert } from '../ui/Icons';
 import { returnBalance, describeUnits, toUnits, isFractionable } from '../../lib/returns';
 import { perPack } from '../../lib/units';
-import { shortId, dateTimeBR } from '../../lib/format';
+import { dateTimeBR, plural } from '../../lib/format';
+import { orderNo } from '../../lib/orders';
 
 interface Draft { qty: number; unitType: UnitType; }
 
@@ -63,11 +64,11 @@ export const ReturnModal: React.FC<{ order: Order | null; onClose: () => void; o
     };
 
     return (
-        <Modal isOpen onClose={onClose} size="lg" title={`Devolução — pedido #${shortId(order.id)}`}
+        <Modal isOpen onClose={onClose} size="lg" title={`Devolução — pedido ${orderNo(order)}`}
             subtitle={`${order.sectorId?.name || ''} · retirado em ${dateTimeBR(order.authorizedAt || order.createdAt)}`}
             footer={
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm text-gray-500">{chosen.length ? `${chosen.length} item(ns) serão devolvidos ao estoque` : 'Informe a quantidade a devolver'}</span>
+                    <span className="text-sm text-gray-500">{chosen.length ? `${plural(chosen.length, 'item será devolvido', 'itens serão devolvidos')} ao estoque` : 'Informe a quantidade a devolver'}</span>
                     <div className="flex gap-2">
                         <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
                         <Button variant="success" icon={<IconCheck className="h-4 w-4" />} loading={saving} disabled={!chosen.length || hasErrors} onClick={submit}>Confirmar devolução</Button>

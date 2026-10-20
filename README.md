@@ -328,6 +328,22 @@ O backup passou a incluir as **contagens de inventário** e a **trilha de audito
 
 ### Logs do servidor
 Os registros do servidor ficam em `backend/logs/gap-AAAA-MM-DD.log` (30 dias), com data, hora e nível — úteis para investigar um problema depois que ele aconteceu.
+### Revisão de usabilidade e acessibilidade (UX/UI)
+Revisão feita com o sistema rodando (computador e celular, temas claro e escuro, todos os perfis) e auditoria automática WCAG 2 AA (axe-core) — as telas principais passaram de dezenas de alertas para **nenhum**.
+
+| Área | O que mudou |
+|---|---|
+| **Ponto de reposição e limite geral** | O **limite geral** (para produtos sem ponto de reposição próprio) agora fica salvo **no servidor** — igual em todos os computadores — e é editável no Início (lápis do cartão *Estoque baixo*) ou em *Backup e configurações*. Uma regra só — zerado, *no ponto de reposição ou abaixo* (pelo disponível: físico − reservado), ok — usada no Início, em Produtos, nos alertas e na lista de compras, então os números sempre batem. |
+| **Número do pedido** | Pedidos passam a ter número sequencial (**#1, #2, #3...**), fácil de falar no balcão. Os pedidos existentes são numerados por data de criação na primeira inicialização; a busca aceita o número. Comprovantes, protocolo do QR e relatórios usam o novo número. |
+| **Pedidos** | Um botão **Editar itens** (adicionar, ajustar e remover) no lugar de dois; selo **Estoque insuficiente** já na lista; na autorização, um único botão **Autorizar** com a opção *Imprimir o comprovante* (lembrada) e aviso de quais itens faltam. Clicar num pedido do Início abre aquele pedido. |
+| **Celular** | Barra de navegação inferior para o solicitante (Início, Novo pedido, Meus pedidos); contador de pendentes no menu do administrador; cartões de indicador sem números cortados; filtros que quebram linha em vez de esconder opções; situação do produto em texto (não só cor); botões de ação com área de toque de 40 px. |
+| **Contraste e leitura** | Laranja dos botões e textos um tom mais escuro (texto branco passa de 3,6:1 para 6,4:1), verde de "Autorizar" idem; cinzas de apoio mais legíveis; contador de pedidos do tema escuro corrigido (estava ilegível). Todos os campos com rótulo ligado, botões de ícone com nome acessível. |
+| **Confirmações** | `confirm()`/`alert()` do navegador substituídos por janelas e avisos no padrão do sistema. "Novo código" dos setores virou **Gerar novo QR**, com aviso de que os cartazes impressos deixam de funcionar. |
+| **Telas padronizadas** | Entradas (lista **e formulários**: nova entrada, cadastro rápido de produto, adição de vários produtos e conferência do XML da NF-e), Fornecedores, Setores, Usuários e Patrimônio (Setores, Locais, Responsáveis, Movimentações) com o mesmo cabeçalho, estados vazios e ações discretas (vermelho só na confirmação). Setores/Locais/Responsáveis mostram quantos bens usam cada cadastro. Usuários mostram o nome do perfil (ex.: *Solicitante*). |
+| **Textos** | Plurais corretos ("1 item", "3 itens", "2 Caixas") no lugar de "item(ns)" e "2 Caixa". |
+| **Gráficos** | *Mais retirados* compara em **valor (R$)** — caixas, unidades e pacotes não se comparam em quantidade; *Movimento diário* mostra todos os dias do período (dias sem movimento zerados) e tem legenda visual. |
+| **Abertura mais rápida** | Só produtos, pedidos, setores e categorias seguram a tela de "Carregando"; patrimônio, notas fiscais e usuários chegam em segundo plano (a tela que precisar deles mostra "Carregando dados desta tela..."). |
+| **Pedidos sem baixar o histórico inteiro** | Na abertura e na sincronização automática (a cada 60 s) vêm só os pedidos dos **últimos 120 dias**, mais todos os pendentes e os que tiveram autorização, entrega, devolução ou negativa no período. O histórico completo é carregado quando precisa: em *Relatórios* e *Entradas* (automático) e em *Pedidos* pelo botão **Carregar histórico completo** — ou ao buscar um pedido antigo. Pedidos negados passam a registrar **quando e por quem** foram negados. |
 
 ### Painel de Aprovações (perfil Aprovador)
 Quem tem o perfil **Aprovador** entra e já cai na fila de decisões: cada pedido mostra setor, quem solicitou, origem (inclusive “Via QR do setor”), itens e **o estoque disponível de cada item**, com os botões **Autorizar** e **Negar**. Também é possível marcar vários e **autorizar em lote**. Pedidos parados há 48 h ou mais aparecem destacados, e o painel avisa quando o estoque é insuficiente.
@@ -567,6 +583,9 @@ Todas as rotas ficam em `/api` e exigem `Authorization: Bearer <token>` (exceto 
 | PUT | `/api/orders/:id/items` | Substitui os itens de pedido pendente |
 | PATCH | `/api/orders/:id/status` | Autoriza/nega (admin) |
 | GET | `/api/reports/stock-movement?start=&end=` | Saídas, mais saída, mais reposição, série diária |
+| GET | `/api/orders?since=<data>` | Pedidos com movimentação desde a data + todos os pendentes (sem `since`: todos) |
+| GET | `/api/settings` | Configurações gerais (`lowStockDefault`: limite geral de estoque baixo e da lista de compras) |
+| PUT | `/api/settings` | Altera as configurações (permissão de estoque) |
 | GET | `/api/admin/export` | Backup completo (Extended JSON) |
 | POST | `/api/admin/restore` | Restauração (multipart `files[]`, `mode=merge\|replace`) |
 | GET | `/api/admin/db-status` | Contagem por coleção |
