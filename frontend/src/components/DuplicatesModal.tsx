@@ -7,6 +7,7 @@ import { Spinner, EmptyState } from './ui/Common';
 import { getDuplicates, mergeProducts, markDistinct, apiFetch } from '../lib/api';
 import { brl } from '../lib/format';
 import { cn } from './ui/cn';
+import { useConfirm } from './ui/ConfirmProvider';
 
 /**
  * Revisar duplicados: grupos de produtos com nome idêntico ou muito parecido.
@@ -15,6 +16,7 @@ import { cn } from './ui/cn';
  * "NÃO SÃO O MESMO PRODUTO" (o grupo não volta a aparecer).
  */
 export const DuplicatesModal: React.FC<{ isOpen: boolean; onClose: () => void; onDone: () => void }> = ({ isOpen, onClose, onDone }) => {
+    const confirm = useConfirm();
     const [grupos, setGrupos] = useState<any[] | null>(null);
     const [rigor, setRigor] = useState(0.75);
     const [escolhas, setEscolhas] = useState<Record<number, { manter: string; mesclar: Set<string> }>>({});
@@ -46,7 +48,7 @@ export const DuplicatesModal: React.FC<{ isOpen: boolean; onClose: () => void; o
         const alvo = g.produtos.find((p: any) => p.id === e.manter);
         const outros = g.produtos.filter((p: any) => e.mesclar.has(p.id) && p.id !== e.manter);
         if (!outros.length) return;
-        if (!window.confirm(`Mesclar em "${alvo.name}":\n${outros.map((o: any) => `• ${o.name} (${o.quantity} ${o.unit})`).join('\n')}\n\nO estoque é somado e as notas, pedidos e contagens passam para "${alvo.name}". Os outros saem do catálogo. Esta operação não pode ser desfeita.`)) return;
+        if (!(await confirm({ title: `Mesclar em "${alvo.name}"?`, message: `${outros.map((o: any) => `• ${o.name} (${o.quantity} ${o.unit})`).join('\n')}\nO estoque é somado e as notas, pedidos e contagens passam para "${alvo.name}".\nOs outros saem do catálogo. Esta operação não pode ser desfeita.`, confirmLabel: 'Mesclar' }))) return;
         setOcupado(i);
         try {
             const r = await mergeProducts(e.manter, outros.map((o: any) => o.id));

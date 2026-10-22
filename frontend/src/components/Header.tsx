@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { Role, OrderStatus } from '../types';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { NotificationBell } from './NotificationBell';
 import logoWhite from '../logo-cab-white.png';
 import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { cn } from './ui/cn';
@@ -152,6 +153,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                             className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
                             <IconRefresh className={cn('h-5 w-5', syncing && 'animate-spin')} />
                         </button>
+                        <NotificationBell onNavigate={go} />
                         <ThemeToggle />
                         <div className="relative hidden lg:block">
                             <button onClick={() => setUserMenu(!userMenu)} className="ml-1 flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-white hover:bg-white/10">

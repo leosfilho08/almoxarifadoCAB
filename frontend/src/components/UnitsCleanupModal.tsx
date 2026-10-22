@@ -7,6 +7,7 @@ import { Spinner } from './ui/Common';
 import { getUnitsSummary, mergeUnits } from '../lib/api';
 import { UNITS_OF_MEASURE } from '../constants';
 import { cn } from './ui/cn';
+import { useConfirm } from './ui/ConfirmProvider';
 
 /**
  * Padronizar unidades: mostra todas as unidades em uso (com quantos produtos usam cada uma)
@@ -14,6 +15,7 @@ import { cn } from './ui/cn';
  * ficarem consistentes. Só muda o NOME da unidade; quantidades e estoque não são alterados.
  */
 export const UnitsCleanupModal: React.FC<{ isOpen: boolean; onClose: () => void; onDone: () => void }> = ({ isOpen, onClose, onDone }) => {
+    const confirm = useConfirm();
     const [lista, setLista] = useState<{ unit: string; count: number; exemplos: string[]; sugestao: string | null }[] | null>(null);
     const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
     const [destino, setDestino] = useState('');
@@ -25,7 +27,7 @@ export const UnitsCleanupModal: React.FC<{ isOpen: boolean; onClose: () => void;
     const unificar = async (de: string[], para: string) => {
         if (!de.length || !para.trim()) return;
         const total = (lista || []).filter((l) => de.includes(l.unit)).reduce((s, l) => s + l.count, 0);
-        if (!window.confirm(`Trocar a unidade de ${total} produto(s) de ${de.map((d) => `"${d}"`).join(', ')} para "${para}"?\n\nSó o nome da unidade muda — quantidades e estoque continuam iguais.`)) return;
+        if (!(await confirm({ title: 'Trocar unidade', message: `Trocar a unidade de ${total} produto(s) de ${de.map((d) => `"${d}"`).join(', ')} para "${para}"?\nSó o nome da unidade muda — quantidades e estoque continuam iguais.`, confirmLabel: 'Trocar unidade', danger: false }))) return;
         setAplicando(true);
         try {
             const r = await mergeUnits(de, para.trim());
@@ -39,7 +41,7 @@ export const UnitsCleanupModal: React.FC<{ isOpen: boolean; onClose: () => void;
 
     const aplicarTodasSugestoes = async () => {
         if (!comSugestao.length) return;
-        if (!window.confirm(`Aplicar ${comSugestao.length} sugestão(ões)?\n\n${comSugestao.map((l) => `"${l.unit}" → "${l.sugestao}" (${l.count})`).join('\n')}`)) return;
+        if (!(await confirm({ title: 'Aplicar sugestões', message: `${comSugestao.map((l) => `"${l.unit}" → "${l.sugestao}" (${l.count})`).join('\n')}`, confirmLabel: `Aplicar ${comSugestao.length} sugestão(ões)`, danger: false }))) return;
         setAplicando(true);
         try {
             for (const l of comSugestao) await mergeUnits([l.unit], l.sugestao!);

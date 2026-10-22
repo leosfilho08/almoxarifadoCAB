@@ -22,6 +22,17 @@ router.post('/backup-now', async (req, res, next) => {
     try { res.json(await autoBackup.executarBackup(`manual (${req.user?.username || 'admin'})`)); } catch (e) { next(e); }
 });
 
+// Configurações ajustáveis pela tela
+router.get('/settings', async (req, res, next) => { try { res.json(await require('../utils/settings').lerConfiguracoes()); } catch (e) { next(e); } });
+router.put('/settings', async (req, res, next) => {
+    try {
+        const r = await require('../utils/settings').gravarConfiguracoes(req.body || {});
+        require('../utils/audit').registrarAuditoria(req, { acao: 'alterar', entidade: 'configuração', descricao: `Configurações: ${JSON.stringify(req.body)}` });
+        res.json(r);
+    } catch (e) { if (e.statusCode) return res.status(e.statusCode).json({ message: e.message }); next(e); }
+});
+router.post('/expire-reservations', async (req, res, next) => { try { res.json(await require('../utils/reservationExpiry').expirarReservas()); } catch (e) { next(e); } });
+
 // Pasta de dados e fotos perdidas em atualizações antigas
 router.get('/data-status', async (req, res, next) => {
     try {

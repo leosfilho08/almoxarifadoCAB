@@ -36,6 +36,8 @@ const Dashboard: React.FC = () => {
         try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
     });
     const [newOrderSector, setNewOrderSector] = useState(() => sessionStorage.getItem(`${CART_KEY}-sector`) || '');
+    // Produto escolhido em "Ver Kardex completo" (tela de Produtos) para abrir já em Relatórios → Kardex
+    const [kardexProductId, setKardexProductId] = useState<string | null>(null);
 
     useEffect(() => {
         sessionStorage.setItem(VIEW_KEY, activeView);
@@ -47,7 +49,7 @@ const Dashboard: React.FC = () => {
 
     const renderView = () => {
         switch (activeView) {
-            case 'products': return <Products />;
+            case 'products': return <Products onViewKardex={(id) => { setKardexProductId(id); setActiveView('reports'); }} />;
             case 'labels': return <Labels />;
             case 'entries': return <ProductEntries />;
             case 'inventory': return <Inventory />;
@@ -64,7 +66,7 @@ const Dashboard: React.FC = () => {
             case 'audit': return <AuditLog />;
             case 'new-order':
                 return <NewOrder setActiveView={setActiveView} cart={newOrderCart} setCart={setNewOrderCart} selectedSector={newOrderSector} setSelectedSector={setNewOrderSector} />;
-            case 'reports': return <Reports />;
+            case 'reports': return <Reports openKardexProductId={kardexProductId} onOpenKardexHandled={() => setKardexProductId(null)} />;
             case 'orders': return <Orders setActiveView={setActiveView} onRepeat={(itens, setor) => { setNewOrderCart(itens as any); if (setor) setNewOrderSector(setor); }} />;
             case 'home':
             default: return <Home setActiveView={setActiveView} cartCount={newOrderCart.length} />;

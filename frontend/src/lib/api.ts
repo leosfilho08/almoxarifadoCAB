@@ -178,6 +178,16 @@ export const getAuditLog = (params: { q?: string; entidade?: string; limit?: num
     return apiFetch(`/admin/audit${qs ? `?${qs}` : ''}`);
 };
 
+// --- Configurações ajustáveis pela tela ---
+export interface AppSettings { reservaExpiraDias: number; avisarAprovacaoPorEmail: boolean }
+export const getAppSettings = (): Promise<AppSettings> => apiFetch('/admin/settings');
+export const saveAppSettings = (s: Partial<AppSettings>): Promise<AppSettings> => apiFetch('/admin/settings', { method: 'PUT', body: JSON.stringify(s) });
+export const expireReservationsNow = (): Promise<{ expiradas: number; desligado?: boolean; dias?: number }> => apiFetch('/admin/expire-reservations', { method: 'POST', body: JSON.stringify({}) });
+
+// --- Notificações (sino do cabeçalho) ---
+export interface AppNotification { id: string; tipo: 'sucesso' | 'aviso' | 'erro'; titulo: string; mensagem: string; quando: string; link?: string }
+export const getNotifications = (): Promise<AppNotification[]> => apiFetch('/notifications');
+
 // --- Administração de dados ---
 export const downloadBackup = async (): Promise<void> => {
     const res = await fetch(`${BASE_URL}/admin/export`, { headers: { Authorization: `Bearer ${getToken()}` } });

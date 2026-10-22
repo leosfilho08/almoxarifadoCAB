@@ -3,6 +3,8 @@ const Joi = require('joi');
 const createUserSchema = Joi.object({
     name: Joi.string().min(3).required(),
     username: Joi.string().alphanum().min(3).required(),
+    email: Joi.string().email({ tlds: { allow: false } }).allow('').optional(),
+    phone: Joi.string().max(30).allow('').optional(),
     password: Joi.string().min(4).required(),
     role: Joi.string().valid(...require('../config/permissions').ROLES).required(),
 });
@@ -10,6 +12,8 @@ const createUserSchema = Joi.object({
 const updateUserSchema = Joi.object({
     name: Joi.string().min(3).required(),
     username: Joi.string().alphanum().min(3).required(),
+    email: Joi.string().email({ tlds: { allow: false } }).allow('').optional(),
+    phone: Joi.string().max(30).allow('').optional(),
     role: Joi.string().valid(...require('../config/permissions').ROLES).required(),
 });
 

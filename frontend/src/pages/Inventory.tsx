@@ -20,6 +20,7 @@ import {
 } from '../lib/api';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { SearchSelect } from '../components/ui/SearchSelect';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 type Filtro = 'todos' | 'pendentes' | 'divergentes' | 'ok';
 
@@ -34,6 +35,7 @@ const diferencaEmbalagens = (item: StockCountItem) => {
 };
 
 const Inventory: React.FC = () => {
+    const confirm = useConfirm();
     const { user } = useAuth();
     const { categories, refresh } = useData();
     const podeAplicar = hasPermission(user as any, PERMISSIONS.INVENTORY_APPLY as any);
@@ -356,7 +358,7 @@ const Inventory: React.FC = () => {
                             </p>
                             <div className="flex gap-2">
                                 <Button variant="ghost" className="text-red-600" icon={<IconX className="h-4 w-4" />}
-                                    onClick={async () => { if (window.confirm('Cancelar esta contagem? Nada será ajustado.')) { await cancelStockCount(atual.id); await carregar(); } }}>Cancelar contagem</Button>
+                                    onClick={async () => { if (await confirm({ message: 'Cancelar esta contagem? Nada será ajustado.', confirmLabel: 'Cancelar contagem' })) { await cancelStockCount(atual.id); await carregar(); } }}>Cancelar contagem</Button>
                                 <Button variant="success" icon={<IconCheck className="h-4 w-4" />} loading={aplicando} disabled={!podeAplicar || !resumo.contados} onClick={() => setConfirmar(true)}>
                                     Conciliar e ajustar estoque
                                 </Button>

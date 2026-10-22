@@ -16,6 +16,7 @@ import { useQrBaseUrl, isLocalUrl } from '../lib/publicUrl';
 import { Modal } from '../components/ui/Modal';
 import { IconAlert, IconCheck, IconEdit } from '../components/ui/Icons';
 import { LABEL_FORMATS, LabelData, LabelFormat, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 type Mode = 'shelf' | 'product' | 'plate' | 'patrimony';
 type QtyMode = 'stock' | 'custom' | 'blank';
@@ -32,6 +33,7 @@ const unitShort = (u?: string) => {
 };
 
 const Labels: React.FC = () => {
+    const confirm = useConfirm();
     const { products, categories, orders, sectors, patrimonies, patrimonyLocations } = useData();
     const [mode, setMode] = useState<Mode>('shelf');
     const [picked, setPicked] = useState<Picked[]>([]);
@@ -174,9 +176,9 @@ const Labels: React.FC = () => {
     }, [format.pageW]);
 
     const usesQrLink = opts.qr && (mode === 'product' || mode === 'shelf' || mode === 'patrimony');
-    const print = () => {
+    const print = async () => {
         if (!labels.length) { toast.error('Selecione ao menos um item.'); return; }
-        if (usesQrLink && qrBase.isLocal && !window.confirm(`O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\n\nOutros aparelhos não conseguirão abrir. Deseja imprimir mesmo assim?`)) return;
+        if (usesQrLink && qrBase.isLocal && !(await confirm({ title: 'Endereço só funciona neste computador', message: `O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\nOutros aparelhos não conseguirão abrir.`, confirmLabel: 'Imprimir mesmo assim' }))) return;
         printLabels(result.html, format);
     };
 

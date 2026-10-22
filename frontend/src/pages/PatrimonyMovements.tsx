@@ -8,8 +8,10 @@ import { Badge } from '../components/ui/Badge';
 import toast from 'react-hot-toast';
 import { Pagination, usePagination, usePerPage } from '../components/ui/Pagination';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const PatrimonyMovements: React.FC = () => {
+    const confirm = useConfirm();
     const { user } = useAuth();
     const { patrimonyMovements, patrimonySectors, updatePatrimonyMovement, deletePatrimonyMovement } = useData();
     const [filterStatus, setFilterStatus] = useState<MovementStatus | 'all'>('all');
@@ -32,7 +34,7 @@ const PatrimonyMovements: React.FC = () => {
     };
 
     const handleDelete = async (id: string) => {
-        if (window.confirm('Deseja realmente excluir este registro de movimentação?')) {
+        if (await confirm('Deseja realmente excluir este registro de movimentação?')) {
             try {
                 await deletePatrimonyMovement(id);
                 toast.success('Movimentação excluída!');

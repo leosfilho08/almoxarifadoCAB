@@ -10,7 +10,7 @@ const reserva = require('../utils/reservation');
 // Populate enxuto: somente os campos que a interface realmente usa (reduz o tamanho da resposta)
 const ORDER_POPULATE = [
     { path: 'sectorId', select: 'name isActive' },
-    { path: 'createdBy', select: 'name username role' },
+    { path: 'createdBy', select: 'name username role phone email' },
     { path: 'authorizedBy', select: 'name username' },
     { path: 'deliveredBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
@@ -147,7 +147,15 @@ orderController.updateStatus = async (req, res, next) => {
             // já deixa pronto o link/QR de confirmação de recebimento (sem papel)
             camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
         }
+        if (status === 'Negado') {
+            camposStatus.deniedAt = new Date();
+        }
         await Order.updateOne({ _id: orderId }, { $set: camposStatus });
+        // Aviso a quem pediu (e-mail automático, se configurado) — não atrasa a resposta
+        if (status === 'Autorizado') {
+            Order.findById(orderId).populate('createdBy', 'name email phone').populate('sectorId', 'name').populate('items.productId', 'name').lean()
+                .then((o) => o && require('../utils/orderNotice').avisarAutorizacaoPorEmail(o)).catch(() => {});
+        }
         registrarAuditoria(req, { acao: status === 'Autorizado' ? 'autorizar' : status === 'Negado' ? 'negar' : 'alterar', entidade: 'pedido', entidadeId: orderId, descricao: `Pedido #${String(orderId).slice(-6).toUpperCase()} → ${status}` });
         res.json(await findPopulated(orderId));
     } catch (error) {

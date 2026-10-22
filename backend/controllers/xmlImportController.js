@@ -68,11 +68,19 @@ const xmlImportController = {
 
             // Compara o CNPJ só pelos dígitos (o cadastro pode ter pontuação)
             const cnpjDigits = supplierInfo.cnpj;
-            let matchedSupplier = cnpjDigits
-                ? (await Supplier.find({}).select('name tradeName cnpj').lean())
-                    .find((f) => onlyDigits(f.cnpj) === cnpjDigits)
-                : null;
-            if (matchedSupplier) matchedSupplier = { _id: matchedSupplier._id, name: matchedSupplier.name };
+            const todosFornecedores = await Supplier.find({}).select('name tradeName cnpj').lean();
+            let matchedSupplier = cnpjDigits ? todosFornecedores.find((f) => onlyDigits(f.cnpj) === cnpjDigits) : null;
+            // Sem CNPJ igual: procura pelo NOME entre fornecedores cadastrados SEM CNPJ
+            // (cadastro feito à mão). Antes, cada XML criava um fornecedor duplicado.
+            // Quem já tem outro CNPJ não entra: mesmo nome com CNPJ diferente é outra empresa.
+            let porNome = false;
+            if (!matchedSupplier) {
+                const chave = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                const nomes = [supplierInfo.name, supplierInfo.tradeName].map(chave).filter(Boolean);
+                matchedSupplier = todosFornecedores.find((f) => !onlyDigits(f.cnpj) && (nomes.includes(chave(f.name)) || (f.tradeName && nomes.includes(chave(f.tradeName)))));
+                porNome = !!matchedSupplier;
+            }
+            if (matchedSupplier) matchedSupplier = { _id: matchedSupplier._id, name: matchedSupplier.name, porNome };
             
             // 3. Extração e Match de Produtos
             const items = [];
@@ -141,7 +149,8 @@ const xmlImportController = {
                 supplier: {
                     info: supplierInfo,
                     matchedId: matchedSupplier ? matchedSupplier._id : null,
-                    status: matchedSupplier ? 'matched' : 'new'
+                    status: matchedSupplier ? 'matched' : 'new',
+                    matchedByName: !!matchedSupplier?.porNome   // o CNPJ da nota será gravado no cadastro
                 },
                 items,
                 hasInconsistencies: inconsistencies.length > 0
@@ -172,9 +181,16 @@ const xmlImportController = {
                     email: supplier.data.email || 'sem-email@cab.local',
                 });
                 supplierId = newSupplier._id;
-            } else if (supplierId && supplier.data?.tradeName) {
+            } else if (supplierId) {
                 // Completa o nome fantasia se ainda não estiver cadastrado
-                await Supplier.updateOne({ _id: supplierId, $or: [{ tradeName: '' }, { tradeName: { $exists: false } }] }, { $set: { tradeName: supplier.data.tradeName } });
+                if (supplier.data?.tradeName) {
+                    await Supplier.updateOne({ _id: supplierId, $or: [{ tradeName: '' }, { tradeName: { $exists: false } }] }, { $set: { tradeName: supplier.data.tradeName } });
+                }
+                // Fornecedor reconhecido pelo nome (cadastro sem CNPJ): grava o CNPJ da nota,
+                // para as próximas importações já reconhecerem pelo CNPJ
+                if (supplier.data?.cnpj) {
+                    await Supplier.updateOne({ _id: supplierId, $or: [{ cnpj: '' }, { cnpj: { $exists: false } }, { cnpj: null }] }, { $set: { cnpj: supplier.data.cnpj } });
+                }
             }
 
             // 2. Produtos e Itens da Entrada

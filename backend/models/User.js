@@ -4,6 +4,9 @@ const bcrypt = require('bcryptjs');
 const userSchema = new mongoose.Schema({
     name: { type: String, required: true },
     username: { type: String, required: true, unique: true, lowercase: true },
+    // Contato para avisos (pedido autorizado): opcionais
+    email: { type: String, trim: true, lowercase: true, default: '' },
+    phone: { type: String, trim: true, default: '' },
     password: { type: String, required: true, select: false }, // `select: false` impede que a senha seja retornada em queries
     mustChangePassword: { type: Boolean, default: false },   // obriga a troca no próximo login
     role: { type: String, enum: require('../config/permissions').ROLES, default: 'Operador' },

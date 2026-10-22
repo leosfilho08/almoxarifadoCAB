@@ -35,9 +35,11 @@ export interface InconsistencyReportModalProps {
     categories: Category[];
     allProducts: Product[];
     onFinalize: (finalData: any) => Promise<void>;
+    /** Importação em lote: "2 de 5" no título */
+    progresso?: string;
 }
 
-export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isOpen, onClose, importData, categories, allProducts, onFinalize }) => {
+export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> = ({ isOpen, onClose, importData, categories, allProducts, onFinalize, progresso }) => {
     const [localItems, setLocalItems] = useState<any[]>([]);
     const [supplierData, setSupplierData] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -95,7 +97,9 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                 invoice: importData.invoice,
                 supplier: {
                     id: supplierData.matchedId,
-                    data: supplierData.status === 'new' ? supplierData.info : null
+                    // novo: dados completos; reconhecido pelo nome: só o necessário para gravar o CNPJ e o nome fantasia
+                    data: supplierData.status === 'new' ? supplierData.info
+                        : { cnpj: supplierData.info?.cnpj, tradeName: supplierData.info?.tradeName }
                 },
                 items: localItems.map(item => ({
                     productId: item.action === 'use_existing' ? item.selectedProductId : null,
@@ -123,7 +127,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
         <Modal 
             isOpen={isOpen} 
             onClose={onClose} 
-            title={`Relatório de Importação - NF #${importData.invoice.number}`}
+            title={`${progresso ? `Nota ${progresso} · ` : ''}Relatório de Importação - NF #${importData.invoice.number}`}
             maxWidth="max-w-5xl"
         >
             <div className="space-y-6">
@@ -136,7 +140,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                             <span className="font-bold text-gray-800">{supplierData?.info.name}</span>
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                            {supplierData?.status === 'matched' ? '✓ Fornecedor já cadastrado' : '⚠ Novo fornecedor será criado'}
+                            {supplierData?.status === 'matched' ? (supplierData?.matchedByName ? '✓ Fornecedor reconhecido pelo nome — o CNPJ da nota será gravado no cadastro' : '✓ Fornecedor já cadastrado') : '⚠ Novo fornecedor será criado'}
                         </p>
                     </div>
                     <div className="p-4 rounded-xl border bg-blue-50 border-blue-100">

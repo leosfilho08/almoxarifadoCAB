@@ -10,6 +10,7 @@ import { regenerateSectorToken } from '../lib/api';
 import { printHtml, escapeHtml } from '../lib/print';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const SectorForm: React.FC<{ sector?: Sector; onSave: (sector: Omit<Sector, 'id'> | Sector) => Promise<void>; onCancel: () => void; }> = ({ sector, onSave, onCancel }) => {
     const [name, setName] = useState(sector?.name || '');
@@ -112,6 +113,7 @@ const DeleteConfirmationModal: React.FC<{
 };
 
 const Sectors: React.FC = () => {
+    const confirm = useConfirm();
     const { sectors, addSector, updateSector, deleteSector, refresh } = useData();
     const qrBase = useQrBaseUrl();
     const [gerando, setGerando] = useState('');
@@ -142,7 +144,7 @@ const Sectors: React.FC = () => {
     };
 
     const novoCodigo = async (sector: any) => {
-        if (!window.confirm(`Gerar um código novo para "${sector.name}"? Os cartazes antigos deixarão de funcionar.`)) return;
+        if (!(await confirm({ title: 'Gerar novo código do QR', message: `Gerar um código novo para "${sector.name}"?\nOs cartazes antigos deixarão de funcionar.`, confirmLabel: 'Gerar novo código' }))) return;
         setGerando(sector.id);
         try {
             await regenerateSectorToken(sector.id);

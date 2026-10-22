@@ -53,6 +53,7 @@ api.use('/patrimony-responsibles', require('./routes/patrimonyResponsibleRoutes'
 api.use('/patrimony-movements', require('./routes/patrimonyMovementRoutes'));
 api.use('/reports', require('./routes/reportRoutes'));
 api.use('/stock-counts', require('./routes/stockCountRoutes'));
+api.use('/notifications', require('./routes/notificationRoutes'));
 api.use((req, res) => res.status(404).json({ message: `Rota da API não encontrada: ${req.method} ${req.originalUrl}` }));
 
 app.use('/api', api);
@@ -89,7 +90,8 @@ app.use(errorHandler);
     await seedDatabase();
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
     iniciarBackupAutomatico();   // backup diário verificado
-    require('./utils/monthlyEmail').iniciarEnvioMensal();   // resumo mensal para a direção (se configurado)
+    require('./utils/monthlyEmail').iniciarEnvioMensal();
+    require('./utils/reservationExpiry').iniciarExpiracaoDeReservas();   // libera reservas paradas (se configurado)   // resumo mensal para a direção (se configurado)
     // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
     // Fotos citadas que sumiram: primeiro do backup; depois, das pastas de versões antigas do programa
     fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA)

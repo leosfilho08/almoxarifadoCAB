@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../components/ui/Common';
-import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown } from '../components/ui/Icons';
+import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown, IconChart } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
@@ -25,6 +25,7 @@ import { Select } from '../components/ui/Select';
 import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], onSave, onCancel }) => {
     const [name, setName] = useState(product?.name || '');
@@ -256,7 +257,7 @@ const CategoryManagerModal: React.FC<{
     const handleDeleteCategory = async (categoryId: string) => {
         // Confirmation is handled with a simple browser confirm here for speed, 
         // but we could use a custom modal if needed. The user wanted UX improvement.
-        if (window.confirm('Tem certeza que deseja excluir esta categoria? Esta ação não pode ser desfeita.')) {
+        if (await confirm('Tem certeza que deseja excluir esta categoria? Esta ação não pode ser desfeita.')) {
             await deleteCategory(categoryId);
             toast.success('Categoria excluída!');
         }
@@ -433,7 +434,8 @@ const ProductHistoryModal: React.FC<{
     onClose: () => void;
     productEntries: ProductEntry[];
     suppliers: Supplier[];
-}> = ({ product, isOpen, onClose, productEntries, suppliers }) => {
+    onViewKardex?: (productId: string) => void;
+}> = ({ product, isOpen, onClose, productEntries, suppliers, onViewKardex }) => {
     
     const history = useMemo(() => {
         if (!product || !productEntries) return [];
@@ -462,7 +464,13 @@ const ProductHistoryModal: React.FC<{
     if (!product) return null;
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`Histórico: ${product.name}`}>
+        <Modal isOpen={isOpen} onClose={onClose} title={`Histórico: ${product.name}`}
+            subtitle="Esta lista mostra só as compras (entradas). Para ver também saídas, devoluções e o saldo ao longo do tempo, abra o Kardex completo."
+            footer={onViewKardex && (
+                <div className="flex justify-end">
+                    <Button icon={<IconChart className="h-4 w-4" />} onClick={() => { onViewKardex(product.id); onClose(); }}>Ver Kardex completo</Button>
+                </div>
+            )}>
             <div className="space-y-6">
                 <div className="flex items-center gap-4 bg-slate-50/80 p-4 rounded-2xl border border-slate-100">
                     <div className="h-10 w-10 bg-blue-100 rounded-xl flex items-center justify-center text-primary-600">
@@ -551,7 +559,8 @@ const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
         : status === 'low' ? <Badge variant="warning">Baixo</Badge>
             : <Badge variant="success">Em estoque</Badge>;
 
-const Products: React.FC = () => {
+const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ onViewKardex }) => {
+    const confirm = useConfirm();
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
     const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
@@ -811,7 +820,7 @@ const Products: React.FC = () => {
             <DuplicatesModal isOpen={revisandoDuplicados} onClose={() => setRevisandoDuplicados(false)} onDone={() => refresh(['products', 'productEntries', 'orders'] as any)} />
             <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
-            <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} />
+            <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} onViewKardex={onViewKardex} />
             <DeleteConfirmationModal product={deletingProduct} onClose={() => setDeletingProduct(null)} onConfirm={async (id) => { await deleteProduct(id); }} />
         </div>
     );

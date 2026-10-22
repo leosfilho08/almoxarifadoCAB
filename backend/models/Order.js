@@ -35,6 +35,9 @@ const orderSchema = new mongoose.Schema({
     requesterName: { type: String, trim: true, default: '' },
     requesterContact: { type: String, trim: true, default: '' },
     authorizedAt: { type: Date },
+    deniedAt: { type: Date },
+    denialReason: { type: String, default: '' },          // motivo (ex.: reserva expirada)
+    reservationExpiredAt: { type: Date },
     authorizedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     comments: { type: String, default: '' },
     itemsUpdatedAt: { type: Date },

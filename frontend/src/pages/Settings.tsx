@@ -8,6 +8,7 @@ import { PageHeader, Segmented } from '../components/ui/Common';
 import { BackupStatusCard } from '../components/BackupStatusCard';
 import { EmailReportCard } from '../components/EmailReportCard';
 import { DataFolderCard } from '../components/DataFolderCard';
+import { ReservationSettingsCard } from '../components/ReservationSettingsCard';
 import { ThemeSelector } from '../components/ThemeToggle';
 import { IconSettings, IconDownload, IconUpload, IconRefresh, IconFile, IconBuilding, IconCheck, IconAlert } from '../components/ui/Icons';
 import { getDbStatus } from '../lib/api';
@@ -67,6 +68,7 @@ const Settings: React.FC = () => {
         <div className="space-y-6">
             <PageHeader title="Backup e configurações" subtitle="Aparência, cópias de segurança, restauração do MongoDB e importação da planilha patrimonial." icon={<IconSettings />} />
             <BackupStatusCard />
+            <ReservationSettingsCard />
             <DataFolderCard />
             <EmailReportCard />
 

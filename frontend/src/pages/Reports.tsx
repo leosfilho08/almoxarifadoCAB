@@ -279,10 +279,10 @@ const MovementReport: React.FC = () => {
 };
 
 /* ════════════════════ Relatórios clássicos (índices em memória, O(n)) ════════════════════ */
-const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) => {
+const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId?: string }> = ({ tab, initialProductId }) => {
     const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
-    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month', products: [] as string[] });
+    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month', products: initialProductId ? [initialProductId] : [] as string[] });
     const [busy, setBusy] = useState(false);
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -458,8 +458,9 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'> }> = ({ tab }) =>
     );
 };
 
-const Reports: React.FC = () => {
-    const [tab, setTab] = useState<Tab>('indicadores');
+const Reports: React.FC<{ openKardexProductId?: string | null; onOpenKardexHandled?: () => void }> = ({ openKardexProductId, onOpenKardexHandled }) => {
+    const [tab, setTab] = useState<Tab>(openKardexProductId ? 'kardex' : 'indicadores');
+    useEffect(() => { if (openKardexProductId) { setTab('kardex'); onOpenKardexHandled?.(); } }, [openKardexProductId, onOpenKardexHandled]);
     return (
         <div>
             <PageHeader title="Relatórios" subtitle="Movimentação semanal e mensal, inventário, kardex, consumo e patrimônio." icon={<IconChart />} />
@@ -475,7 +476,8 @@ const Reports: React.FC = () => {
                     { value: 'patrimonio_analise', label: 'Patrimônio' },
                 ]} />
             </div>
-            {tab === 'indicadores' ? <IndicatorsPanel /> : tab === 'movement' ? <MovementReport /> : tab === 'compras' ? <PurchaseSuggestion /> : tab === 'patrimonio_analise' ? <PatrimonyAnalysis /> : <ClassicReports key={tab} tab={tab as any} />}
+            {tab === 'indicadores' ? <IndicatorsPanel /> : tab === 'movement' ? <MovementReport /> : tab === 'compras' ? <PurchaseSuggestion /> : tab === 'patrimonio_analise' ? <PatrimonyAnalysis />
+                : <ClassicReports key={tab} tab={tab as any} initialProductId={tab === 'kardex' && openKardexProductId ? openKardexProductId : undefined} />}
         </div>
     );
 };

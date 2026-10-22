@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { ROLE_INFO } from '../lib/permissions';
@@ -14,18 +15,20 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
     const [username, setUsername] = useState(user?.username || '');
     const [password, setPassword] = useState('');
     const [role, setRole] = useState(user?.role || Role.Operator);
+    const [email, setEmail] = useState((user as any)?.email || '');
+    const [phone, setPhone] = useState((user as any)?.phone || '');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!user && !password) {
-            alert('A senha é obrigatória para novos usuários.');
+            toast.error('A senha é obrigatória para novos usuários.');
             return;
         }
         
         setIsSaving(true);
         try {
-            const baseData = { name, username, role };
+            const baseData = { name, username, role, email: email.trim(), phone: phone.trim() };
             const userData = user ? { ...user, ...baseData } : { ...baseData, password };
             await onSave(userData);
         } finally {
@@ -37,6 +40,12 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
         <form onSubmit={handleSubmit} className="space-y-4">
             <Input label="Nome Completo" value={name} onChange={e => setName(e.target.value)} required disabled={isSaving}/>
             <Input label="Nome de Utilizador" value={username} onChange={e => setUsername(e.target.value)} required disabled={isSaving}/>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input label="E-mail (opcional)" type="email" value={email} onChange={e => setEmail(e.target.value)} disabled={isSaving}
+                    hint="Recebe o aviso quando o pedido for autorizado" placeholder="nome@americanobatista.com.br" />
+                <Input label="WhatsApp (opcional)" type="tel" value={phone} onChange={e => setPhone(e.target.value)} disabled={isSaving}
+                    hint="Para o almoxarifado avisar pelo WhatsApp" placeholder="(81) 99999-9999" />
+            </div>
             {!user && (
                 <Input label="Senha" type="password" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSaving}/>
             )}

@@ -4,8 +4,10 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const PatrimonyResponsibles: React.FC = () => {
+    const confirm = useConfirm();
     const { patrimonyResponsibles, addPatrimonyResponsible, updatePatrimonyResponsible, deletePatrimonyResponsible } = useData();
     
     const [searchTerm, setSearchTerm] = useState('');
@@ -52,7 +54,7 @@ const PatrimonyResponsibles: React.FC = () => {
     };
 
     const handleDelete = async (id: string) => {
-        if (window.confirm('Tem certeza que deseja remover este responsável?')) {
+        if (await confirm('Tem certeza que deseja remover este responsável?')) {
             await deletePatrimonyResponsible(id);
         }
     };

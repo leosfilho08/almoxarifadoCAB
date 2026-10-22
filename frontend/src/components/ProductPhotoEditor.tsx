@@ -4,6 +4,7 @@ import { Button } from './ui/Button';
 import { cn } from './ui/cn';
 import { prepararFoto, Enquadramento, FotoPreparada, REGRAS_FOTO } from '../lib/photo';
 import { uploadProductPhoto, deleteProductPhoto, suggestProductPhoto, fetchSuggestedImage } from '../lib/api';
+import { useConfirm } from './ui/ConfirmProvider';
 
 interface Props {
     productId?: string;                     // sem id (produto novo): a foto fica pendente e sobe ao salvar
@@ -16,6 +17,7 @@ interface Props {
 
 /** Foto do produto: tirar pelo celular, enviar arquivo, sugerir pelo código de barras e excluir. */
 export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, barcode, onChange, onPending }) => {
+    const confirm = useConfirm();
     const camera = useRef<HTMLInputElement>(null);
     const arquivo = useRef<HTMLInputElement>(null);
     const [modo, setModo] = useState<Enquadramento>('inteiro');
@@ -55,7 +57,7 @@ export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, barco
     };
 
     const excluir = async () => {
-        if (!productId || !window.confirm('Excluir a foto deste produto?')) return;
+        if (!productId || !(await confirm({ message: 'Excluir a foto deste produto?', confirmLabel: 'Excluir foto' }))) return;
         setOcupado(true);
         try { await deleteProductPhoto(productId); setAtual(''); onChange?.(null); toast.success('Foto excluída.'); }
         catch (e: any) { toast.error(e.message); } finally { setOcupado(false); }

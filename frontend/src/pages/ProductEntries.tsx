@@ -53,21 +53,45 @@ const ProductEntries: React.FC = () => {
     const [showImportModal, setShowImportModal] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const handleImportXML = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    // Importação em lote: fila de arquivos revisados um depois do outro
+    const [fila, setFila] = useState<File[]>([]);
+    const [lote, setLote] = useState<{ total: number; atual: number; ok: string[]; pulados: string[]; erros: string[] } | null>(null);
 
+    /** Abre a revisão do próximo arquivo da fila (ou encerra o lote com um resumo). */
+    const processarProximo = async (restantes: File[], estado: NonNullable<typeof lote>) => {
+        if (!restantes.length) {
+            setLote(null); setFila([]); setImportData(null); setShowImportModal(false);
+            if (estado.total > 1) {
+                const partes = [`${estado.ok.length} lançada(s)`];
+                if (estado.pulados.length) partes.push(`${estado.pulados.length} pulada(s)`);
+                if (estado.erros.length) partes.push(`${estado.erros.length} com erro: ${estado.erros.join('; ')}`);
+                (estado.erros.length ? toast.error : toast.success)(`Importação em lote concluída — ${partes.join(' · ')}.`, { duration: 9000 });
+            }
+            return;
+        }
+        const [arquivo, ...depois] = restantes;
+        const proximo = { ...estado, atual: estado.total - depois.length };
+        setLote(proximo); setFila(depois);
         setIsImporting(true);
         try {
-            const data = await parseProductEntryXML(file);
+            const data = await parseProductEntryXML(arquivo);
             setImportData(data);
             setShowImportModal(true);
         } catch (error: any) {
-            alert('Erro ao processar XML: ' + error.message);
+            // arquivo inválido não trava o lote: registra e segue para o próximo
+            const comErro = { ...proximo, erros: [...proximo.erros, `${arquivo.name} (${error.message})`] };
+            if (proximo.total === 1) toast.error('Erro ao processar XML: ' + error.message);
+            await processarProximo(depois, comErro);
         } finally {
             setIsImporting(false);
-            if (fileInputRef.current) fileInputRef.current.value = '';
         }
+    };
+
+    const handleImportXML = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const arquivos = Array.from(e.target.files || []).filter((f) => /\.xml$/i.test(f.name));
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        if (!arquivos.length) return;
+        await processarProximo(arquivos, { total: arquivos.length, atual: 0, ok: [], pulados: [], erros: [] });
     };
 
     const handleFinalizeImport = async (finalData: any) => {
@@ -75,16 +99,27 @@ const ProductEntries: React.FC = () => {
         try {
             const newEntry = await finalizeProductEntryImport(finalData);
             if (newEntry) {
-                alert('Nota fiscal processada e entrada de produto(s) finalizada com sucesso.');
+                const numero = importData?.invoice?.number || '';
+                if (!lote || lote.total === 1) toast.success('Nota fiscal processada e entrada de produto(s) finalizada com sucesso.');
                 setShowImportModal(false);
                 setImportData(null);
-                // O contexto já deve atualizar a lista via useData, mas se não, poderíamos dar um reload
+                if (lote) await processarProximo(fila, { ...lote, ok: [...lote.ok, numero] });
             }
         } catch (error: any) {
-            alert('Erro ao finalizar importação: ' + error.message);
+            toast.error('Erro ao finalizar importação: ' + error.message);
         } finally {
             setIsImporting(false);
         }
+    };
+
+    /** Fechar a revisão: no lote, pula esta nota e segue para a próxima. */
+    const fecharRevisao = async () => {
+        setShowImportModal(false);
+        if (lote && lote.total > 1) {
+            const numero = importData?.invoice?.number || '?';
+            setImportData(null);
+            await processarProximo(fila, { ...lote, pulados: [...lote.pulados, numero] });
+        } else { setLote(null); setImportData(null); }
     };
 
     const handleSave = async (entryData: Omit<ProductEntry, 'id' | 'createdAt'> | ProductEntry) => {
@@ -231,6 +266,7 @@ const ProductEntries: React.FC = () => {
                             type="file"
                             ref={fileInputRef}
                             onChange={handleImportXML}
+                            multiple
                             accept=".xml"
                             className="hidden"
                         />
@@ -251,7 +287,7 @@ const ProductEntries: React.FC = () => {
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                                         </svg>
                                     )}
-                                    {isImporting ? 'Processando...' : 'Importar XML'}
+                                    {isImporting ? 'Processando...' : lote && lote.total > 1 ? `Importando ${lote.atual} de ${lote.total}` : 'Importar XML (um ou vários)'}
                                 </span>
                             </div>
                         </Button>
@@ -577,7 +613,8 @@ const ProductEntries: React.FC = () => {
 
             <InconsistencyReportModal
                 isOpen={showImportModal}
-                onClose={() => setShowImportModal(false)}
+                onClose={fecharRevisao}
+                progresso={lote && lote.total > 1 ? `${lote.atual} de ${lote.total}` : undefined}
                 importData={importData}
                 categories={categories}
                 allProducts={products}

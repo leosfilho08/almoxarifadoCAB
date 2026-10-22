@@ -22,6 +22,7 @@ import { Select } from '../../components/ui/Select';
 import { UNITS_OF_MEASURE } from '../../constants';
 import { PageHeader } from '../../components/ui/Common';
 import { montarItensParaSalvar } from '../../lib/entryItems';
+import { ultimaNotaDoFornecedor, itensParaRepetir } from '../../lib/lastSupplierEntry';
 import { IconFile } from '../../components/ui/Icons';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
@@ -37,7 +38,7 @@ export const ProductEntryForm: React.FC<{
     onCancel: () => void;
 }> = ({ entry, onSave, onCancel }) => {
     const { user } = useAuth();
-    const { suppliers, products, categories, addProduct, users } = useData();
+    const { suppliers, products, categories, addProduct, users, productEntries } = useData();
     const [invoiceNumber, setInvoiceNumber] = useState('');
     const [supplierId, setSupplierId] = useState('');
     const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0]);
@@ -57,8 +58,13 @@ export const ProductEntryForm: React.FC<{
     const [showNewProductForm, setShowNewProductForm] = useState(false);
     const [isBulkAddModalOpen, setIsBulkAddModalOpen] = useState(false);
     
-    // Refs para gerenciamento de foco na adição rápida
+    // Refs para o lançamento só pelo teclado: produto → Enter → quantidade → Enter → custo → Enter → adiciona
     const productSelectRef = useRef<any>(null);
+    const quantityRef = useRef<HTMLInputElement>(null);
+    const priceRef = useRef<HTMLInputElement>(null);
+    const barcodeRef = useRef<HTMLInputElement>(null);
+    /** Leva o foco a um campo e já seleciona o conteúdo (digitar substitui o valor). */
+    const focar = (el: HTMLInputElement | null) => { if (!el) return; el.focus(); el.select?.(); };
 
     useEffect(() => {
         if (entry) {
@@ -125,6 +131,9 @@ export const ProductEntryForm: React.FC<{
         const product = products.find(p => p.id === productId);
         setCurrentItemPrice(product?.price || 0);
         setCurrentItemUnitType('pack');
+        // Depois de escolher o produto, o próximo passo é a quantidade
+        // (espera o SearchSelect devolver o foco para ele mesmo, e então assume)
+        if (productId) window.setTimeout(() => focar(quantityRef.current), 40);
     };
 
     const produtoAtual = products.find(p => p.id === currentItemId);
@@ -142,10 +151,8 @@ export const ProductEntryForm: React.FC<{
     }, [produtoAtual, currentItemQuantity, currentItemPrice, currentItemUnitType]);
 
     const handleAddItem = () => {
-        if (!currentItemId || currentItemQuantity <= 0) {
-            alert('Selecione um produto e uma quantidade válida.');
-            return;
-        }
+        if (!currentItemId) { toast.error('Escolha o produto antes de adicionar.'); productSelectRef.current?.focus(); return; }
+        if (!currentItemQuantity || currentItemQuantity <= 0) { toast.error('Informe uma quantidade maior que zero.'); focar(quantityRef.current); return; }
         const product = products.find(p => p.id === currentItemId);
         if (product) {
             setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType }]);
@@ -162,13 +169,31 @@ export const ProductEntryForm: React.FC<{
         }
     };
     
-    // Permite adicionar item pressionando Enter no campo de quantidade ou preço
+    // Enter na quantidade vai para o custo; Enter no custo adiciona o item (e volta para o produto)
+    const handleQuantityKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();               // evita salvar a nota inteira sem querer
+        if (e.ctrlKey || e.metaKey) { handleAddItem(); return; }   // Ctrl+Enter: adiciona direto
+        focar(priceRef.current);
+    };
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter') {
             e.preventDefault(); // Evita submit do formulário principal
             handleAddItem();
         }
     };
+
+    // Atalhos do lançamento: Alt+B leitor de código de barras · Alt+P buscar produto
+    useEffect(() => {
+        const atalho = (e: KeyboardEvent) => {
+            if (!e.altKey || e.ctrlKey || e.metaKey) return;
+            const k = e.key.toLowerCase();
+            if (k === 'b') { e.preventDefault(); focar(barcodeRef.current); }
+            else if (k === 'p') { e.preventDefault(); productSelectRef.current?.focus(); productSelectRef.current?.open?.(); }
+        };
+        window.addEventListener('keydown', atalho);
+        return () => window.removeEventListener('keydown', atalho);
+    }, []);
     
     const handleRemoveItem = (productId: string) => {
         setItems(items.filter(item => item.productId && item.productId.id !== productId));
@@ -336,6 +361,26 @@ export const ProductEntryForm: React.FC<{
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
                             <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate
                                 createForCnpj={cnpjParaCadastrar} onCreateHandled={() => setCnpjParaCadastrar('')} />
+                            {/* Compra recorrente: repetir os itens da última nota deste fornecedor */}
+                            {supplierId && !items.length && (() => {
+                                const ultima = ultimaNotaDoFornecedor(productEntries || [], supplierId, entry?.id);
+                                if (!ultima || !ultima.items?.length) return null;
+                                return (
+                                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+                                        <p>Última nota deste fornecedor: <b>NF {ultima.invoiceNumber}</b> de {new Date(ultima.issueDate).toLocaleDateString('pt-BR')}, com {ultima.items.length} item(ns).</p>
+                                        <button type="button" disabled={isSaving}
+                                            className="mt-2 rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-800 hover:bg-sky-100"
+                                            onClick={() => {
+                                                const { itens, ignorados } = itensParaRepetir(ultima, products);
+                                                if (!itens.length) { toast.error('Os produtos daquela nota não estão mais ativos no catálogo.'); return; }
+                                                setItems(itens as any);
+                                                toast.success(`${itens.length} item(ns) copiados da NF ${ultima.invoiceNumber}. Confira quantidade e preço${ignorados ? ` (${ignorados} produto(s) inativo(s) ficaram de fora)` : ''}.`, { duration: 6000 });
+                                            }}>
+                                            Repetir os itens desta nota
+                                        </button>
+                                    </div>
+                                );
+                            })()}
                             <div>
                                 <Input label="Total impresso no documento (conferência)" type="number" step="0.01" min="0" value={documentTotal}
                                     onChange={e => setDocumentTotal(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving} placeholder="Opcional — ex.: 128,40" />
@@ -387,6 +432,7 @@ export const ProductEntryForm: React.FC<{
                              <div className="bg-slate-50 p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm">
                                 <div className="mb-3 flex items-center gap-2">
                                     <input
+                                        ref={barcodeRef}
                                         value={barcode}
                                         onChange={e => setBarcode(e.target.value)}
                                         onKeyDown={async e => {
@@ -439,11 +485,13 @@ export const ProductEntryForm: React.FC<{
                                     <div className="md:w-32 md:shrink-0">
                                         <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Quantidade</label>
                                         <Input 
+                                            ref={quantityRef}
                                             type="number" 
                                             min="1" 
+                                            aria-label="Quantidade do item"
                                             value={currentItemQuantity} 
                                             onChange={e => setCurrentItemQuantity(Number(e.target.value))} 
-                                            onKeyDown={handleKeyDown}
+                                            onKeyDown={handleQuantityKeyDown}
                                             className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11" 
                                         />
                                     </div>
@@ -456,6 +504,8 @@ export const ProductEntryForm: React.FC<{
                                             type="number" 
                                             min="0" 
                                             step="0.0001" 
+                                            ref={priceRef}
+                                            aria-label="Custo do item"
                                             value={currentItemPrice} 
                                             onChange={e => setCurrentItemPrice(Number(e.target.value))} 
                                             onKeyDown={handleKeyDown}
@@ -473,6 +523,14 @@ export const ProductEntryForm: React.FC<{
                                         Adicionar Item
                                     </Button>
                                 </div>
+                                <p className="mt-2 hidden md:block text-[11px] text-gray-500">
+                                    <b>Só pelo teclado:</b> digite o nome do produto e tecle <kbd className="rounded border border-gray-300 bg-white px-1">Enter</kbd> →
+                                    quantidade <kbd className="rounded border border-gray-300 bg-white px-1">Enter</kbd> →
+                                    custo <kbd className="rounded border border-gray-300 bg-white px-1">Enter</kbd> adiciona e volta para o produto.
+                                    &nbsp;<kbd className="rounded border border-gray-300 bg-white px-1">Alt+B</kbd> leitor de código de barras ·
+                                    &nbsp;<kbd className="rounded border border-gray-300 bg-white px-1">Alt+P</kbd> buscar produto ·
+                                    &nbsp;<kbd className="rounded border border-gray-300 bg-white px-1">Ctrl+Enter</kbd> na quantidade adiciona direto.
+                                </p>
                                 {previaItem && currentItemPrice > 0 && (
                                     <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
                                         <b>{currentItemQuantity} {previaItem.unidadeDigitada}</b> × {currentItemPrice.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })} por {produtoAtual?.unit}

@@ -15,6 +15,7 @@ import { IconClipboard, IconPlus, IconEdit, IconPrint, IconCheck, IconX, IconSea
 import { ProductPicker, CartLine, PickerItem } from '../components/orders/ProductPicker';
 import { ReturnModal } from '../components/orders/ReturnModal';
 import { repetirPedido } from '../lib/repeatOrder';
+import { linkWhatsappPedido } from '../lib/whatsapp';
 import { DeliveryModal } from '../components/orders/DeliveryModal';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { returnStatus } from '../lib/returns';
@@ -341,6 +342,13 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                                         )}
                                         {podeDevolver && order.status === OrderStatus.Authorized && returnStatus(order) !== 'total' && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => setReturning(order)}>Devolução</Button>
+                                        )}
+                                        {order.status === OrderStatus.Authorized && !order.stockReleasedAt && linkWhatsappPedido(order) && (
+                                            <a href={linkWhatsappPedido(order)} target="_blank" rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                                                title="Abre o WhatsApp com a mensagem pronta para quem pediu">
+                                                Avisar pelo WhatsApp
+                                            </a>
                                         )}
                                         {!pending && onRepeat && setActiveView && hasPermission(user as any, PERMISSIONS.ORDER_CREATE as any) && (
                                             <Button variant="outline" icon={<IconRefresh className="h-4 w-4" />} onClick={() => {

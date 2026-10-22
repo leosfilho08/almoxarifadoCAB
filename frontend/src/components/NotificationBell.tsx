@@ -1,0 +1,102 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { getNotifications, AppNotification } from '../lib/api';
+import { IconBell, IconCheck } from './ui/Icons';
+import { cn } from './ui/cn';
+
+const LIDAS_KEY = 'gap-notificacoes-lidas';
+const INTERVALO_MS = 60 * 1000; // confere a cada minuto — não precisa ser em tempo real
+
+/** IDs já lidos, guardados no navegador (não há "marcar como lido" no servidor). */
+const carregarLidas = (): Set<string> => {
+    try { return new Set(JSON.parse(localStorage.getItem(LIDAS_KEY) || '[]')); } catch { return new Set(); }
+};
+const salvarLidas = (ids: Set<string>) => {
+    // mantém só as 200 mais recentes para o localStorage não crescer para sempre
+    localStorage.setItem(LIDAS_KEY, JSON.stringify([...ids].slice(-200)));
+};
+
+const tempoRelativo = (iso: string) => {
+    const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (min < 1) return 'agora';
+    if (min < 60) return `há ${min} min`;
+    const h = Math.floor(min / 60);
+    if (h < 24) return `há ${h}h`;
+    return `há ${Math.floor(h / 24)}d`;
+};
+
+const corPonto: Record<AppNotification['tipo'], string> = { sucesso: 'bg-emerald-500', aviso: 'bg-amber-500', erro: 'bg-rose-500' };
+
+/** Sino de notificações: pedidos decididos, reservas paradas, pendências e backup atrasado. */
+export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> = ({ onNavigate }) => {
+    const [itens, setItens] = useState<AppNotification[]>([]);
+    const [lidas, setLidas] = useState<Set<string>>(carregarLidas);
+    const [aberto, setAberto] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const buscar = () => getNotifications().then(setItens).catch(() => {});
+        buscar();
+        const id = window.setInterval(buscar, INTERVALO_MS);
+        return () => window.clearInterval(id);
+    }, []);
+
+    useEffect(() => {
+        const aoClicarFora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
+        document.addEventListener('mousedown', aoClicarFora);
+        return () => document.removeEventListener('mousedown', aoClicarFora);
+    }, []);
+
+    const naoLidas = itens.filter((n) => !lidas.has(n.id));
+
+    const marcarTodasLidas = () => {
+        const novas = new Set(lidas); itens.forEach((n) => novas.add(n.id));
+        setLidas(novas); salvarLidas(novas);
+    };
+
+    const clicarItem = (n: AppNotification) => {
+        if (!lidas.has(n.id)) { const novas = new Set(lidas).add(n.id); setLidas(novas); salvarLidas(novas); }
+        setAberto(false);
+        if (n.link) onNavigate(n.link);
+    };
+
+    return (
+        <div className="relative" ref={ref}>
+            <button onClick={() => setAberto((v) => !v)} aria-label={`Notificações${naoLidas.length ? ` (${naoLidas.length} não lida${naoLidas.length > 1 ? 's' : ''})` : ''}`}
+                className="relative hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
+                <IconBell className="h-5 w-5" />
+                {naoLidas.length > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                        {naoLidas.length > 9 ? '9+' : naoLidas.length}
+                    </span>
+                )}
+            </button>
+            {aberto && (
+                <div className="absolute right-0 top-full mt-2 w-80 max-w-[90vw] rounded-xl border border-gray-200 bg-white shadow-xl animate-slide-up">
+                    <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
+                        <p className="text-sm font-bold text-gray-900">Notificações</p>
+                        {naoLidas.length > 0 && (
+                            <button onClick={marcarTodasLidas} className="flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline">
+                                <IconCheck className="h-3.5 w-3.5" /> Marcar todas como lidas
+                            </button>
+                        )}
+                    </div>
+                    <div className="max-h-96 overflow-y-auto">
+                        {!itens.length ? (
+                            <p className="px-4 py-8 text-center text-sm text-gray-400">Nada por aqui.</p>
+                        ) : itens.map((n) => (
+                            <button key={n.id} onClick={() => clicarItem(n)}
+                                className={cn('flex w-full items-start gap-2.5 border-b border-gray-50 px-4 py-3 text-left hover:bg-gray-50', !lidas.has(n.id) && 'bg-sky-50/60')}>
+                                <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', corPonto[n.tipo])} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-sm font-semibold text-gray-900">{n.titulo}</span>
+                                    <span className="block text-xs text-gray-600 break-words">{n.mensagem}</span>
+                                    <span className="mt-0.5 block text-[11px] text-gray-400">{tempoRelativo(n.quando)}</span>
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
