@@ -2,11 +2,16 @@
  * Lista de compras sugerida.
  *
  * Para cada produto:
- *   consumo diário = o que saiu do estoque nos últimos N dias (entregas, já descontadas
- *                    as devoluções) ÷ N
- *   disponível     = físico − reservado (na unidade de estoque)
- *   precisa repor  = disponível ≤ ponto de reposição (do produto, ou o limite geral)
- *   comprar        = consumo diário × dias de cobertura − disponível  (mínimo: voltar ao ponto)
+ *   consumo diário  = o que saiu do estoque nos últimos N dias (entregas, já descontadas
+ *                     as devoluções) ÷ N
+ *   disponível      = físico − reservado (na unidade de estoque)
+ *   estoque mínimo  = do produto (reorderPoint) ou o limite geral do sistema
+ *   estoque ideal   = do produto (idealStock) ou, se vazio, o consumo dos dias de cobertura
+ *   precisa repor   = disponível ≤ estoque mínimo
+ *   comprar         = estoque ideal − disponível (nunca menos que voltar ao mínimo)
+ *
+ * Cada linha traz também TODOS os fornecedores que já venderam aquele item (do histórico de
+ * notas), para a tela agrupar a compra por fornecedor e gerar uma cotação por empresa.
  *
  * É uma SUGESTÃO para apoiar a compra, não uma ordem: quem compra ajusta.
  */
@@ -21,7 +26,7 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
     const desde = new Date(Date.now() - janelaDias * 86400000);
     const [produtos, pedidos, entradas] = await Promise.all([
         Product.find({ isActive: { $ne: false } })
-            .select('name description unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price reorderPoint category photo')
+            .select('name description unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price reorderPoint idealStock category photo barcode')
             .populate('category', 'name').lean(),
         // Saídas reais: pedidos entregues (ou antigos, baixados na aprovação) dentro da janela
         Order.find({ status: 'Autorizado', $or: [{ stockReleasedAt: { $gte: desde } }, { stockReleasedAt: null, authorizedAt: { $gte: desde } }] })
@@ -45,11 +50,26 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         }
     }
 
-    // Última compra de cada produto (fornecedor e preço) para ajudar a cotação
+    // Histórico de fornecedores por produto: quem já vendeu, quantas vezes, último preço e data.
+    // As notas vêm ordenadas da mais recente para a mais antiga, então o primeiro registro de
+    // cada fornecedor já é a compra mais recente dele.
+    const fornecedoresPorProduto = new Map();
     const ultimaCompra = new Map();
     for (const e of entradas) for (const i of e.items || []) {
         const id = String(i.productId);
         if (!ultimaCompra.has(id)) ultimaCompra.set(id, { data: e.issueDate, fornecedor: e.supplierId?.tradeName || e.supplierId?.name || '', preco: i.price });
+        if (!e.supplierId?._id) continue;
+        const fid = String(e.supplierId._id);
+        if (!fornecedoresPorProduto.has(id)) fornecedoresPorProduto.set(id, new Map());
+        const doProduto = fornecedoresPorProduto.get(id);
+        const ja = doProduto.get(fid);
+        if (ja) { ja.compras += 1; }
+        else {
+            doProduto.set(fid, {
+                supplierId: fid, nome: e.supplierId.tradeName || e.supplierId.name || 'Sem nome',
+                ultimoPreco: i.price || 0, ultimaCompra: e.issueDate, compras: 1,
+            });
+        }
     }
 
     const linhas = [];
@@ -60,33 +80,62 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         const disponivel = Math.max(0, fisico - (p.reservedUnits || 0) / tamanho);
         const consumo = Math.max(0, saidaEmEmbalagens.get(id) || 0);
         const consumoDiario = consumo / janelaDias;
-        const ponto = p.reorderPoint ?? limiteGeral;
-        const precisa = disponivel <= ponto;
+        const minimo = p.reorderPoint ?? limiteGeral;
+        const precisa = disponivel <= minimo;
         if (!precisa && !incluirTodos) continue;
 
-        const paraCobertura = consumoDiario * diasCobertura - disponivel;
-        const paraVoltarAoPonto = ponto - disponivel + (ponto > 0 ? 1 : 0);
-        const sugerido = Math.max(0, Math.ceil(Math.max(paraCobertura, paraVoltarAoPonto)));
+        // Estoque ideal: o definido no produto ou, sem ele, o consumo dos dias de cobertura
+        const idealProprio = p.idealStock != null;
+        const ideal = idealProprio ? p.idealStock : Math.max(minimo, consumoDiario * diasCobertura);
+        const paraOIdeal = ideal - disponivel;
+        const paraVoltarAoMinimo = minimo - disponivel + (minimo > 0 ? 1 : 0);
+        const sugerido = Math.max(0, Math.ceil(Math.max(paraOIdeal, paraVoltarAoMinimo)));
         const compra = ultimaCompra.get(id);
+        const fornecedores = [...(fornecedoresPorProduto.get(id)?.values() || [])]
+            .sort((a, b) => new Date(b.ultimaCompra) - new Date(a.ultimaCompra));
+        // Preço de referência: o do último fornecedor que vendeu o item
         const preco = compra?.preco ?? p.price ?? 0;
         linhas.push({
             productId: id, name: p.name, description: p.description, unit: p.unit,
             category: p.category?.name || 'Sem categoria', thumbUrl: p.photo?.thumbUrl || '',
+            barcode: p.barcode || '',
             disponivel: round(disponivel), reservado: round((p.reservedUnits || 0) / tamanho),
-            pontoReposicao: ponto, pontoProprio: p.reorderPoint != null,
+            estoqueMinimo: minimo, minimoProprio: p.reorderPoint != null,
+            estoqueIdeal: round(ideal), idealProprio,
+            pontoReposicao: minimo, pontoProprio: p.reorderPoint != null,   // nomes antigos, por compatibilidade
             consumoNoPeriodo: round(consumo), consumoDiario: round(consumoDiario, 3),
             diasRestantes: consumoDiario > 0 ? Math.floor(disponivel / consumoDiario) : null,
             sugerido, precoReferencia: round(preco), valorEstimado: round(sugerido * preco),
             ultimoFornecedor: compra?.fornecedor || '', ultimaCompra: compra?.data || null,
+            fornecedores,   // todos os que já venderam este item
             urgente: disponivel <= 0 || (consumoDiario > 0 && disponivel / consumoDiario < 7),
         });
     }
     linhas.sort((a, b) => Number(b.urgente) - Number(a.urgente) || (a.diasRestantes ?? 9999) - (b.diasRestantes ?? 9999) || a.name.localeCompare(b.name, 'pt-BR'));
+    // Agrupamento por fornecedor: cada um com os itens que ele já forneceu.
+    // Um item pode aparecer em mais de um fornecedor (a tela deixa escolher onde comprar).
+    const porFornecedor = new Map();
+    const semFornecedor = [];
+    for (const l of linhas) {
+        if (!l.fornecedores.length) { semFornecedor.push(l.productId); continue; }
+        for (const f of l.fornecedores) {
+            if (!porFornecedor.has(f.supplierId)) {
+                porFornecedor.set(f.supplierId, { supplierId: f.supplierId, nome: f.nome, itens: [], valorEstimado: 0, ultimaCompra: f.ultimaCompra });
+            }
+            const g = porFornecedor.get(f.supplierId);
+            g.itens.push({ productId: l.productId, sugerido: l.sugerido, preco: round(f.ultimoPreco), valor: round(l.sugerido * f.ultimoPreco), ultimaCompra: f.ultimaCompra, compras: f.compras });
+            g.valorEstimado = round(g.valorEstimado + l.sugerido * f.ultimoPreco);
+            if (new Date(f.ultimaCompra) > new Date(g.ultimaCompra)) g.ultimaCompra = f.ultimaCompra;
+        }
+    }
+
     return {
         parametros: { diasCobertura, janelaDias, limiteGeral },
         totalItens: linhas.length,
         valorTotal: round(linhas.reduce((s, l) => s + l.valorEstimado, 0)),
         linhas,
+        fornecedores: [...porFornecedor.values()].sort((a, b) => b.itens.length - a.itens.length || a.nome.localeCompare(b.nome, 'pt-BR')),
+        semFornecedor,   // itens que nunca foram comprados: precisam de cotação nova
     };
 };
 

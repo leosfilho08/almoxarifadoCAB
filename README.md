@@ -434,9 +434,19 @@ Exporta Excel (setores × meses) e PDF.
 ### Relatório mensal por e-mail
 No dia `REPORT_EMAIL_DAY` (padrão 1), a partir de `REPORT_EMAIL_HOUR` (padrão 8h), o servidor envia a `REPORT_EMAIL_TO` o resumo do mês anterior com a planilha de gasto por setor em anexo. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` no `backend/.env` (Google Workspace: `smtp.gmail.com`, porta 587 e **senha de app**). Sem isso, o envio fica desligado e nada mais é afetado. Se o servidor estava desligado no dia, envia assim que voltar. Em *Configurações*, o quadro mostra a situação e tem **Enviar teste**.
 
-### Ponto de reposição e lista de compras
-* No cadastro do produto, **Ponto de reposição** (opcional, na unidade de estoque): abaixo dele o produto aparece como estoque baixo. Vazio usa o limite geral.
-* *Relatórios → **Lista de compras***: produtos no ponto de reposição e a quantidade sugerida para cobrir N dias, pelo **consumo real** (saídas entregues menos devoluções, nos últimos 90 dias por padrão). Conta: `consumo diário × dias de cobertura − disponível`, nunca menos que o necessário para voltar ao ponto. Mostra quantos dias o estoque dura, o último fornecedor e o último preço; urgentes primeiro; exporta PDF e CSV.
+### Estoque mínimo, estoque ideal e lista de compras
+No cadastro do produto há dois campos opcionais, na unidade de estoque:
+* **Estoque mínimo** — abaixo dele o produto aparece como estoque baixo e entra na lista de compras. Vazio: usa o limite geral do sistema.
+* **Estoque ideal** — quanto se quer ter em casa depois da compra. Vazio: o sistema calcula pelo consumo dos dias de cobertura escolhidos na lista.
+
+*Relatórios → **Lista de compras*** mostra o que chegou ao mínimo e quanto comprar para alcançar o ideal, pelo **consumo real** (saídas entregues menos devoluções, 90 dias por padrão). A conta é `estoque ideal − disponível`, nunca menos que o necessário para voltar acima do mínimo. Também traz quantos dias o estoque ainda dura, e os urgentes (zerados ou que acabam em menos de 7 dias) aparecem primeiro.
+
+**Escolher o que comprar e de quem:**
+* cada item tem uma **marcação** (vem tudo marcado) e a **quantidade é editável** — os totais acompanham;
+* a coluna **Comprar de** lista **todos os fornecedores que já venderam aquele item**, com o último preço de cada um e quantas vezes forneceram; trocar o fornecedor muda o valor na hora;
+* itens **nunca comprados** aparecem como “cotar”, e o cabeçalho avisa quantos são;
+* a visão **Por fornecedor** agrupa a compra por empresa, com o total de cada uma — o PDF sai com **uma cotação por fornecedor**, pronta para enviar;
+* o Excel traz disponível, mínimo, ideal, consumo, quantidade, preço e fornecedor escolhido.
 
 ### Repetir pedido
 Em um pedido já atendido, **Repetir pedido** coloca os itens no carrinho, usando o cadastro atual e o **disponível de agora** (físico − reservado). O que precisou ser reduzido ou ficou de fora (sem estoque ou fora do catálogo) aparece num aviso.

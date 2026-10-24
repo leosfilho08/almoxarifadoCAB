@@ -26,6 +26,8 @@ export interface Product {
     isActive?: boolean;
     /** Ponto de reposição (na unidade de estoque); vazio = limite geral */
     reorderPoint?: number | null;
+    /** Estoque ideal: quanto se quer ter depois da compra; vazio = calcula pelo consumo */
+    idealStock?: number | null;
     /** Foto do produto (600×600) e miniatura (200×200) */
     photo?: { url?: string; thumbUrl?: string; source?: string; sizeKB?: number; updatedAt?: string };
     /** Reservado para pedidos autorizados não retirados (unidades básicas) */

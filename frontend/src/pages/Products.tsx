@@ -36,7 +36,8 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
     const [price, setPrice] = useState(product?.price || 0);
     const [barcode, setBarcode] = useState(product?.barcode || '');
     const [fotoPendente, setFotoPendente] = useState<any>(null);
-    const [reorderPoint, setReorderPoint] = useState<string>(product?.reorderPoint != null ? String(product.reorderPoint) : '');   // produto novo: foto sobe logo após criar
+    const [reorderPoint, setReorderPoint] = useState<string>(product?.reorderPoint != null ? String(product.reorderPoint) : '');
+    const [idealStock, setIdealStock] = useState<string>((product as any)?.idealStock != null ? String((product as any).idealStock) : '');
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
     const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
     const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
@@ -61,6 +62,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 price,
                 barcode: barcode.replace(/\D/g, ''),
                 reorderPoint: reorderPoint === '' ? null : Math.max(0, Number(reorderPoint) || 0),
+                idealStock: idealStock === '' ? null : Math.max(0, Number(idealStock) || 0),
                 // Retirada fracionada (ex.: pacote com 50 folhas)
                 fractionUnit: allowFraction ? fractionUnit.trim() : '',
                 unitsPerPack: allowFraction ? Math.max(2, Math.floor(unitsPerPack) || 2) : 1,
@@ -166,9 +168,14 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 onPending={setFotoPendente}
             />
 
-            <Input label={`Ponto de reposição (em ${unit || 'unidades'}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
-                onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder="Vazio = usa o limite geral"
-                hint="Abaixo deste saldo o produto aparece como estoque baixo e entra na lista de compras. Ex.: papel A4 = 20 pacotes; grampeador = 2." />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input label={`Estoque mínimo (em ${unit || 'unidades'}) — opcional`} type="number" min="0" step="1" value={reorderPoint}
+                    onChange={e => setReorderPoint(e.target.value)} disabled={isSaving} placeholder="Vazio = usa o limite geral"
+                    hint="Abaixo deste saldo o produto entra na lista de compras. Ex.: papel A4 = 20 pacotes." />
+                <Input label={`Estoque ideal (em ${unit || 'unidades'}) — opcional`} type="number" min="0" step="1" value={idealStock}
+                    onChange={e => setIdealStock(e.target.value)} disabled={isSaving} placeholder="Vazio = calcula pelo consumo"
+                    hint="Quanto se quer ter em casa depois da compra. Ex.: 60 pacotes." />
+            </div>
 
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />

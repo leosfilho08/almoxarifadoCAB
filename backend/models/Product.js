@@ -12,9 +12,12 @@ const productSchema = new mongoose.Schema({
     // Duplicados: pares confirmados como produtos diferentes, e destino de uma mesclagem
     distinctFrom: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     mergedInto: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
-    // Ponto de reposição: abaixo deste saldo (na unidade de estoque) o produto entra na lista de compras.
-    // Vazio = usa o limite geral do sistema.
+    // ESTOQUE MÍNIMO: abaixo deste saldo (na unidade de estoque) o produto entra na lista de
+    // compras. Vazio = usa o limite geral do sistema.
     reorderPoint: { type: Number, min: 0 },
+    // ESTOQUE IDEAL: quanto se quer ter em casa depois da compra. Vazio = o sistema calcula
+    // pelo consumo médio (dias de cobertura escolhidos na lista de compras).
+    idealStock: { type: Number, min: 0 },
     // Foto (600×600) e miniatura (200×200), já processadas no navegador
     photo: {
         url: { type: String, default: '' },

@@ -12,6 +12,7 @@ const productSchema = Joi.object({
     unit: Joi.string().required(),
     price: Joi.number().min(0).optional(),
     reorderPoint: Joi.number().min(0).allow(null, '').optional(),
+    idealStock: Joi.number().min(0).allow(null, '').optional(),
     barcode: Joi.string().allow('').max(20).optional(),
     fractionUnit: Joi.string().allow('').max(40).optional(),
     unitsPerPack: Joi.number().integer().min(1).max(100000).optional(),
