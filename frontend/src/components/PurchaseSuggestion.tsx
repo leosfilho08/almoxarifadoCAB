@@ -4,19 +4,24 @@ import { Card, CardHeader } from './ui/Card';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Badge } from './ui/Badge';
-import { EmptyState, Segmented, Spinner, StatCard } from './ui/Common';
-import { IconDownload, IconPrint, IconAlert, IconCart, IconBox, IconTruck } from './ui/Icons';
+import { EmptyState, Segmented, Spinner, StatCard, useDebounced } from './ui/Common';
+import { IconDownload, IconPrint, IconAlert, IconCart, IconBox, IconTruck, IconSearch, IconChevronDown } from './ui/Icons';
+import { Pagination, usePagination } from './ui/Pagination';
 import { getPurchaseSuggestion } from '../lib/api';
-import { brl, dateBR } from '../lib/format';
+import { brl, dateBR, normalize } from '../lib/format';
 import { printReport, downloadXLSX, htmlTable, escapeHtml } from '../lib/print';
 import { cn } from './ui/cn';
 
 type Visao = 'lista' | 'fornecedor';
+type Filtro = 'precisa' | 'todos' | 'marcados';
 
 /**
- * Lista de compras: o que chegou ao estoque mínimo e quanto comprar para alcançar o estoque ideal.
- * Dá para marcar os itens, ajustar a quantidade e escolher de qual fornecedor comprar cada um
- * (pelo histórico de quem já vendeu), gerando uma cotação por empresa.
+ * Lista de compras.
+ *
+ * Mostra o que chegou ao estoque mínimo, mas o administrador também pode BUSCAR qualquer
+ * produto do catálogo e incluir na compra. A aba "Por fornecedor" lista, para cada
+ * fornecedor, TODOS os produtos que ele já forneceu — com a última compra e quantas vezes —
+ * e permite marcar direto dali.
  */
 export const PurchaseSuggestion: React.FC = () => {
     const [dias, setDias] = useState(30);
@@ -25,19 +30,22 @@ export const PurchaseSuggestion: React.FC = () => {
     const [dados, setDados] = useState<any>(null);
     const [carregando, setCarregando] = useState(true);
     const [visao, setVisao] = useState<Visao>('lista');
+    const [filtro, setFiltro] = useState<Filtro>('precisa');
+    const [busca, setBusca] = useState('');
     const [marcados, setMarcados] = useState<Set<string>>(new Set());
     const [quantidades, setQuantidades] = useState<Record<string, number>>({});
-    /** De qual fornecedor comprar cada item (vazio = nunca foi comprado) */
     const [escolha, setEscolha] = useState<Record<string, string>>({});
+    const [abertos, setAbertos] = useState<Set<string>>(new Set());
+    const q = useDebounced(normalize(busca), 200);
 
     const carregar = () => {
         setCarregando(true);
-        getPurchaseSuggestion({ dias, janela, limite })
+        // todos=1: traz o catálogo inteiro, para a busca encontrar qualquer produto
+        getPurchaseSuggestion({ dias, janela, limite, todos: true })
             .then((r: any) => {
                 setDados(r);
-                // começa com tudo marcado, na quantidade sugerida e no fornecedor mais recente
-                setMarcados(new Set(r.linhas.map((l: any) => l.productId)));
-                setQuantidades(Object.fromEntries(r.linhas.map((l: any) => [l.productId, l.sugerido])));
+                // nada vem marcado: com centenas de itens, quem compra escolhe o que entra
+                setQuantidades(Object.fromEntries(r.linhas.map((l: any) => [l.productId, Math.max(1, l.sugerido)])));
                 setEscolha(Object.fromEntries(r.linhas.map((l: any) => [l.productId, l.fornecedores?.[0]?.supplierId || ''])));
             })
             .catch((e: any) => toast.error(e.message))
@@ -45,19 +53,47 @@ export const PurchaseSuggestion: React.FC = () => {
     };
     useEffect(() => { carregar(); }, []); // eslint-disable-line
 
-    const qtd = (l: any) => quantidades[l.productId] ?? l.sugerido;
+    const porId = useMemo(() => new Map<string, any>((dados?.linhas || []).map((l: any) => [l.productId, l])), [dados]);
+    const qtd = (l: any) => quantidades[l.productId] ?? Math.max(1, l.sugerido);
     const precoDe = (l: any) => {
         const f = (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId]);
         return f ? f.ultimoPreco : l.precoReferencia;
     };
+    const nomeFornecedor = (l: any) => (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId])?.nome || '';
+
     const selecionadas = useMemo(() => (dados?.linhas || []).filter((l: any) => marcados.has(l.productId)), [dados, marcados]);
     const totalSelecionado = useMemo(
         () => selecionadas.reduce((s: number, l: any) => s + qtd(l) * precoDe(l), 0),
         [selecionadas, quantidades, escolha], // eslint-disable-line
     );
 
-    /** Agrupa o que está marcado pelo fornecedor escolhido em cada item. */
-    const grupos = useMemo(() => {
+    /** Lista visível: filtro + busca por nome, categoria, descrição ou código de barras. */
+    const visiveis = useMemo(() => {
+        let base = dados?.linhas || [];
+        if (filtro === 'precisa') base = base.filter((l: any) => l.precisaRepor || marcados.has(l.productId));
+        else if (filtro === 'marcados') base = base.filter((l: any) => marcados.has(l.productId));
+        if (!q) return base;
+        return base.filter((l: any) => normalize(`${l.name} ${l.category} ${l.description || ''} ${l.barcode || ''}`).includes(q));
+    }, [dados, filtro, q, marcados]);
+    const pg = usePagination(visiveis, 25, `${filtro}|${q}`);
+
+    /** Todos os fornecedores com os produtos que já forneceram (venham ou não da lista). */
+    const fornecedores = useMemo(() => {
+        const lista = (dados?.fornecedores || []).map((g: any) => ({
+            ...g,
+            itens: g.itens.filter((i: any) => !q || normalize(`${i.nome}`).includes(q)),
+        }));
+        return q ? lista.filter((g: any) => g.itens.length || normalize(g.nome).includes(q)) : lista;
+    }, [dados, q]);
+
+    const alternar = (id: string) => setMarcados((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    const marcarVarios = (ids: string[], ligar: boolean) => setMarcados((p) => {
+        const n = new Set(p); ids.forEach((id) => (ligar ? n.add(id) : n.delete(id))); return n;
+    });
+    const alternarGrupo = (id: string) => setAbertos((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+    /** Compra agrupada pelo fornecedor escolhido em cada item marcado. */
+    const compraPorFornecedor = useMemo(() => {
         const mapa = new Map<string, { supplierId: string; nome: string; itens: any[]; total: number }>();
         for (const l of selecionadas) {
             const fid = escolha[l.productId] || '';
@@ -72,10 +108,6 @@ export const PurchaseSuggestion: React.FC = () => {
         return [...mapa.values()].sort((a, b) => (a.supplierId === 'sem' ? 1 : b.supplierId === 'sem' ? -1 : b.total - a.total));
     }, [selecionadas, escolha, quantidades]); // eslint-disable-line
 
-    const alternar = (id: string) => setMarcados((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-    const marcarTodos = (ligar: boolean) => setMarcados(ligar ? new Set((dados?.linhas || []).map((l: any) => l.productId)) : new Set());
-    const nomeFornecedor = (l: any) => (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId])?.nome || '';
-
     const cabecalho = ['Produto', 'Categoria', 'Unidade', 'Disponível', 'Estoque mínimo', 'Estoque ideal', 'Consumo no período', 'Dura (dias)', 'Comprar', 'Preço ref.', 'Valor', 'Fornecedor'];
     const exportarExcel = () => {
         if (!selecionadas.length) { toast.error('Marque ao menos um item.'); return; }
@@ -83,38 +115,39 @@ export const PurchaseSuggestion: React.FC = () => {
             selecionadas.map((l: any) => [l.name, l.category, l.unit, l.disponivel, l.estoqueMinimo, l.estoqueIdeal,
                 l.consumoNoPeriodo, l.diasRestantes ?? '', qtd(l), precoDe(l), Math.round(qtd(l) * precoDe(l) * 100) / 100, nomeFornecedor(l)]),
             ['', '', '', '', '', '', '', '', '', 'TOTAL', Math.round(totalSelecionado * 100) / 100, ''],
-            `Lista de compras — ${selecionadas.length} item(ns), cobertura de ${dias} dias`);
+            `Lista de compras — ${selecionadas.length} item(ns)`);
     };
 
-    /** PDF: lista única ou uma cotação por fornecedor. */
     const imprimir = () => {
         if (!selecionadas.length) { toast.error('Marque ao menos um item.'); return; }
         if (visao === 'lista') {
-            printReport('Lista de compras', `${selecionadas.length} item(ns) · cobertura de ${dias} dias · consumo dos últimos ${janela} dias`,
+            printReport('Lista de compras', `${selecionadas.length} item(ns) · total ${brl(totalSelecionado)}`,
                 ['Produto', 'Unid.', 'Disponível', 'Mínimo', 'Ideal', 'Comprar', 'Preço ref.', 'Valor', 'Fornecedor'],
                 selecionadas.map((l: any) => [l.name, l.unit, l.disponivel, l.estoqueMinimo, l.estoqueIdeal, qtd(l), brl(precoDe(l)), brl(qtd(l) * precoDe(l)), nomeFornecedor(l) || '—']),
                 { align: ['l', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'l'], landscape: true, footer: ['', '', '', '', '', '', 'TOTAL', brl(totalSelecionado), ''] });
             return;
         }
-        const blocos = grupos.map((g) => `<h2 style="margin:16px 0 4px">${escapeHtml(g.nome)} <span style="font-weight:normal;color:#6b7280">· ${g.itens.length} item(ns) · ${brl(g.total)}</span></h2>`
+        const blocos = compraPorFornecedor.map((g) => `<h2 style="margin:16px 0 4px">${escapeHtml(g.nome)} <span style="font-weight:normal;color:#6b7280">· ${g.itens.length} item(ns) · ${brl(g.total)}</span></h2>`
             + htmlTable(['Produto', 'Unid.', 'Comprar', 'Último preço', 'Valor', 'Última compra'],
                 g.itens.map((l: any) => {
                     const f = (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId]);
                     return [l.name, l.unit, qtd(l), f ? brl(f.ultimoPreco) : '—', brl(qtd(l) * precoDe(l)), f ? dateBR(f.ultimaCompra) : '—'];
                 }), { align: ['l', 'c', 'r', 'r', 'r', 'c'] })).join('');
-        printReport('Compras por fornecedor', `${selecionadas.length} item(ns) em ${grupos.length} fornecedor(es) · total ${brl(totalSelecionado)}`,
+        printReport('Compras por fornecedor', `${selecionadas.length} item(ns) em ${compraPorFornecedor.length} fornecedor(es) · total ${brl(totalSelecionado)}`,
             [], [], { before: blocos, landscape: false });
     };
 
     if (carregando && !dados) return <Spinner label="Calculando..." />;
     if (!dados) return null;
+    const idsVisiveis = visiveis.map((l: any) => l.productId);
+    const todosVisiveisMarcados = idsVisiveis.length > 0 && idsVisiveis.every((id: string) => marcados.has(id));
 
     return (
         <div className="space-y-5">
             <Card className="p-4 space-y-3">
                 <p className="text-sm text-gray-600">
-                    Produtos que chegaram ao <b>estoque mínimo</b>, e quanto comprar para alcançar o <b>estoque ideal</b> — os dois definidos no cadastro de cada produto.
-                    Sem eles, o sistema usa o mínimo geral e calcula o ideal pelo consumo. Marque o que vai comprar, ajuste a quantidade e escolha o fornecedor.
+                    Produtos que chegaram ao <b>estoque mínimo</b>, e quanto comprar para alcançar o <b>estoque ideal</b> (definidos no cadastro de cada produto).
+                    Use a <b>busca</b> para incluir qualquer outro produto na compra, mesmo que ainda não tenha chegado ao mínimo.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                     <Input label="Cobrir quantos dias" type="number" min="1" max="365" value={dias} onChange={(e) => setDias(Number(e.target.value) || 30)}
@@ -127,9 +160,9 @@ export const PurchaseSuggestion: React.FC = () => {
             </Card>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <StatCard title="Itens marcados" value={`${selecionadas.length} de ${dados.totalItens}`} description="No estoque mínimo" icon={<IconCart />} tone="amber" />
+                <StatCard title="Itens marcados" value={`${selecionadas.length}`} description={`${dados.totalPrecisando} no estoque mínimo · ${dados.totalItens} no catálogo`} icon={<IconCart />} tone="amber" />
                 <StatCard title="Urgentes" value={dados.linhas.filter((l: any) => l.urgente).length} description="Zerados ou acabam em menos de 7 dias" icon={<IconAlert />} tone="rose" />
-                <StatCard title="Valor da compra" value={brl(totalSelecionado)} description={`${grupos.length} fornecedor(es)`} icon={<IconBox />} tone="emerald" />
+                <StatCard title="Valor da compra" value={brl(totalSelecionado)} description={`${compraPorFornecedor.length} fornecedor(es)`} icon={<IconBox />} tone="emerald" />
             </div>
 
             <Card>
@@ -141,87 +174,158 @@ export const PurchaseSuggestion: React.FC = () => {
                         <Button size="sm" variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={imprimir}>PDF</Button>
                     </>} />
 
-                {!dados.linhas.length ? <EmptyState title="Nada para comprar agora" description="Nenhum produto chegou ao estoque mínimo." /> : visao === 'lista' ? (
-                    <div className="overflow-x-auto">
-                        <table className="table-base">
-                            <thead>
-                                <tr>
-                                    <th className="w-8">
-                                        <input type="checkbox" aria-label="Marcar todos os itens" className="h-4 w-4 accent-primary-600"
-                                            checked={marcados.size === dados.linhas.length} onChange={(e) => marcarTodos(e.target.checked)} />
-                                    </th>
-                                    <th>Produto</th><th className="!text-right">Disponível</th><th className="!text-right">Mínimo</th><th className="!text-right">Ideal</th>
-                                    <th className="!text-right">Dura</th><th className="!text-right">Comprar</th><th>Comprar de</th><th className="!text-right">Valor</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {dados.linhas.map((l: any) => (
-                                    <tr key={l.productId} className={cn(l.urgente && 'bg-rose-50/60', !marcados.has(l.productId) && 'opacity-50')}>
-                                        <td><input type="checkbox" aria-label={`Comprar ${l.name}`} className="h-4 w-4 accent-primary-600"
-                                            checked={marcados.has(l.productId)} onChange={() => alternar(l.productId)} /></td>
-                                        <td>
-                                            <div className="flex items-center gap-2">
-                                                <div className="h-9 w-9 shrink-0 overflow-hidden rounded border border-gray-200 bg-white">{l.thumbUrl && <img src={l.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />}</div>
-                                                <div className="min-w-0">
-                                                    <p className="font-semibold text-gray-900 break-words">{l.name} {l.urgente && <Badge variant="danger">Urgente</Badge>}</p>
-                                                    <p className="text-xs text-gray-500">{l.category} · {l.consumoNoPeriodo} em {janela}d ({l.consumoDiario}/dia)</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="text-right whitespace-nowrap">{l.disponivel} <span className="text-xs text-gray-500">{l.unit}</span></td>
-                                        <td className="text-right">{l.estoqueMinimo}{!l.minimoProprio && <span className="block text-[10px] text-gray-400">geral</span>}</td>
-                                        <td className="text-right">{l.estoqueIdeal}{!l.idealProprio && <span className="block text-[10px] text-gray-400">calculado</span>}</td>
-                                        <td className="text-right whitespace-nowrap">{l.diasRestantes == null ? '—' : `${l.diasRestantes} d`}</td>
-                                        <td className="text-right">
-                                            <input type="number" min="0" aria-label={`Quantidade de ${l.name}`} className="field !w-20 !py-1 text-right font-bold"
-                                                value={qtd(l)} onChange={(e) => setQuantidades({ ...quantidades, [l.productId]: Math.max(0, Number(e.target.value) || 0) })} />
-                                        </td>
-                                        <td>
-                                            {l.fornecedores?.length ? (
-                                                <select className="field !w-auto !py-1 text-xs" aria-label={`Fornecedor de ${l.name}`}
-                                                    value={escolha[l.productId] || ''} onChange={(e) => setEscolha({ ...escolha, [l.productId]: e.target.value })}>
-                                                    {l.fornecedores.map((f: any) => (
-                                                        <option key={f.supplierId} value={f.supplierId}>{f.nome} — {brl(f.ultimoPreco)} ({f.compras}×)</option>
-                                                    ))}
-                                                </select>
-                                            ) : <span className="text-xs font-semibold text-amber-700">cotar</span>}
-                                        </td>
-                                        <td className="text-right whitespace-nowrap">{brl(qtd(l) * precoDe(l))}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <div className="space-y-4 p-4">
-                        {!grupos.length ? <EmptyState title="Nenhum item marcado" description="Marque os itens na aba Lista." /> : grupos.map((g) => (
-                            <div key={g.supplierId} className="rounded-2xl border border-gray-200">
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 px-4 py-2.5">
-                                    <p className="flex items-center gap-2 font-bold text-gray-900">
-                                        <IconTruck className="h-4 w-4 text-gray-500" />{g.nome}
-                                        <Badge variant="secondary">{g.itens.length} item(ns)</Badge>
-                                    </p>
-                                    <p className="font-black text-primary-700">{brl(g.total)}</p>
-                                </div>
+                <div className="flex flex-col lg:flex-row lg:items-center gap-3 border-b border-gray-100 p-4">
+                    <Input containerClassName="flex-1" icon={<IconSearch />} value={busca} onChange={(e) => setBusca(e.target.value)}
+                        placeholder={visao === 'lista' ? 'Buscar produto por nome, categoria ou código de barras...' : 'Buscar fornecedor ou produto...'} />
+                    {visao === 'lista' && (
+                        <>
+                            <Segmented value={filtro} onChange={setFiltro} className="overflow-x-auto" options={[
+                                { value: 'precisa', label: `No mínimo (${dados.totalPrecisando})` },
+                                { value: 'todos', label: `Todos (${dados.totalItens})` },
+                                { value: 'marcados', label: `Marcados (${selecionadas.length})` },
+                            ]} />
+                            {selecionadas.length > 0 && <Button size="sm" variant="ghost" onClick={() => setMarcados(new Set())}>Limpar seleção</Button>}
+                        </>
+                    )}
+                </div>
+
+                {visao === 'lista' ? (
+                    !visiveis.length ? (
+                        <EmptyState title={q ? 'Nenhum produto encontrado' : 'Nada para comprar agora'}
+                            description={q ? 'Tente outro termo, ou use o filtro "Todos".' : 'Nenhum produto chegou ao estoque mínimo. Use a busca para incluir algum assim mesmo.'} />
+                    ) : (
+                        <>
+                            <div className="overflow-x-auto">
                                 <table className="table-base">
-                                    <thead><tr><th>Produto</th><th className="!text-right">Comprar</th><th className="!text-right">Último preço</th><th className="!text-right">Valor</th><th>Última compra</th></tr></thead>
+                                    <thead>
+                                        <tr>
+                                            <th className="w-8">
+                                                <input type="checkbox" aria-label="Marcar os itens desta página" className="h-4 w-4 accent-primary-600"
+                                                    checked={todosVisiveisMarcados} onChange={(e) => marcarVarios(pg.pageItems.map((l: any) => l.productId), e.target.checked)} />
+                                            </th>
+                                            <th>Produto</th><th className="!text-right">Disponível</th><th className="!text-right">Mínimo</th><th className="!text-right">Ideal</th>
+                                            <th className="!text-right">Dura</th><th className="!text-right">Comprar</th><th>Comprar de</th><th className="!text-right">Valor</th>
+                                        </tr>
+                                    </thead>
                                     <tbody>
-                                        {g.itens.map((l: any) => {
-                                            const f = (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId]);
-                                            return (
-                                                <tr key={l.productId}>
-                                                    <td className="font-semibold">{l.name}<span className="block text-xs font-normal text-gray-500">{l.category}</span></td>
-                                                    <td className="text-right whitespace-nowrap">{qtd(l)} <span className="text-xs text-gray-500">{l.unit}</span></td>
-                                                    <td className="text-right">{f ? brl(f.ultimoPreco) : '—'}</td>
-                                                    <td className="text-right font-semibold">{brl(qtd(l) * precoDe(l))}</td>
-                                                    <td className="text-xs text-gray-600">{f ? dateBR(f.ultimaCompra) : '—'}</td>
-                                                </tr>
-                                            );
-                                        })}
+                                        {pg.pageItems.map((l: any) => (
+                                            <tr key={l.productId} className={cn(l.urgente && 'bg-rose-50/60', marcados.has(l.productId) && 'bg-primary-50/70')}>
+                                                <td><input type="checkbox" aria-label={`Comprar ${l.name}`} className="h-4 w-4 accent-primary-600"
+                                                    checked={marcados.has(l.productId)} onChange={() => alternar(l.productId)} /></td>
+                                                <td>
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded border border-gray-200 bg-white">{l.thumbUrl && <img src={l.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />}</div>
+                                                        <div className="min-w-0">
+                                                            <p className="font-semibold text-gray-900 break-words">
+                                                                {l.name} {l.urgente && <Badge variant="danger">Urgente</Badge>}
+                                                                {!l.precisaRepor && <Badge variant="secondary">acima do mínimo</Badge>}
+                                                            </p>
+                                                            <p className="text-xs text-gray-500">{l.category} · {l.consumoNoPeriodo} em {janela}d ({l.consumoDiario}/dia)</p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="text-right whitespace-nowrap">{l.disponivel} <span className="text-xs text-gray-500">{l.unit}</span></td>
+                                                <td className="text-right">{l.estoqueMinimo}{!l.minimoProprio && <span className="block text-[10px] text-gray-400">geral</span>}</td>
+                                                <td className="text-right">{l.estoqueIdeal}{!l.idealProprio && <span className="block text-[10px] text-gray-400">calculado</span>}</td>
+                                                <td className="text-right whitespace-nowrap">{l.diasRestantes == null ? '—' : `${l.diasRestantes} d`}</td>
+                                                <td className="text-right">
+                                                    <input type="number" min="0" aria-label={`Quantidade de ${l.name}`} className="field !w-20 !py-1 text-right font-bold"
+                                                        value={qtd(l)} onChange={(e) => setQuantidades({ ...quantidades, [l.productId]: Math.max(0, Number(e.target.value) || 0) })} />
+                                                </td>
+                                                <td>
+                                                    {l.fornecedores?.length ? (
+                                                        <select className="field !w-auto !py-1 text-xs" aria-label={`Fornecedor de ${l.name}`}
+                                                            value={escolha[l.productId] || ''} onChange={(e) => setEscolha({ ...escolha, [l.productId]: e.target.value })}>
+                                                            {l.fornecedores.map((f: any) => (
+                                                                <option key={f.supplierId} value={f.supplierId}>{f.nome} — {brl(f.ultimoPreco)} ({f.compras}×)</option>
+                                                            ))}
+                                                        </select>
+                                                    ) : <span className="text-xs font-semibold text-amber-700">cotar</span>}
+                                                </td>
+                                                <td className="text-right whitespace-nowrap">{brl(qtd(l) * precoDe(l))}</td>
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>
-                        ))}
+                            <div className="border-t border-gray-100 px-4">
+                                <Pagination currentPage={pg.page} totalPages={pg.totalPages} onPageChange={pg.setPage} itemsPerPage={pg.perPage} totalItems={pg.total} />
+                            </div>
+                        </>
+                    )
+                ) : (
+                    <div className="space-y-3 p-4">
+                        {selecionadas.length > 0 && (
+                            <div className="rounded-xl border border-primary-200 bg-primary-50 p-3 text-sm text-primary-900">
+                                <b>Compra atual:</b> {selecionadas.length} item(ns) · {brl(totalSelecionado)} em {compraPorFornecedor.length} fornecedor(es).
+                                O PDF sai com uma cotação por fornecedor.
+                            </div>
+                        )}
+                        {!fornecedores.length ? <EmptyState title="Nenhum fornecedor" description="Nenhuma nota fiscal lançada ainda." /> : fornecedores.map((g: any) => {
+                            const aberto = abertos.has(g.supplierId) || !!q;
+                            const idsDoGrupo = g.itens.map((i: any) => i.productId);
+                            const marcadosNoGrupo = idsDoGrupo.filter((id: string) => marcados.has(id)).length;
+                            const totalDoGrupo = g.itens.filter((i: any) => marcados.has(i.productId))
+                                .reduce((s: number, i: any) => { const l = porId.get(i.productId); return s + (l ? qtd(l) * precoDe(l) : 0); }, 0);
+                            return (
+                                <div key={g.supplierId} className="rounded-2xl border border-gray-200">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 px-4 py-2.5">
+                                        <button type="button" onClick={() => alternarGrupo(g.supplierId)} className="flex min-w-0 items-center gap-2 text-left">
+                                            <IconChevronDown className={cn('h-4 w-4 shrink-0 text-gray-500 transition-transform', aberto && 'rotate-180')} />
+                                            <IconTruck className="h-4 w-4 shrink-0 text-gray-500" />
+                                            <span className="font-bold text-gray-900 break-words">{g.nome}</span>
+                                            <Badge variant="secondary">{g.itens.length} produto(s)</Badge>
+                                            {marcadosNoGrupo > 0 && <Badge variant="info">{marcadosNoGrupo} marcado(s)</Badge>}
+                                        </button>
+                                        <div className="flex items-center gap-2">
+                                            {totalDoGrupo > 0 && <span className="font-black text-primary-700">{brl(totalDoGrupo)}</span>}
+                                            <Button size="sm" variant="outline" onClick={() => marcarVarios(idsDoGrupo, marcadosNoGrupo < idsDoGrupo.length)}>
+                                                {marcadosNoGrupo < idsDoGrupo.length ? 'Marcar todos' : 'Desmarcar'}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    {aberto && (
+                                        <div className="overflow-x-auto">
+                                            <table className="table-base">
+                                                <thead><tr>
+                                                    <th className="w-8"></th><th>Produto</th><th className="!text-right">Em estoque</th><th className="!text-right">Já comprado</th>
+                                                    <th>Última compra</th><th className="!text-right">Último preço</th><th className="!text-right">Comprar</th><th className="!text-right">Valor</th>
+                                                </tr></thead>
+                                                <tbody>
+                                                    {g.itens.map((i: any) => {
+                                                        const l = porId.get(i.productId);
+                                                        const marcado = marcados.has(i.productId);
+                                                        return (
+                                                            <tr key={i.productId} className={cn(marcado && 'bg-primary-50/70')}>
+                                                                <td><input type="checkbox" aria-label={`Comprar ${i.nome} de ${g.nome}`} className="h-4 w-4 accent-primary-600"
+                                                                    checked={marcado} onChange={() => { alternar(i.productId); setEscolha((e) => ({ ...e, [i.productId]: g.supplierId })); }} /></td>
+                                                                <td>
+                                                                    <p className="font-semibold text-gray-900 break-words">
+                                                                        {i.nome} {i.precisaRepor && <Badge variant="warning">no mínimo</Badge>}
+                                                                    </p>
+                                                                    <p className="text-xs text-gray-500">{l?.category}</p>
+                                                                </td>
+                                                                <td className="text-right whitespace-nowrap">{i.disponivel} <span className="text-xs text-gray-500">{i.unidade}</span></td>
+                                                                <td className="text-right whitespace-nowrap">{i.quantidadeComprada} <span className="text-xs text-gray-500">em {i.compras} compra(s)</span></td>
+                                                                <td className="whitespace-nowrap text-sm">{dateBR(i.ultimaCompra)}</td>
+                                                                <td className="text-right">{brl(i.preco)}</td>
+                                                                <td className="text-right">
+                                                                    {marcado && l ? (
+                                                                        <input type="number" min="0" aria-label={`Quantidade de ${i.nome}`} className="field !w-20 !py-1 text-right font-bold"
+                                                                            value={qtd(l)} onChange={(e) => setQuantidades({ ...quantidades, [i.productId]: Math.max(0, Number(e.target.value) || 0) })} />
+                                                                    ) : <span className="text-xs text-gray-400">{i.sugerido || '—'}</span>}
+                                                                </td>
+                                                                <td className="text-right whitespace-nowrap">{marcado && l ? brl(qtd(l) * precoDe(l)) : '—'}</td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
             </Card>

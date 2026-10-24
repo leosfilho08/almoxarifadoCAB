@@ -63,11 +63,11 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         if (!fornecedoresPorProduto.has(id)) fornecedoresPorProduto.set(id, new Map());
         const doProduto = fornecedoresPorProduto.get(id);
         const ja = doProduto.get(fid);
-        if (ja) { ja.compras += 1; }
+        if (ja) { ja.compras += 1; ja.quantidadeComprada += i.quantity || 0; }
         else {
             doProduto.set(fid, {
                 supplierId: fid, nome: e.supplierId.tradeName || e.supplierId.name || 'Sem nome',
-                ultimoPreco: i.price || 0, ultimaCompra: e.issueDate, compras: 1,
+                ultimoPreco: i.price || 0, ultimaCompra: e.issueDate, compras: 1, quantidadeComprada: i.quantity || 0,
             });
         }
     }
@@ -82,7 +82,7 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         const consumoDiario = consumo / janelaDias;
         const minimo = p.reorderPoint ?? limiteGeral;
         const precisa = disponivel <= minimo;
-        if (!precisa && !incluirTodos) continue;
+        if (!precisa && !incluirTodos) continue;   // a tela pede todos (todos=1) e filtra lá
 
         // Estoque ideal: o definido no produto ou, sem ele, o consumo dos dias de cobertura
         const idealProprio = p.idealStock != null;
@@ -99,6 +99,7 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
             productId: id, name: p.name, description: p.description, unit: p.unit,
             category: p.category?.name || 'Sem categoria', thumbUrl: p.photo?.thumbUrl || '',
             barcode: p.barcode || '',
+            precisaRepor: precisa,
             disponivel: round(disponivel), reservado: round((p.reservedUnits || 0) / tamanho),
             estoqueMinimo: minimo, minimoProprio: p.reorderPoint != null,
             estoqueIdeal: round(ideal), idealProprio,
@@ -123,7 +124,11 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
                 porFornecedor.set(f.supplierId, { supplierId: f.supplierId, nome: f.nome, itens: [], valorEstimado: 0, ultimaCompra: f.ultimaCompra });
             }
             const g = porFornecedor.get(f.supplierId);
-            g.itens.push({ productId: l.productId, sugerido: l.sugerido, preco: round(f.ultimoPreco), valor: round(l.sugerido * f.ultimoPreco), ultimaCompra: f.ultimaCompra, compras: f.compras });
+            g.itens.push({
+                productId: l.productId, nome: l.name, unidade: l.unit, disponivel: l.disponivel, precisaRepor: l.precisaRepor,
+                sugerido: l.sugerido, preco: round(f.ultimoPreco), valor: round(l.sugerido * f.ultimoPreco),
+                ultimaCompra: f.ultimaCompra, compras: f.compras, quantidadeComprada: f.quantidadeComprada,
+            });
             g.valorEstimado = round(g.valorEstimado + l.sugerido * f.ultimoPreco);
             if (new Date(f.ultimaCompra) > new Date(g.ultimaCompra)) g.ultimaCompra = f.ultimaCompra;
         }
@@ -132,6 +137,7 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
     return {
         parametros: { diasCobertura, janelaDias, limiteGeral },
         totalItens: linhas.length,
+        totalPrecisando: linhas.filter((l) => l.precisaRepor).length,
         valorTotal: round(linhas.reduce((s, l) => s + l.valorEstimado, 0)),
         linhas,
         fornecedores: [...porFornecedor.values()].sort((a, b) => b.itens.length - a.itens.length || a.nome.localeCompare(b.nome, 'pt-BR')),

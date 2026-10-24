@@ -442,10 +442,12 @@ No cadastro do produto há dois campos opcionais, na unidade de estoque:
 *Relatórios → **Lista de compras*** mostra o que chegou ao mínimo e quanto comprar para alcançar o ideal, pelo **consumo real** (saídas entregues menos devoluções, 90 dias por padrão). A conta é `estoque ideal − disponível`, nunca menos que o necessário para voltar acima do mínimo. Também traz quantos dias o estoque ainda dura, e os urgentes (zerados ou que acabam em menos de 7 dias) aparecem primeiro.
 
 **Escolher o que comprar e de quem:**
-* cada item tem uma **marcação** (vem tudo marcado) e a **quantidade é editável** — os totais acompanham;
+* **nada vem marcado**: quem compra escolhe item a item (com centenas de produtos, marcar tudo não ajuda). A **quantidade é editável** e os totais acompanham;
+* **campo de busca** por nome, categoria, descrição ou código de barras, com três filtros: *No mínimo* (padrão), *Todos* (catálogo inteiro) e *Marcados*. Assim dá para **incluir na compra qualquer produto**, mesmo acima do mínimo — ele aparece com o selo "acima do mínimo";
+* a lista é paginada (25 por página);
 * a coluna **Comprar de** lista **todos os fornecedores que já venderam aquele item**, com o último preço de cada um e quantas vezes forneceram; trocar o fornecedor muda o valor na hora;
 * itens **nunca comprados** aparecem como “cotar”, e o cabeçalho avisa quantos são;
-* a visão **Por fornecedor** agrupa a compra por empresa, com o total de cada uma — o PDF sai com **uma cotação por fornecedor**, pronta para enviar;
+* a visão **Por fornecedor** lista **todos os fornecedores e, dentro de cada um, todos os produtos que ele já forneceu** — com estoque atual, quanto já foi comprado dele, em quantas compras, a data da última e o último preço. Dá para marcar item a item ou **Marcar todos** do fornecedor; marcar por ali já define aquele fornecedor como o escolhido. O PDF sai com **uma cotação por fornecedor**, pronta para enviar;
 * o Excel traz disponível, mínimo, ideal, consumo, quantidade, preço e fornecedor escolhido.
 
 ### Repetir pedido
