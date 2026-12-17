@@ -475,6 +475,15 @@ export const listPurchaseRequests = (status?: string): Promise<any[]> => apiFetc
 export const setPurchaseRequestStatus = (id: string, status: string, note = ''): Promise<any> => apiFetch(`/purchase-requests/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, note }) });
 export const saveSupplierLocation = (id: string, d: { address: string; latitude?: number | null; longitude?: number | null }): Promise<any> => apiFetch(`/suppliers/${id}/location`, { method: 'PATCH', body: JSON.stringify(d) });
 
+export interface EnderecosPendentes { semEndereco: number; comCnpj: number; semCnpj: number }
+export interface EnderecoResultado { id: string; nome: string; situacao: 'preenchido' | 'sem-endereco' | 'nao-encontrado'; endereco?: string; mensagem?: string }
+export interface EnderecosLote { resultados: EnderecoResultado[]; restantes: number; semCnpj: number; interrompido: string | null }
+/** Quantos fornecedores ativos estão sem endereço. */
+export const suppliersMissingAddress = (): Promise<EnderecosPendentes> => apiFetch('/suppliers/missing-address');
+/** Preenche pelo CNPJ o endereço de um lote de fornecedores sem endereço (a tela repete até acabar). */
+export const completeSupplierAddresses = (limite: number, ignorar: string[]): Promise<EnderecosLote> =>
+    apiFetch('/suppliers/complete-addresses', { method: 'POST', body: JSON.stringify({ limite, ignorar }) });
+
 export const listPurchaseOrders = (): Promise<any[]> => apiFetch('/purchase-orders');
 export const createPurchaseOrder = (d: any): Promise<any> => apiFetch('/purchase-orders', { method: 'POST', body: JSON.stringify(d) });
 export const updatePurchaseOrder = (id: string, d: any): Promise<any> => apiFetch(`/purchase-orders/${id}`, { method: 'PUT', body: JSON.stringify(d) });

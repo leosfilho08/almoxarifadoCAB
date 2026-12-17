@@ -29,6 +29,42 @@ router.get('/lookup-cnpj/:cnpj', requirePermission(PERMISSIONS.SUPPLIER_WRITE), 
     }
 });
 
+/**
+ * GET /suppliers/missing-address — quantos fornecedores ativos estão sem endereço (e quantos têm CNPJ para consultar).
+ */
+router.get('/missing-address', requirePermission(PERMISSIONS.SUPPLIER_WRITE), async (req, res, next) => {
+    try {
+        const { semEndereco, temCnpj } = require('../utils/completarEnderecos');
+        const todos = await require('../models/Supplier').find({}).select('cnpj address isActive').lean();
+        const faltando = todos.filter(semEndereco);
+        res.json({ semEndereco: faltando.length, comCnpj: faltando.filter(temCnpj).length, semCnpj: faltando.filter((f) => !temCnpj(f)).length });
+    } catch (error) { next(error); }
+});
+
+/**
+ * POST /suppliers/complete-addresses — preenche, pelo CNPJ, o endereço dos fornecedores que ainda não têm.
+ * Trabalha em lotes: a tela repete a chamada até `restantes` zerar, enviando em `ignorar` os que não deram certo.
+ */
+router.post('/complete-addresses', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(Joi.object({
+    limite: Joi.number().integer().min(1).max(15).default(8),
+    ignorar: Joi.array().items(Joi.string().max(40)).max(5000).default([]),
+})), async (req, res, next) => {
+    try {
+        const Supplier = require('../models/Supplier');
+        const { completarEnderecos } = require('../utils/completarEnderecos');
+        const fornecedores = await Supplier.find({}).select('name tradeName cnpj address isActive').lean();
+        const resumo = await completarEnderecos({
+            fornecedores, lookup: lookupCnpj, limite: req.body.limite, ignorar: req.body.ignorar,
+            salvar: (f, address) => Supplier.updateOne({ _id: f._id }, { $set: { address } }),
+        });
+        const preenchidos = resumo.resultados.filter((r) => r.situacao === 'preenchido');
+        if (preenchidos.length) {
+            require('../utils/audit').registrarAuditoria(req, { acao: 'alterar', entidade: 'fornecedor', descricao: `Endereço preenchido pelo CNPJ em ${preenchidos.length} fornecedor(es): ${preenchidos.map((r) => r.nome).join(', ').slice(0, 250)}` });
+        }
+        res.json(resumo);
+    } catch (error) { next(error); }
+});
+
 router.get('/', authenticateToken, supplierController.getAll);
 router.get('/:id', authenticateToken, supplierController.getById);
 

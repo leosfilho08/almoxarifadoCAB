@@ -597,6 +597,16 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Completar o endereço de todos os fornecedores de uma vez
+
+Na tela **Fornecedores**, o botão **Completar endereços (N)** mostra quantos fornecedores estão sem endereço e preenche o de cada um consultando o CNPJ (dados públicos da Receita, via BrasilAPI).
+
+- Só preenche fornecedor **ativo**, com **CNPJ completo** e **endereço vazio**. O que já foi digitado nunca é trocado.
+- Trabalha em lotes pequenos com uma pausa entre as consultas (a base pública limita o ritmo) e mostra o andamento. Dá para **Parar** e **Continuar** depois; o que já foi preenchido fica salvo.
+- Quem não tem CNPJ, ou cujo CNPJ a Receita não encontra, aparece na lista para ser preenchido à mão (edite o fornecedor ou use **Conferir no mapa**).
+- Precisa de **internet no servidor**. Sem internet (ou com o serviço fora do ar) a tela avisa e para, sem marcar nenhum fornecedor como "não encontrado".
+- Cada rodada fica registrada na auditoria.
+
 ### Novo visual (estilo C) com tema claro e tema escuro azul
 
 Toda a interface foi migrada para o estilo **C** escolhido no canvas de propostas: topo enxuto de uma linha, campos de 36 px com rótulo pequeno acima, cantos mais retos, sombras discretas, tabelas densas e botões de laranja do CAB.
