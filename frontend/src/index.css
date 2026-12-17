@@ -3,39 +3,48 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ───────────────────────── Paleta neutra (clara) ───────────────────────── */
+/* ───────────────────────── Estilo C · tema CLARO (cinza-zinco neutro) ───────────────────────── */
 :root {
   color-scheme: light;
-  --app-bg: 243 244 246;
+  --app-bg: 244 244 246;
   --surface: 255 255 255;
+  --shadow: 24 24 27;
+  --accent: 201 74 11;         /* laranja do CAB (texto branco por cima: 4,7:1) */
+  --on-accent: 255 255 255;
 
-  --gray-50: 249 250 251;  --gray-100: 243 244 246; --gray-200: 229 231 235; --gray-300: 209 213 219;
-  --gray-400: 156 163 175; --gray-500: 107 114 128; --gray-600: 75 85 99;    --gray-700: 55 65 81;
-  --gray-800: 31 41 55;    --gray-900: 17 24 39;    --gray-950: 3 7 18;
+  --gray-50: 250 250 250;  --gray-100: 244 244 245; --gray-200: 228 228 231; --gray-300: 212 212 216;
+  --gray-400: 138 138 148; --gray-500: 99 99 108;  --gray-600: 82 82 91;    --gray-700: 63 63 70;
+  --gray-800: 39 39 42;    --gray-900: 24 24 27;    --gray-950: 9 9 11;
 
-  --slate-50: 248 250 252;  --slate-100: 241 245 249; --slate-200: 226 232 240; --slate-300: 203 213 225;
-  --slate-400: 148 163 184; --slate-500: 100 116 139; --slate-600: 71 85 105;   --slate-700: 51 65 85;
-  --slate-800: 30 41 59;    --slate-900: 15 23 42;    --slate-950: 2 6 23;
+  --slate-50: 250 250 250;  --slate-100: 244 244 245; --slate-200: 228 228 231; --slate-300: 212 212 216;
+  --slate-400: 138 138 148; --slate-500: 99 99 108;  --slate-600: 82 82 91;    --slate-700: 63 63 70;
+  --slate-800: 39 39 42;    --slate-900: 24 24 27;    --slate-950: 9 9 11;
 }
 
-/* ───────────────────── Paleta neutra (escura, invertida) ────────────────── */
+/* ───────────── Estilo C · tema ESCURO em azul-marinho do colégio (escala invertida) ─────────────
+   Fundo #18243D, cartões #202F4D, bordas #3A4F77. Contrastes conferidos: texto 900 sobre cartão 13:1,
+   texto 500 sobre cartão 6:1, texto 400 (dicas) sobre cartão 4,5:1. */
 .dark {
   color-scheme: dark;
-  --app-bg: 11 17 29;
-  --surface: 20 27 41;
+  --app-bg: 24 36 61;
+  --surface: 32 47 77;
+  --shadow: 3 8 22;
+  --accent: 245 181 138;       /* laranja suave (texto escuro por cima) */
+  --on-accent: 42 21 7;
 
-  --gray-50: 26 35 52;     --gray-100: 32 43 62;    --gray-200: 45 57 77;    --gray-300: 62 75 96;
-  --gray-400: 110 124 146; --gray-500: 150 163 184; --gray-600: 180 191 206; --gray-700: 205 213 225;
-  --gray-800: 226 232 240; --gray-900: 241 245 249; --gray-950: 248 250 252;
+  --gray-50: 37 54 87;     --gray-100: 43 62 98;    --gray-200: 58 79 119;   --gray-300: 76 99 142;
+  --gray-400: 132 152 184; --gray-500: 158 176 204; --gray-600: 186 201 224; --gray-700: 208 220 238;
+  --gray-800: 228 236 248; --gray-900: 241 246 252; --gray-950: 249 251 255;
 
-  --slate-50: 26 35 52;     --slate-100: 32 43 62;    --slate-200: 45 57 77;    --slate-300: 62 75 96;
-  --slate-400: 110 124 146; --slate-500: 150 163 184; --slate-600: 180 191 206; --slate-700: 205 213 225;
-  --slate-800: 226 232 240; --slate-900: 241 245 249; --slate-950: 248 250 252;
+  --slate-50: 37 54 87;     --slate-100: 43 62 98;    --slate-200: 58 79 119;   --slate-300: 76 99 142;
+  --slate-400: 132 152 184; --slate-500: 158 176 204; --slate-600: 186 201 224; --slate-700: 208 220 238;
+  --slate-800: 228 236 248; --slate-900: 241 246 252; --slate-950: 249 251 255;
 }
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; }
-  body { font-family: 'Inter', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; }
+  body { font-family: 'IBM Plex Sans', Inter, system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+  code, kbd, samp { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   /* Transição suave ao trocar o tema (só cores, sem afetar performance de layout) */
   .theme-transition, .theme-transition * {
     transition: background-color .25s ease, border-color .25s ease, color .15s ease !important;
@@ -44,54 +53,54 @@
   .dark input[type='date']::-webkit-calendar-picker-indicator,
   .dark input[type='month']::-webkit-calendar-picker-indicator,
   .dark input[type='week']::-webkit-calendar-picker-indicator { filter: invert(0.85); }
-  :focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
 }
 
 @layer components {
-  .card { @apply bg-white rounded-2xl border border-gray-200/70 shadow-sm; }
-  /* Superfície translúcida (vidro): usa a cor de superfície do tema, então funciona no claro e no escuro */
-  .surface-glass { background: rgb(var(--surface) / .86); border: 1px solid rgb(var(--gray-200) / .75); box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 10px 28px -14px rgb(15 23 42 / .14); }
-  .dark .surface-glass { box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 12px 30px -14px rgb(0 0 0 / .55); }
-  /* Vidro com desfoque: só para o que flutua sobre o conteúdo (cabeçalho, janelas, menus) */
-  .glass-blur { -webkit-backdrop-filter: blur(16px) saturate(1.35); backdrop-filter: blur(16px) saturate(1.35); }
-  /* Brilho suave que acompanha o ponteiro (posição vem de --mx/--my, definida por useSpotlight) */
+  .card { @apply bg-white rounded-2xl border border-gray-200; }
+  /* Superfície do estilo C: plana, com borda de 1 px (sem vidro nem sombra pesada) */
+  .surface-glass { background: rgb(var(--surface)); border: 1px solid rgb(var(--gray-200)); box-shadow: 0 1px 2px rgb(var(--shadow) / .05); }
+  .dark .surface-glass { box-shadow: 0 1px 2px rgb(var(--shadow) / .35); }
+  /* Desfoque: só para o que flutua sobre o conteúdo (janelas, menus) */
+  .glass-blur { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  /* O brilho que seguia o ponteiro saiu do estilo C (mantido só por compatibilidade) */
   .spotlight { position: relative; }
-  .spotlight::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .25s ease;
-    background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(249 115 22 / .10), transparent 65%); }
-  .spotlight:hover::after { opacity: 1; }
-  .dark .spotlight::after { background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(251 146 60 / .12), transparent 65%); }
-  .lift { transition: transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s ease, border-color .25s ease; }
-  .lift:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(15 23 42 / .05), 0 18px 36px -16px rgb(234 88 12 / .30); border-color: rgb(249 115 22 / .35); }
-  .page-enter { animation: pageIn .38s cubic-bezier(.16,1,.3,1) both; }
-  .stagger > * { animation: pageIn .45s cubic-bezier(.16,1,.3,1) both; }
-  .stagger > *:nth-child(1) { animation-delay: .02s } .stagger > *:nth-child(2) { animation-delay: .05s } .stagger > *:nth-child(3) { animation-delay: .08s }
-  .stagger > *:nth-child(4) { animation-delay: .11s } .stagger > *:nth-child(5) { animation-delay: .14s } .stagger > *:nth-child(6) { animation-delay: .17s }
-  .stagger > *:nth-child(7) { animation-delay: .2s }  .stagger > *:nth-child(n+8) { animation-delay: .23s }
-  .field-label { @apply block text-sm font-semibold text-gray-700 mb-1; }
+  .spotlight::after { display: none; }
+  .lift { transition: border-color .15s ease, background-color .15s ease; }
+  .lift:hover { border-color: rgb(var(--accent) / .55); }
+  .page-enter { animation: pageIn .25s cubic-bezier(.16,1,.3,1) both; }
+  .stagger > * { animation: pageIn .3s cubic-bezier(.16,1,.3,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: .02s } .stagger > *:nth-child(2) { animation-delay: .04s } .stagger > *:nth-child(3) { animation-delay: .06s }
+  .stagger > *:nth-child(4) { animation-delay: .08s } .stagger > *:nth-child(5) { animation-delay: .1s }  .stagger > *:nth-child(6) { animation-delay: .12s }
+  .stagger > *:nth-child(n+7) { animation-delay: .14s }
+  /* Rótulo pequeno e discreto acima do campo (como no kit "Todos os campos" da opção C) */
+  .field-label { @apply block text-xs font-medium text-gray-600 mb-1; }
+  /* Campo de 36 px, borda de 1 px e anel de foco na cor de destaque */
   .field {
-    @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm
-           placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30
+    @apply block w-full h-9 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900
+           placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/25
            disabled:opacity-60 disabled:cursor-not-allowed;
   }
-  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide; }
+  textarea.field { @apply h-auto py-2; }
+  select.field { @apply pr-8; }
+  .dark .field { background-color: rgb(var(--gray-50)); }
+  .dark .field:focus { border-color: rgb(var(--accent)); --tw-ring-color: rgb(var(--accent) / .3); }
+  /* Atalhos de teclado (Ctrl K, Esc, Enter...) */
+  .kbd { @apply inline-flex items-center rounded border border-gray-300 bg-gray-100 px-1.5 text-[11px] leading-5 text-gray-600; font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+  .chip { @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold; }
   .table-base { @apply min-w-full divide-y divide-gray-200 text-sm; }
-  .table-base th { @apply px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 bg-gray-50; }
-  .table-base td { @apply px-4 py-3 text-gray-700; }
+  .table-base th { @apply px-4 py-2.5 text-left text-xs font-medium text-gray-500 bg-gray-50; }
+  .table-base td { @apply px-4 py-2.5 text-gray-700; }
   .table-base tbody tr { @apply hover:bg-gray-50 transition-colors; }
 }
 
-/* Fundo: degradês bem suaves da cor da marca (laranja), índigo e verde-água sobre o cinza do tema */
+/* Cabeçalhos de tabela sem caixa-alta (estilo C): vale mesmo quando a tela usa "uppercase" */
+table th.uppercase, .table-base th.uppercase { text-transform: none; letter-spacing: normal; font-size: .75rem; font-weight: 500; }
+.tracking-widest { letter-spacing: .05em; }
+.tracking-wider { letter-spacing: .03em; }
+
+/* Fundo liso (estilo C): sem degradês */
 .app-backdrop { position: relative; isolation: isolate; }
-.app-backdrop::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(56rem 38rem at 92% -8%, rgb(249 115 22 / .11), transparent 62%),
-    radial-gradient(46rem 34rem at -8% 22%, rgb(99 102 241 / .08), transparent 62%),
-    radial-gradient(40rem 30rem at 62% 112%, rgb(20 184 166 / .07), transparent 62%); }
-.dark .app-backdrop::before {
-  background:
-    radial-gradient(56rem 38rem at 92% -8%, rgb(249 115 22 / .14), transparent 62%),
-    radial-gradient(46rem 34rem at -8% 22%, rgb(99 102 241 / .13), transparent 62%),
-    radial-gradient(40rem 30rem at 62% 112%, rgb(20 184 166 / .09), transparent 62%); }
 /* Ilustração de produto sem foto: cor vem da categoria (--h), clara no tema claro e profunda no escuro */
 .ph-art { background: linear-gradient(135deg, hsl(var(--h) 85% 94%), hsl(calc(var(--h) + 40) 80% 88%)); }
 .ph-art-txt { color: hsl(var(--h) 55% 38% / .55); }
@@ -119,13 +128,10 @@
 .animate-scale-in { animation: scaleIn .2s cubic-bezier(.16,1,.3,1) both; }
 @keyframes scaleIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
 .glass { background: rgb(var(--surface) / .9); backdrop-filter: blur(10px); border: 1px solid rgb(var(--gray-200)); }
-.premium-shadow { box-shadow: 0 10px 25px -5px rgba(0,0,0,.05), 0 8px 10px -6px rgba(0,0,0,.04); }
-.gradient-blue   { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: #fff; }
-.gradient-indigo { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); color: #fff; }
-.gradient-slate  { background: linear-gradient(135deg, #9a3412 0%, #7c2d12 100%); color: #fff; }
-.gradient-red    { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); color: #fff; }
-.text-gradient { background-image: linear-gradient(135deg, #7c2d12 0%, #ea580c 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.dark .text-gradient { background-image: linear-gradient(135deg, #fdba74 0%, #fb923c 100%); }
+.premium-shadow { box-shadow: 0 2px 6px -1px rgb(var(--shadow) / .09); }
+.gradient-blue, .gradient-indigo, .gradient-slate { background: #c94a0b; color: #fff; }
+.gradient-red    { background: #b42318; color: #fff; }
+.text-gradient { color: rgb(var(--accent)); }
 .custom-scrollbar { scrollbar-width: thin; }
 
 /* Superfícies brancas no tema escuro */
@@ -133,6 +139,12 @@
 .dark .text-black { color: rgb(var(--gray-900)); }
 .dark .ring-black\/5, .dark .ring-black { --tw-ring-color: rgb(255 255 255 / .06); }
 .dark .shadow-sm, .dark .shadow, .dark .shadow-md, .dark .shadow-lg, .dark .shadow-xl, .dark .shadow-2xl { --tw-shadow-color: rgb(0 0 0 / .45); }
+
+/* Botão de destaque no tema escuro: laranja suave com texto escuro (estilo C) */
+.dark .bg-primary-600, .dark .bg-primary-700 { background-color: rgb(var(--accent)); }
+.dark .hover\:bg-primary-700:hover, .dark .hover\:bg-primary-800:hover { background-color: rgb(247 197 163); }
+.dark .bg-primary-600.text-white, .dark .bg-primary-700.text-white, .dark .bg-primary-600 > .text-white, .dark .bg-primary-700 > .text-white { color: rgb(var(--on-accent)); }
+.dark .border-primary-500, .dark .focus\:border-primary-500:focus { border-color: rgb(var(--accent)); }
 
 /* Área de impressão / etiquetas sempre em "papel branco" */
 .paper, .paper * { color-scheme: light; }

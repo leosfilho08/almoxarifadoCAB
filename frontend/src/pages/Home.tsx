@@ -98,7 +98,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-gray-900">Painel administrativo</h1>
+                <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-gray-900">Painel administrativo</h1>
                 <p className="text-sm text-gray-500">Visão geral do almoxarifado e patrimônio do Colégio Americano Batista.</p>
             </div>
 
@@ -195,15 +195,15 @@ const OperatorHome: React.FC<HomeProps> = ({ setActiveView, cartCount = 0 }) => 
 
     return (
         <div className="space-y-6">
-            <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 to-primary-800 dark:from-ink-800 dark:to-ink-900 dark:border dark:border-white/10 p-6 sm:p-8 text-white shadow-lg">
-                <p className="text-sm font-semibold text-white/80">{greeting()},</p>
-                <h1 className="text-2xl sm:text-3xl font-black">{user?.name?.split(' ')[0]} 👋</h1>
-                <p className="mt-2 max-w-xl text-white/85">Precisa de material? Monte seu pedido em poucos cliques. Enquanto o pedido estiver <b>pendente</b>, você ainda pode adicionar itens nele.</p>
+            <div className="overflow-hidden rounded-xl border border-gray-200 border-l-4 border-l-primary-600 bg-white p-5 sm:p-6 text-gray-900">
+                <p className="text-sm font-medium text-gray-500">{greeting()},</p>
+                <h1 className="text-xl sm:text-2xl font-semibold">{user?.name?.split(' ')[0]} 👋</h1>
+                <p className="mt-2 max-w-xl text-gray-600">Precisa de material? Monte seu pedido em poucos cliques. Enquanto o pedido estiver <b>pendente</b>, você ainda pode adicionar itens nele.</p>
                 <div className="mt-5 flex flex-wrap gap-3">
-                    <Button size="lg" className="bg-white text-primary-800 hover:bg-primary-50 dark:bg-primary-600 dark:text-white dark:hover:bg-primary-500" icon={<IconCart />} onClick={() => setActiveView('new-order')}>
+                    <Button size="lg" icon={<IconCart />} onClick={() => setActiveView('new-order')}>
                         {cartCount ? `Continuar pedido (${cartCount} ${cartCount === 1 ? 'item' : 'itens'})` : 'Fazer novo pedido'}
                     </Button>
-                    <Button size="lg" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={() => setActiveView('orders')}>Ver meus pedidos</Button>
+                    <Button size="lg" variant="outline" onClick={() => setActiveView('orders')}>Ver meus pedidos</Button>
                 </div>
             </div>
 
@@ -274,7 +274,7 @@ const ApproverHome: React.FC<HomeProps> = ({ setActiveView }) => {
         <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl md:text-3xl font-black tracking-tight text-gray-900">Aprovações</h1>
+                    <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-gray-900">Aprovações</h1>
                     <p className="text-sm text-gray-500">Olá, {user?.name?.split(' ')[0]}. Estes pedidos aguardam a sua decisão.</p>
                 </div>
                 {selecionados.size > 0 && (

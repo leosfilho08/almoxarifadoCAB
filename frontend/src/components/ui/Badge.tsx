@@ -14,5 +14,5 @@ const variants: Record<BadgeVariant, string> = {
 };
 
 export const Badge: React.FC<{ children: React.ReactNode; variant?: BadgeVariant; className?: string }> = ({ children, variant = 'secondary', className }) => (
-    <span className={cn('inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border whitespace-nowrap', variants[variant], className)}>{children}</span>
+    <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border whitespace-nowrap', variants[variant], className)}>{children}</span>
 );

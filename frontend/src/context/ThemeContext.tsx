@@ -11,7 +11,7 @@ const apply = (dark: boolean) => {
     const root = document.documentElement;
     root.classList.add('theme-transition');
     root.classList.toggle('dark', dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b111d' : '#9a3412');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#18243d' : '#ffffff');
     window.setTimeout(() => root.classList.remove('theme-transition'), 300);
 };
 

@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 const src = path.join(root, 'src');
 
 const FAM_BASE = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
-const palette = { ...Object.fromEntries(FAM_BASE.map((f) => [f, colors[f]])), primary: { 50: '#fff7ed', 100: '#ffedd5', 200: '#fed7aa', 300: '#fdba74', 400: '#fb923c', 500: '#f97316', 600: '#ea580c', 700: '#c2410c', 800: '#9a3412', 900: '#7c2d12', 950: '#431407' } };
+const palette = { ...Object.fromEntries(FAM_BASE.map((f) => [f, colors[f]])), primary: { 50: '#fff5ec', 100: '#ffe8d6', 200: '#fdcfab', 300: '#f9ac78', 400: '#f48d4b', 500: '#e7701f', 600: '#c94a0b', 700: '#a93d09', 800: '#873209', 900: '#6c290b', 950: '#3d1405' } };
 const FAMILIES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'primary'];
 
 const rgb = (hex) => { const h = hex.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' '); };

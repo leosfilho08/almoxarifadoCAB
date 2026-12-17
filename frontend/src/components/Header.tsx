@@ -6,11 +6,14 @@ import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { NotificationBell } from './NotificationBell';
 import logoWhite from '../logo-cab-white.png';
+import logoColor from '../logo-cab.png';
+import { CommandPalette, Comando } from './CommandPalette';
 import { ThemeToggle, ThemeSelector } from './ThemeToggle';
+import { useTheme } from '../context/ThemeContext';
 import { cn } from './ui/cn';
 import {
     IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
-    IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh,
+    IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh, IconSearch,
 } from './ui/Icons';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }
@@ -27,6 +30,8 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const [openGroup, setOpenGroup] = useState<string | null>(null);
     const [userMenu, setUserMenu] = useState(false);
     const [syncing, setSyncing] = useState(false);
+    const [paleta, setPaleta] = useState(false);
+    const { isDark, toggle: alternarTema } = useTheme();
     const navRef = useRef<HTMLDivElement>(null);
 
     const pode = (p: any) => hasPermission(user as any, p);
@@ -112,38 +117,61 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const go = (view: string) => { setActiveView(view); setMobileOpen(false); setOpenGroup(null); setUserMenu(false); window.scrollTo({ top: 0 }); };
     const groupActive = (g: NavGroup) => g.links.some((l) => l.view === activeView);
 
+    // Ctrl K (⌘ K no Mac) abre a paleta de comandos em qualquer tela
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaleta((v) => !v); }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
+
+    const comandos: Comando[] = useMemo(() => {
+        const telas: Comando[] = navVisivel.flatMap((e) => (isGroup(e) ? e.links.map((l) => ({ ...l, grupo: e.name })) : [{ ...e, grupo: 'Geral' }]))
+            .map((l) => ({ id: `ir-${l.view}`, titulo: l.name, grupo: l.grupo, icone: l.icon, executar: () => go(l.view) }));
+        const acoes: Comando[] = [
+            ...(permitido('purchase-requests') ? [{ id: 'acao-solicitar', titulo: 'Solicitar uma compra', grupo: 'Ações', icone: <IconCart className="h-4 w-4" />, executar: () => go('purchase-requests') }] : []),
+            { id: 'acao-tema', titulo: isDark ? 'Mudar para o tema claro' : 'Mudar para o tema escuro', grupo: 'Ações', icone: <IconSettings className="h-4 w-4" />, executar: alternarTema },
+            { id: 'acao-sync', titulo: 'Sincronizar dados agora', grupo: 'Ações', icone: <IconRefresh className="h-4 w-4" />, executar: () => { void doSync(); } },
+            { id: 'acao-senha', titulo: 'Alterar minha senha', grupo: 'Ações', icone: <IconUsers className="h-4 w-4" />, executar: () => setTrocandoSenha(true) },
+            { id: 'acao-sair', titulo: 'Sair do sistema', grupo: 'Ações', icone: <IconLogout className="h-4 w-4" />, executar: logout },
+        ];
+        return [...telas, ...acoes];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [navVisivel, isDark, user]);
+
     const doSync = async () => { setSyncing(true); await refresh(); setSyncing(false); };
 
-    const Badge = ({ n }: { n?: number }) => (n ? <span className="ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-black leading-5 text-amber-950 text-center">{n}</span> : null);
+    const Badge = ({ n }: { n?: number }) => (n ? <span className="ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-5 text-amber-950 text-center">{n}</span> : null);
+    const itemNav = (ativo: boolean) => cn('inline-flex items-center gap-1.5 rounded-md px-2.5 xl:px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
+        ativo ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900');
+    const botaoIcone = 'inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900';
 
     return (
-        <header ref={navRef} className="sticky top-0 z-50 glass-blur bg-gradient-to-r from-primary-900/90 via-primary-800/90 to-primary-700/85 dark:from-ink-950/85 dark:via-ink-900/85 dark:to-ink-900/80 border-b border-white/10 shadow-[0_10px_30px_-14px_rgb(0,0,0,.55)] print:hidden">
+        <header ref={navRef} className="sticky top-0 z-50 border-b border-gray-200 bg-white print:hidden">
             <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-                <div className="flex h-16 items-center justify-between gap-3">
-                    <button className="flex items-center gap-3 shrink-0" onClick={() => go('home')} aria-label="Ir para o início">
-                        <img src={logoWhite} alt="Colégio Americano Batista" className="h-10 w-auto" />
-                        <span className="hidden sm:flex lg:hidden 2xl:flex flex-col leading-none text-left">
-                            <span className="text-lg font-black tracking-tight text-white">GAP <span className="text-primary-200 dark:text-primary-400">CAB</span></span>
-                            <span className="text-[10px] font-semibold uppercase tracking-widest text-white/60">Almoxarifado · Patrimônio</span>
-                        </span>
+                <div className="flex h-14 items-center justify-between gap-3">
+                    <button className="flex items-center gap-2.5 shrink-0" onClick={() => go('home')} aria-label="Ir para o início">
+                        <img src={logoColor} alt="Colégio Americano Batista" className="h-9 w-auto dark:hidden" />
+                        <img src={logoWhite} alt="" aria-hidden="true" className="hidden h-9 w-auto dark:block" />
+                        <span className="hidden sm:block text-sm font-bold tracking-tight text-gray-900">GAP</span>
                     </button>
 
                     {/* Navegação desktop */}
-                    <nav className="hidden lg:flex items-center gap-1">
+                    <nav className="hidden lg:flex items-center gap-0.5" aria-label="Principal">
                         {navVisivel.map((entry) => isGroup(entry) ? (
                             <div key={entry.name} className="relative">
                                 <button onClick={() => setOpenGroup(openGroup === entry.name ? null : entry.name)} aria-expanded={openGroup === entry.name}
-                                    className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
-                                        groupActive(entry) || openGroup === entry.name ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white')}>
-                                    {entry.icon}{entry.name}
-                                    <IconChevronDown className={cn('h-4 w-4 transition-transform', openGroup === entry.name && 'rotate-180')} />
+                                    className={itemNav(groupActive(entry) || openGroup === entry.name)}>
+                                    {entry.name}
+                                    <IconChevronDown className={cn('h-3.5 w-3.5 text-gray-400 transition-transform', openGroup === entry.name && 'rotate-180')} />
                                 </button>
                                 {openGroup === entry.name && (
-                                    <div className="absolute left-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl animate-slide-up">
+                                    <div className="absolute left-0 mt-1.5 w-64 rounded-lg border border-gray-200 bg-white p-1 shadow-lg animate-slide-up">
                                         {entry.links.map((l) => (
                                             <button key={l.view} onClick={() => go(l.view)}
-                                                className={cn('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm',
-                                                    activeView === l.view ? 'bg-primary-50 font-semibold text-primary-700' : 'text-gray-700 hover:bg-gray-100')}>
+                                                className={cn('flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm',
+                                                    activeView === l.view ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-700 hover:bg-gray-100')}>
                                                 <span className="text-gray-400">{l.icon}</span>{l.name}
                                             </button>
                                         ))}
@@ -152,42 +180,46 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                             </div>
                         ) : (
                             <button key={entry.view} onClick={() => go(entry.view)}
-                                className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 xl:px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
-                                    activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white',
-                                    entry.view === 'new-order' && activeView !== 'new-order' && 'bg-white text-primary-800 hover:bg-primary-50 hover:text-primary-900 dark:bg-primary-600 dark:text-white')}>
-                                {entry.icon}{entry.name}<Badge n={entry.badge} />
+                                className={cn(itemNav(activeView === entry.view),
+                                    entry.view === 'new-order' && activeView !== 'new-order' && 'bg-primary-600 text-white hover:bg-primary-700 hover:text-white')}>
+                                {entry.name}<Badge n={entry.badge} />
                             </button>
                         ))}
                     </nav>
 
                     <div className="flex items-center gap-1">
+                        <button onClick={() => setPaleta(true)} aria-label="Buscar telas e ações (Ctrl K)" title="Buscar telas e ações (Ctrl K)"
+                            className="hidden xl:flex h-9 w-60 items-center gap-2 rounded-md border border-gray-300 bg-gray-50 px-2.5 text-left text-sm text-gray-500 hover:border-gray-400">
+                            <IconSearch className="h-4 w-4 shrink-0" /><span className="flex-1 truncate">Buscar telas e ações</span><span className="kbd">Ctrl K</span>
+                        </button>
+                        <button onClick={() => setPaleta(true)} aria-label="Buscar telas e ações" className={cn(botaoIcone, 'xl:hidden')}><IconSearch className="h-[18px] w-[18px]" /></button>
                         <button onClick={doSync} title={lastSync ? `Atualizado às ${lastSync.toLocaleTimeString('pt-BR')} — clique para sincronizar` : 'Sincronizar'}
-                            className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
-                            <IconRefresh className={cn('h-5 w-5', syncing && 'animate-spin')} />
+                            aria-label="Sincronizar" className={cn(botaoIcone, 'hidden sm:inline-flex')}>
+                            <IconRefresh className={cn('h-[18px] w-[18px]', syncing && 'animate-spin')} />
                         </button>
                         <NotificationBell onNavigate={go} />
                         <ThemeToggle />
                         <div className="relative hidden lg:block">
-                            <button onClick={() => setUserMenu(!userMenu)} className="ml-1 flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-white hover:bg-white/10">
-                                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 font-bold">{user?.name?.charAt(0).toUpperCase()}</span>
+                            <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="ml-1 flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-gray-800 hover:bg-gray-100">
+                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-100 text-sm font-semibold text-primary-800">{user?.name?.charAt(0).toUpperCase()}</span>
                                 <span className="hidden xl:block text-left leading-tight">
-                                    <span className="block max-w-[140px] truncate text-sm font-semibold">{user?.name}</span>
-                                    <span className="block text-[10px] font-bold uppercase tracking-widest text-white/60">{user?.role}</span>
+                                    <span className="block max-w-[140px] truncate text-sm font-medium">{user?.name}</span>
+                                    <span className="block text-[11px] text-gray-500">{user?.role}</span>
                                 </span>
-                                <IconChevronDown className="h-4 w-4 text-white/70" />
+                                <IconChevronDown className="h-3.5 w-3.5 text-gray-400" />
                             </button>
                             {userMenu && (
-                                <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl animate-slide-up">
-                                    <button onClick={() => { setTrocandoSenha(true); }} className="mb-3 w-full rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
-                                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">Aparência</p>
+                                <div className="absolute right-0 mt-1.5 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg animate-slide-up">
+                                    <button onClick={() => { setTrocandoSenha(true); }} className="mb-3 w-full rounded-md px-2 py-1.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-100">Alterar minha senha</button>
+                                    <p className="mb-2 text-xs font-medium text-gray-500">Aparência</p>
                                     <ThemeSelector />
-                                    <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
+                                    <button onClick={logout} className="mt-3 flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">
                                         <IconLogout className="h-4 w-4" /> Sair do sistema
                                     </button>
                                 </div>
                             )}
                         </div>
-                        <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-white hover:bg-white/10" aria-label="Menu">
+                        <button onClick={() => setMobileOpen(!mobileOpen)} className={cn(botaoIcone, 'lg:hidden h-10 w-10')} aria-label="Menu" aria-expanded={mobileOpen}>
                             {mobileOpen ? <IconX /> : <IconMenu />}
                         </button>
                     </div>
@@ -196,37 +228,38 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
 
             {/* Menu mobile */}
             {mobileOpen && (
-                <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-white/10 bg-primary-900 dark:bg-ink-950 px-3 pb-4 pt-2 animate-slide-up">
+                <div className="lg:hidden max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-gray-200 bg-white px-3 pb-4 pt-2 animate-slide-up">
                     {navVisivel.map((entry) => isGroup(entry) ? (
                         <div key={entry.name} className="mt-3">
-                            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/50">{entry.name}</p>
+                            <p className="px-3 pb-1 text-xs font-medium text-gray-500">{entry.name}</p>
                             <div className="grid grid-cols-2 gap-1">
                                 {entry.links.map((l) => (
-                                    <button key={l.view} onClick={() => go(l.view)} className={cn('flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium',
-                                        activeView === l.view ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10')}>{l.icon}{l.name}</button>
+                                    <button key={l.view} onClick={() => go(l.view)} className={cn('flex items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm',
+                                        activeView === l.view ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-700 hover:bg-gray-100')}><span className="text-gray-400">{l.icon}</span>{l.name}</button>
                                 ))}
                             </div>
                         </div>
                     ) : (
-                        <button key={entry.view} onClick={() => go(entry.view)} className={cn('flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-base font-semibold',
-                            activeView === entry.view ? 'bg-white/15 text-white' : 'text-white/85 hover:bg-white/10')}>
-                            {entry.icon}{entry.name}<Badge n={entry.badge} />
+                        <button key={entry.view} onClick={() => go(entry.view)} className={cn('flex w-full items-center gap-2 rounded-md px-3 py-3 text-left text-base font-medium',
+                            activeView === entry.view ? 'bg-gray-100 text-gray-900' : 'text-gray-800 hover:bg-gray-100')}>
+                            <span className="text-gray-400">{entry.icon}</span>{entry.name}<Badge n={entry.badge} />
                         </button>
                     ))}
-                    <div className="mt-4 rounded-xl bg-white p-3">
+                    <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
                         <div className="mb-3 flex items-center gap-3">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-700">{user?.name?.charAt(0).toUpperCase()}</span>
+                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-semibold text-primary-800">{user?.name?.charAt(0).toUpperCase()}</span>
                             <div><p className="font-semibold text-gray-900">{user?.name}</p><p className="text-xs text-gray-500">{user?.role}</p></div>
                         </div>
                         <ThemeSelector />
-                        <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-600">
+                        <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-red-200 px-3 py-2.5 text-sm font-medium text-red-600">
                             <IconLogout className="h-4 w-4" /> Sair do sistema
                         </button>
                     </div>
                 </div>
             )}
-        <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
-            </header>
+            <CommandPalette aberta={paleta} aoFechar={() => setPaleta(false)} comandos={comandos} />
+            <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
+        </header>
     );
 };
 

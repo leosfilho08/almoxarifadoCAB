@@ -34,8 +34,8 @@ const Layout: React.FC<LayoutProps> = ({ children, activeView, setActiveView }) 
     return (
     <div className="app-backdrop min-h-screen bg-app">
         <Header activeView={activeView} setActiveView={setActiveView} />
-        <main key={activeView} className="page-enter mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">{children}</main>
-        <footer className="py-6 text-center text-xs text-gray-400 print:hidden">GAP · Colégio Americano Batista — Gestão de Almoxarifado e Patrimônio</footer>
+        <main key={activeView} className="page-enter mx-auto max-w-7xl px-3 py-5 sm:px-6 lg:px-8">{children}</main>
+        <footer className="py-6 text-center text-xs text-gray-500 print:hidden">GAP · Colégio Americano Batista — Gestão de Almoxarifado e Patrimônio · <span className="kbd">Ctrl K</span> busca rápida</footer>
         <TrocaSenhaObrigatoria />
     </div>
     );

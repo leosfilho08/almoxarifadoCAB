@@ -30,21 +30,21 @@ const Login: React.FC = () => {
 
     return (
         <div className="min-h-screen grid lg:grid-cols-2 bg-app">
-            <div className="hidden lg:flex flex-col justify-between bg-gradient-to-br from-primary-700 via-primary-800 to-primary-950 dark:from-ink-900 dark:via-ink-950 dark:to-black p-12 text-white">
+            <div className="hidden lg:flex flex-col justify-between bg-ink-900 border-r border-white/10 p-12 text-white">
                 <div className="flex items-center gap-3 text-sm font-semibold text-white/80">GAP · Colégio Americano Batista</div>
                 <div>
-                    <h1 className="text-4xl font-black leading-tight">Gestão de Almoxarifado<br />e Patrimônio</h1>
+                    <h1 className="text-3xl font-semibold leading-tight">Gestão de Almoxarifado<br />e Patrimônio</h1>
                     <p className="mt-4 max-w-md text-white/75">Pedidos de material, controle de estoque, notas fiscais, etiquetas e inventário patrimonial em um só lugar.</p>
                 </div>
                 <p className="text-xs text-white/50">Rua Dom Bosco, 1308 — Boa Vista, Recife/PE</p>
             </div>
 
             <div className="relative flex items-center justify-center px-4 py-12">
-                <div className="absolute right-4 top-4 rounded-lg bg-primary-700 dark:bg-transparent"><ThemeToggle /></div>
+                <div className="absolute right-4 top-4"><ThemeToggle /></div>
                 <div className="w-full max-w-sm">
                     <div className="text-center mb-8">
                         <img src={logoCAB} alt="Colégio Americano Batista" className="mx-auto h-28 w-auto" />
-                        <h2 className="mt-6 text-2xl font-black tracking-tight text-gray-900">Acesse sua conta</h2>
+                        <h2 className="mt-6 text-xl font-semibold tracking-tight text-gray-900">Acesse sua conta</h2>
                         <p className="mt-1 text-sm text-gray-500">Use as credenciais fornecidas pelo administrador.</p>
                     </div>
                     <form onSubmit={handleSubmit} className="card p-6 space-y-5">

@@ -78,7 +78,7 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
     return (
         <div className="relative" ref={ref}>
             <button onClick={() => setAberto((v) => !v)} aria-label={`Notificações${naoLidas.length ? ` (${naoLidas.length} não lida${naoLidas.length > 1 ? 's' : ''})` : ''}`}
-                className="relative hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/85 hover:bg-white/10 hover:text-white">
+                className="relative hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900">
                 <IconBell className="h-5 w-5" />
                 {naoLidas.length > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">

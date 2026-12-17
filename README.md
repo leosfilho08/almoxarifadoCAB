@@ -597,6 +597,16 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Novo visual (estilo C) com tema claro e tema escuro azul
+
+Toda a interface foi migrada para o estilo **C** escolhido no canvas de propostas: topo enxuto de uma linha, campos de 36 px com rótulo pequeno acima, cantos mais retos, sombras discretas, tabelas densas e botões de laranja do CAB.
+
+- **Dois temas**: *claro* (cinza neutro) e *escuro* em **azul-marinho do colégio** (fundo `#18243D`, cartões `#202F4D`, destaque em laranja suave). Troque pelo ícone de sol/lua no topo ou em *Aparência* no menu do usuário (Claro, Escuro ou **Sistema**, que acompanha o computador). A escolha fica gravada no navegador.
+- **Paleta de comandos (`Ctrl K`, ou `⌘ K` no Mac)**: abre uma busca de telas e ações em qualquer lugar do sistema. Digite parte do nome (sem precisar de acento), use `↑` `↓` e `Enter`; `Esc` fecha. Só aparecem as telas que o seu perfil pode abrir. Também tem atalhos para solicitar compra, trocar o tema, sincronizar e sair.
+- **Onde ficam as cores**: `frontend/src/index.css` (variáveis `--gray-*`, `--surface`, `--accent` nos blocos `:root` e `.dark`) e `frontend/tailwind.config.js` (laranja `primary`, raios e sombras). Para ajustar o tom do azul do tema escuro, mude só as variáveis do bloco `.dark`.
+- Contraste conferido (texto sobre cartão ≥ 4,5:1 nos dois temas). Etiquetas de impressão e documentos continuam sempre em papel branco.
+- Sem dependências novas: a fonte (IBM Plex Sans/Mono) vem do Google Fonts como a anterior; sem internet, o sistema usa a fonte padrão do computador.
+
 ### Solicitações de compra e roteiro de compras (Google Maps / Waze)
 
 **Solicitar compra** (menu *Almoxarifado › Solicitações de compra*; para o solicitante, *Solicitar compra*): qualquer usuário que pode fazer pedidos pede um item que o estoque não tem.
