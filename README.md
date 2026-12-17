@@ -597,6 +597,12 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Botões e lista de compras no padrão do novo visual
+
+- Entradas de materiais: **Importar XML**, **Cupom fiscal (QR Code)** e **Compra rápida** agora são botões de contorno e **Entrada manual** é o botão principal (laranja no claro, laranja suave no escuro). A explicação de cada um aparece ao passar o mouse.
+- Botões "Cancelar/Fechar/Voltar" das janelas de entrada, produtos e importação de XML perderam as cores forçadas e seguem o tema claro/escuro.
+- Relatórios › Lista de compras: colunas **Mínimo/Ideal** e **Dura** foram juntadas em outras colunas, o painel do roteiro ficou mais estreito e o fornecedor tem largura fixa, então a tabela não precisa mais de rolagem lateral em tela de notebook.
+
 ### Completar o endereço de todos os fornecedores de uma vez
 
 Na tela **Fornecedores**, o botão **Completar endereços (N)** mostra quantos fornecedores estão sem endereço e preenche o de cada um consultando o CNPJ (dados públicos da Receita, via BrasilAPI).

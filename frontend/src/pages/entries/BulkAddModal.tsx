@@ -110,7 +110,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, ava
 
     const footer = (
         <div className="flex justify-end space-x-2">
-            <Button variant="secondary" onClick={onClose} className="!bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0 font-bold rounded-xl">Cancelar</Button>
+            <Button variant="secondary" onClick={onClose} >Cancelar</Button>
             <Button onClick={handleAddClick} disabled={Object.keys(selectedItems).length === 0}>
                 Adicionar Selecionados ({Object.keys(selectedItems).length})
             </Button>

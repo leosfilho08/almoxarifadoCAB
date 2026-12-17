@@ -24,7 +24,7 @@ import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { UNITS_OF_MEASURE } from '../constants';
 import { PageHeader } from '../components/ui/Common';
-import { IconFile } from '../components/ui/Icons';
+import { IconFile, IconUpload, IconCamera, IconCart, IconPlus } from '../components/ui/Icons';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './entries/icons';
 import { PaginatedEntryItemsTable } from './entries/EntryItemsTable';
@@ -331,64 +331,24 @@ const ProductEntries: React.FC = () => {
                 </Card>
             )}
             <Card className="overflow-hidden">
-                <div className="px-4 py-3 sm:px-5 flex flex-col lg:flex-row justify-end items-stretch lg:items-center gap-3 border-b border-gray-100">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleImportXML}
-                            multiple
-                            accept=".xml"
-                            className="hidden"
-                        />
-                        <Button 
-                            onClick={() => fileInputRef.current?.click()} 
-                            disabled={isImporting}
-                            className="w-full lg:w-auto bg-orange-100 !text-orange-700 hover:bg-orange-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
-                        >
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">
-                                    {isImporting ? 'Processando...' : 'Importação Digital'}
-                                </span>
-                                <span className="text-sm font-black flex items-center gap-1.5 whitespace-nowrap">
-                                    {isImporting ? (
-                                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-400 border-t-slate-800"></div>
-                                    ) : (
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                    )}
-                                    {isImporting ? 'Processando...' : lote && lote.total > 1 ? `Importando ${lote.atual} de ${lote.total}` : 'Importar XML (um ou vários)'}
-                                </span>
-                            </div>
-                        </Button>
-
-                        <Button
-                            onClick={() => setShowCupom(true)}
-                            disabled={isImporting}
-                            data-testid="abrir-cupom"
-                            className="w-full lg:w-auto bg-sky-100 !text-sky-700 hover:bg-sky-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
-                        >
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Cupom fiscal (NFC-e)</span>
-                                <span className="text-sm font-black whitespace-nowrap">Itens pelo QR Code</span>
-                            </div>
-                        </Button>
-
-                        <Button onClick={() => openAddForm(true)} data-testid="btn-compra-rapida" className="w-full lg:w-auto bg-amber-500 text-white hover:bg-amber-600 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Já dá baixa no setor</span>
-                                <span className="text-sm font-black whitespace-nowrap">⚡ Compra rápida</span>
-                            </div>
-                        </Button>
-
-                        <Button onClick={() => openAddForm(false)} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
-                            <div className="flex flex-col items-center">
-                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar nova</span>
-                                <span className="text-sm font-black whitespace-nowrap">+ Entrada manual</span>
-                            </div>
-                        </Button>
-                    </div>
+                <div className="px-4 py-3 sm:px-5 flex flex-wrap items-center justify-end gap-2 border-b border-gray-200">
+                    <input type="file" ref={fileInputRef} onChange={handleImportXML} multiple accept=".xml" className="hidden" />
+                    {/* Estilo C: ações secundárias em contorno e UMA ação principal em destaque (a explicação de cada uma fica no "title") */}
+                    <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isImporting} loading={isImporting}
+                        title="Importação digital: lê o arquivo XML da nota (um ou vários de uma vez)" icon={isImporting ? undefined : <IconUpload className="h-4 w-4" />}>
+                        {isImporting ? 'Processando...' : lote && lote.total > 1 ? `Importando ${lote.atual} de ${lote.total}` : 'Importar XML'}
+                    </Button>
+                    <Button variant="outline" onClick={() => setShowCupom(true)} disabled={isImporting} data-testid="abrir-cupom" icon={<IconCamera className="h-4 w-4" />}
+                        title="Cupom fiscal (NFC-e): traz os itens lendo o QR Code">
+                        Cupom fiscal (QR Code)
+                    </Button>
+                    <Button variant="outline" onClick={() => openAddForm(true)} data-testid="btn-compra-rapida" icon={<IconCart className="h-4 w-4" />}
+                        title="Compra rápida: a mercadoria já dá baixa direto no setor que pediu">
+                        Compra rápida
+                    </Button>
+                    <Button onClick={() => openAddForm(false)} icon={<IconPlus className="h-4 w-4" />} title="Registrar uma nova entrada digitando os dados da nota">
+                        Entrada manual
+                    </Button>
                 </div>
 
                 {/* Área de Filtros */}

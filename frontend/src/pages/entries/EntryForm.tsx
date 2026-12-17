@@ -593,10 +593,10 @@ export const ProductEntryForm: React.FC<{
                                     <span className="hidden lg:flex items-center text-[10px] font-extrabold text-gray-500 uppercase tracking-tight mr-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">
                                         {availableProducts.length} produtos disponíveis
                                     </span>
-                                    <Button type="button" variant="secondary" className="!py-1.5 !px-3 text-xs !bg-white !text-slate-700 border border-slate-200 shadow-sm hover:!bg-slate-50 transition-all font-bold" onClick={() => setIsBulkAddModalOpen(true)}>
+                                    <Button type="button" variant="secondary" className="text-xs border border-slate-200" onClick={() => setIsBulkAddModalOpen(true)}>
                                          Adição em Lote
                                     </Button>
-                                    <Button type="button" variant="secondary" className="!py-1.5 !px-3 text-xs !bg-white !text-slate-700 border border-slate-200 shadow-sm hover:!bg-slate-50 transition-all font-bold" onClick={() => setShowNewProductForm(true)}>
+                                    <Button type="button" variant="secondary" className="text-xs border border-slate-200" onClick={() => setShowNewProductForm(true)}>
                                          Cadastrar Novo
                                     </Button>
                                 </div>
@@ -792,7 +792,7 @@ export const ProductEntryForm: React.FC<{
                             : <span className="text-xs font-bold text-amber-700">{conferencia.acimaDoDocumento ? 'sobram' : 'faltam'} {Math.abs(conferencia.diferenca).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} para o documento ({Number(documentTotal).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})</span>)}
                     </div>
                     <div className="flex gap-3">
-                    <Button type="button" variant="secondary" onClick={cancelar} disabled={isSaving} className="px-8 py-3 text-sm font-bold shadow-sm rounded-xl !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0">{entry ? 'Cancelar' : 'Sair (guardar rascunho)'}</Button>
+                    <Button type="button" variant="secondary" onClick={cancelar} disabled={isSaving} className="text-sm">{entry ? 'Cancelar' : 'Sair (guardar rascunho)'}</Button>
                     <Button type="submit" disabled={isSaving} className="px-10 py-3 text-base font-extrabold shadow-md rounded-xl active:scale-95 transition-transform">{isSaving ? 'Salvando...' : rapida ? 'Confirmar compra rápida' : 'Confirmar e Salvar Entrada'}</Button>
                     </div>
                 </div>

@@ -178,7 +178,7 @@ export const QuickProductForm: React.FC<{
             </div>
 
             <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-gray-100 mt-4">
-                <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving} className="sm:w-auto w-full !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0 font-bold rounded-xl">Cancelar</Button>
+                <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving} className="sm:w-auto w-full">Cancelar</Button>
                 <Button 
                     type="button" 
                     variant="secondary" 

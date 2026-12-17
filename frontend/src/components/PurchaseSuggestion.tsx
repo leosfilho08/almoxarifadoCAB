@@ -202,7 +202,7 @@ export const PurchaseSuggestion: React.FC = () => {
             <SolicitacoesNaLista linhas={dados.linhas} marcados={marcados}
                 onIncluir={(productId, quantidade) => { setMarcados((p) => new Set(p).add(productId)); setQuantidades((q) => ({ ...q, [productId]: quantidade })); setFiltro('marcados'); }} />
 
-            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
             <Card>
                 <CardHeader title="O que comprar"
                     subtitle={dados.semFornecedor?.length ? `${dados.semFornecedor.length} item(ns) nunca foram comprados — precisam de cotação nova` : undefined}
@@ -235,15 +235,15 @@ export const PurchaseSuggestion: React.FC = () => {
                     ) : (
                         <>
                             <div className="overflow-x-auto">
-                                <table className="table-base">
+                                <table className="table-base [&_td]:!px-2.5 [&_th]:!px-2.5" data-testid="tabela-lista-compras">
                                     <thead>
                                         <tr>
                                             <th className="w-8">
                                                 <input type="checkbox" aria-label="Marcar os itens desta página" className="h-4 w-4 accent-primary-600"
                                                     checked={todosVisiveisMarcados} onChange={(e) => marcarVarios(pg.pageItems.map((l: any) => l.productId), e.target.checked)} />
                                             </th>
-                                            <th>Produto</th><th className="!text-right">Disponível</th><th className="!text-right">Mínimo</th><th className="!text-right">Ideal</th>
-                                            <th className="!text-right">Dura</th><th className="!text-right">Comprar</th><th>Comprar de</th><th className="!text-right">Valor</th>
+                                            <th>Produto</th><th className="!text-right">Disponível</th><th className="!text-right">Mín. / ideal</th>
+                                            <th className="!text-right">Comprar</th><th>Comprar de</th><th className="!text-right">Valor</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -254,8 +254,8 @@ export const PurchaseSuggestion: React.FC = () => {
                                                 <td>
                                                     <div className="flex items-center gap-2">
                                                         <div className="h-9 w-9 shrink-0 overflow-hidden rounded border border-gray-200 bg-white">{l.thumbUrl && <img src={l.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />}</div>
-                                                        <div className="min-w-[11rem]">
-                                                            <p className="font-semibold text-gray-900 break-words">
+                                                        <div className="min-w-[12rem] max-w-[22rem]">
+                                                            <p className="font-semibold text-gray-900 break-words [overflow-wrap:anywhere]">
                                                                 {l.name} {l.urgente && <Badge variant="danger">Urgente</Badge>}
                                                                 {!l.precisaRepor && <Badge variant="secondary">acima do mínimo</Badge>}
                                                             </p>
@@ -263,17 +263,17 @@ export const PurchaseSuggestion: React.FC = () => {
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="text-right whitespace-nowrap">{l.disponivel} <span className="text-xs text-gray-500">{l.unit}</span></td>
-                                                <td className="text-right">{l.estoqueMinimo}{!l.minimoProprio && <span className="block text-[10px] text-gray-400">{l.motivo === 'consumo' ? 'automático' : l.motivo === 'geral' ? 'geral' : 'sem base'}</span>}</td>
-                                                <td className="text-right">{l.estoqueIdeal}{!l.idealProprio && <span className="block text-[10px] text-gray-400">calculado</span>}</td>
-                                                <td className="text-right whitespace-nowrap">{l.diasRestantes == null ? '—' : `${l.diasRestantes} d`}</td>
+                                                <td className="text-right whitespace-nowrap">{l.disponivel} <span className="text-xs text-gray-500">{l.unit}</span>
+                                                    <span className="block text-[11px] text-gray-500">{l.diasRestantes == null ? 'sem consumo' : `dura ${l.diasRestantes} d`}</span></td>
+                                                <td className="text-right whitespace-nowrap">{l.estoqueMinimo} <span className="text-gray-400">/</span> {l.estoqueIdeal}
+                                                    {(!l.minimoProprio || !l.idealProprio) && <span className="block text-[11px] text-gray-500">{!l.minimoProprio ? (l.motivo === 'consumo' ? 'automático' : l.motivo === 'geral' ? 'geral' : 'sem base') : 'calculado'}</span>}</td>
                                                 <td className="text-right">
                                                     <input type="number" min="0" aria-label={`Quantidade de ${l.name}`} className="field !w-20 !py-1 text-right font-bold"
                                                         value={qtd(l)} onChange={(e) => setQuantidades({ ...quantidades, [l.productId]: Math.max(0, Number(e.target.value) || 0) })} />
                                                 </td>
                                                 <td>
                                                     {l.fornecedores?.length ? (
-                                                        <select className="field !w-auto !py-1 text-xs" aria-label={`Fornecedor de ${l.name}`}
+                                                        <select className="field !w-44 !py-1 text-xs" aria-label={`Fornecedor de ${l.name}`} title={(l.fornecedores.find((f: any) => f.supplierId === (escolha[l.productId] || l.fornecedores[0]?.supplierId))?.nome) || undefined}
                                                             value={escolha[l.productId] || ''} onChange={(e) => setEscolha({ ...escolha, [l.productId]: e.target.value })}>
                                                             {l.fornecedores.map((f: any) => (
                                                                 <option key={f.supplierId} value={f.supplierId}>{f.nome} — {brl(f.ultimoPreco)} ({f.compras}×)</option>

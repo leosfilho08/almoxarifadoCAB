@@ -235,7 +235,7 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                     variant="secondary" 
                     onClick={onCancel} 
                     disabled={isSaving}
-                    className="px-6 rounded-xl font-bold !text-slate-600 !bg-slate-100 hover:!bg-slate-200 transition-all border-0"
+                    
                 >
                     Cancelar
                 </Button>
@@ -440,7 +440,7 @@ const DeleteConfirmationModal: React.FC<{
                         variant="secondary" 
                         onClick={onClose} 
                         disabled={isDeleting}
-                        className="rounded-xl px-6 font-bold !text-slate-600 !bg-slate-100 border-0 hover:!bg-slate-200 transition-all"
+                        
                     >
                         Cancelar
                     </Button>
@@ -555,7 +555,7 @@ const ProductHistoryModal: React.FC<{
                 )}
 
                 <div className="flex justify-end pt-2">
-                    <Button variant="secondary" onClick={onClose} className="rounded-xl border-0 !bg-slate-100 !text-slate-600 font-bold px-6 py-2 hover:!bg-slate-200 transition-all">Fechar</Button>
+                    <Button variant="secondary" onClick={onClose} >Fechar</Button>
                 </div>
             </div>
         </Modal>

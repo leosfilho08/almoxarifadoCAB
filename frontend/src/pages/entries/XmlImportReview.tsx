@@ -308,7 +308,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                     <Button 
                         onClick={handleConfirm} 
                         disabled={!isReady || isSaving}
-                        className="bg-primary-600 text-white hover:bg-primary-700 !text-white px-8"
+                        
                     >
                         {isSaving ? 'Processando...' : 'Finalizar e Salvar Entrada'}
                     </Button>

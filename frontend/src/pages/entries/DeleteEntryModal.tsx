@@ -77,7 +77,7 @@ export const DeleteEntryConfirmationModal: React.FC<{
                 <Input value={confirmationText} onChange={(e) => setConfirmationText(e.target.value)} placeholder={entry.invoiceNumber} disabled={isDeleting} />
                 {error && <p className="text-sm text-red-600 font-semibold">{error}</p>}
                 <div className="flex justify-end space-x-2 pt-4">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={isDeleting} className="!bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0 font-bold rounded-xl px-6">Cancelar</Button>
+                    <Button type="button" variant="secondary" onClick={onClose} disabled={isDeleting} >Cancelar</Button>
                     <Button type="button" variant="danger" onClick={handleConfirm} disabled={isDeleting || confirmationText.toLowerCase() !== entry.invoiceNumber.toLowerCase()}>
                         {isDeleting ? 'Excluindo...' : 'Eu entendo, excluir este registro'}
                     </Button>
