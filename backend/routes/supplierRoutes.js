@@ -65,6 +65,26 @@ router.post('/complete-addresses', requirePermission(PERMISSIONS.SUPPLIER_WRITE)
     } catch (error) { next(error); }
 });
 
+/**
+ * POST /suppliers/import-addresses — importa um CSV (cnpj;nome;endereco) e preenche só os fornecedores que estão sem endereço.
+ */
+router.post('/import-addresses', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(Joi.object({
+    texto: Joi.string().max(3 * 1024 * 1024).required(),
+})), async (req, res, next) => {
+    try {
+        const Supplier = require('../models/Supplier');
+        const { lerArquivoEnderecos, aplicarEnderecos } = require('../utils/importarEnderecos');
+        const linhas = lerArquivoEnderecos(req.body.texto);
+        if (!linhas.length) return res.status(400).json({ message: 'O arquivo está vazio.' });
+        const fornecedores = await Supplier.find({}).select('name tradeName cnpj address isActive').lean();
+        const r = await aplicarEnderecos({ fornecedores, linhas, salvar: (f, address) => Supplier.updateOne({ _id: f._id }, { $set: { address } }) });
+        if (r.preenchidos) {
+            require('../utils/audit').registrarAuditoria(req, { acao: 'alterar', entidade: 'fornecedor', descricao: `Endereço importado de arquivo em ${r.preenchidos} fornecedor(es): ${r.nomes.join(', ').slice(0, 250)}` });
+        }
+        res.json({ lidas: linhas.length, preenchidos: r.preenchidos, jaTinham: r.jaTinham, naoEncontrados: r.naoEncontrados, invalidos: r.invalidos });
+    } catch (error) { next(error); }
+});
+
 router.get('/', authenticateToken, supplierController.getAll);
 router.get('/:id', authenticateToken, supplierController.getById);
 

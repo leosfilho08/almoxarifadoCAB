@@ -484,6 +484,11 @@ export const suppliersMissingAddress = (): Promise<EnderecosPendentes> => apiFet
 export const completeSupplierAddresses = (limite: number, ignorar: string[]): Promise<EnderecosLote> =>
     apiFetch('/suppliers/complete-addresses', { method: 'POST', body: JSON.stringify({ limite, ignorar }) });
 
+export interface ImportacaoEnderecos { lidas: number; preenchidos: number; jaTinham: number; naoEncontrados: number; invalidos: number }
+/** Importa um CSV (cnpj;nome;endereco) e preenche só os fornecedores que estão sem endereço. */
+export const importSupplierAddresses = (texto: string): Promise<ImportacaoEnderecos> =>
+    apiFetch('/suppliers/import-addresses', { method: 'POST', body: JSON.stringify({ texto }) });
+
 export const listPurchaseOrders = (): Promise<any[]> => apiFetch('/purchase-orders');
 export const createPurchaseOrder = (d: any): Promise<any> => apiFetch('/purchase-orders', { method: 'POST', body: JSON.stringify(d) });
 export const updatePurchaseOrder = (id: string, d: any): Promise<any> => apiFetch(`/purchase-orders/${id}`, { method: 'PUT', body: JSON.stringify(d) });

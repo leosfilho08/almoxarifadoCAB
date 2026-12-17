@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { completeSupplierAddresses, suppliersMissingAddress, EnderecoResultado, EnderecosPendentes } from '../lib/api';
+import { completeSupplierAddresses, importSupplierAddresses, suppliersMissingAddress, EnderecoResultado, EnderecosPendentes } from '../lib/api';
 import { useData } from '../context/DataContext';
 
 /**
@@ -11,7 +11,9 @@ import { useData } from '../context/DataContext';
  * (base pública da Receita). Só grava onde o endereço está vazio; o que já foi digitado nunca é trocado.
  */
 export const CompletarEnderecosModal: React.FC<{ aberto: boolean; aoFechar: () => void }> = ({ aberto, aoFechar }) => {
-    const { refresh } = useData();
+    const { refresh, suppliers } = useData();
+    const arquivo = useRef<HTMLInputElement>(null);
+    const [importando, setImportando] = useState(false);
     const [info, setInfo] = useState<EnderecosPendentes | null>(null);
     const [erroInfo, setErroInfo] = useState('');
     const [rodando, setRodando] = useState(false);
@@ -51,6 +53,31 @@ export const CompletarEnderecosModal: React.FC<{ aberto: boolean; aoFechar: () =
         }
     };
 
+    // Plano B quando o servidor não alcança a Receita: baixa a lista de CNPJs, o endereço é preenchido por fora e o arquivo volta aqui
+    const baixarLista = () => {
+        const aspas = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
+        const linhas = suppliers.filter((f: any) => f.isActive !== false && !String(f.address || '').trim() && String(f.cnpj || '').replace(/\D/g, '').length === 14)
+            .map((f: any) => `${aspas(f.cnpj)};${aspas(f.tradeName || f.name)};""`);
+        const blob = new Blob(['\uFEFFcnpj;nome;endereco\r\n' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'fornecedores-sem-endereco.csv'; a.click();
+        URL.revokeObjectURL(a.href);
+        toast.success(`${linhas.length} fornecedor(es) na lista.`);
+    };
+    const importar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const f = e.target.files?.[0]; e.target.value = '';
+        if (!f) return;
+        setImportando(true);
+        try {
+            const r = await importSupplierAddresses(await f.text());
+            toast.success(`${r.preenchidos} endereço(s) preenchido(s).`);
+            setAviso(`Arquivo lido: ${r.lidas} linha(s), ${r.preenchidos} preenchido(s), ${r.jaTinham} já tinham endereço, ${r.naoEncontrados} CNPJ não encontrado(s), ${r.invalidos} linha(s) sem endereço válido.`);
+            await refresh();
+            suppliersMissingAddress().then(setInfo).catch(() => {});
+        } catch (err: any) { setAviso(err?.message || 'Não foi possível importar o arquivo.'); }
+        finally { setImportando(false); }
+    };
+
     const preenchidos = resultados.filter((r) => r.situacao === 'preenchido').length;
     const problemas = resultados.filter((r) => r.situacao !== 'preenchido');
     const meta = info ? Math.max(info.comCnpj, 1) : 1;
@@ -81,6 +108,17 @@ export const CompletarEnderecosModal: React.FC<{ aberto: boolean; aoFechar: () =
                                 <div className="h-2 rounded-full bg-primary-600 transition-all" style={{ width: `${Math.min(100, (resultados.length / meta) * 100)}%` }} />
                             </div>
                         </div>
+                    )}
+                    {info.semEndereco > 0 && !rodando && (
+                        <details className="rounded-lg border border-gray-200 p-3 text-sm" open={aviso ? true : undefined}>
+                            <summary className="cursor-pointer font-medium text-gray-800">A consulta não funciona? Importar de um arquivo</summary>
+                            <p className="mt-2 text-gray-600">Baixe a lista de CNPJs, preencha a coluna <b>endereco</b> (ou peça para o Claude preencher) e importe o arquivo de volta. Só entram fornecedores sem endereço.</p>
+                            <input ref={arquivo} type="file" accept=".csv,.txt" className="hidden" onChange={importar} />
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" onClick={baixarLista} disabled={info.comCnpj === 0} data-testid="baixar-lista-cnpj">Baixar lista de CNPJs</Button>
+                                <Button variant="outline" size="sm" onClick={() => arquivo.current?.click()} loading={importando} data-testid="importar-enderecos">Importar arquivo</Button>
+                            </div>
+                        </details>
                     )}
                     {aviso && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{aviso}</p>}
                     {terminou && <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Pronto: {preenchidos} endereço(s) preenchido(s){problemas.length ? `, ${problemas.length} para conferir à mão` : ''}.</p>}

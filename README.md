@@ -597,6 +597,12 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Endereços de fornecedores por arquivo (quando o servidor não alcança a Receita)
+
+1. Fornecedores › **Completar endereços** › "A consulta não funciona? Importar de um arquivo" › **Baixar lista de CNPJs** (gera `fornecedores-sem-endereco.csv`, colunas `cnpj;nome;endereco`).
+2. Preencha a coluna `endereco` (em uma linha: rua, número, bairro, cidade, UF) — ou mande o arquivo para o Claude preencher pela Receita.
+3. Mesma tela › **Importar arquivo**. O sistema casa pelo CNPJ e só grava em fornecedor ativo **sem endereço** (nunca troca um já digitado). Mostra quantos foram preenchidos, quantos já tinham e quantos CNPJs não foram achados. Fica registrado na auditoria.
+
 ### Botões e lista de compras no padrão do novo visual
 
 - Entradas de materiais: **Importar XML**, **Cupom fiscal (QR Code)** e **Compra rápida** agora são botões de contorno e **Entrada manual** é o botão principal (laranja no claro, laranja suave no escuro). A explicação de cada um aparece ao passar o mouse.
