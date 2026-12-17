@@ -605,6 +605,9 @@ Na tela **Fornecedores**, o botão **Completar endereços (N)** mostra quantos f
 - Trabalha em lotes pequenos com uma pausa entre as consultas (a base pública limita o ritmo) e mostra o andamento. Dá para **Parar** e **Continuar** depois; o que já foi preenchido fica salvo.
 - Quem não tem CNPJ, ou cujo CNPJ a Receita não encontra, aparece na lista para ser preenchido à mão (edite o fornecedor ou use **Conferir no mapa**).
 - Precisa de **internet no servidor**. Sem internet (ou com o serviço fora do ar) a tela avisa e para, sem marcar nenhum fornecedor como "não encontrado".
+- **Várias fontes gratuitas**: a consulta tenta a BrasilAPI e, se ela recusar (erro 403 de bloqueio, 429 de limite ou fora do ar), passa sozinha para o CNPJá, depois CNPJ.ws e ReceitaWS. A fonte que recusou descansa 1 minuto. Quando todas falham, a mensagem lista cada uma com o código (ex.: `BrasilAPI: HTTP 403; CNPJá: HTTP 403`).
+- **Se todas derem 403**, quem está bloqueando é a rede do colégio (firewall/proxy) ou o IP do servidor. Libere a saída HTTPS para `brasilapi.com.br`, `api.cnpja.com`, `publica.cnpj.ws` e `receitaws.com.br`. Para testar no servidor: `curl -i -A "GAP-CAB" https://brasilapi.com.br/api/cnpj/v1/00000000000191` (deve responder `200`).
+- Para usar só uma fonte, no `backend/.env`: `CNPJ_LOOKUP_ONLY=cnpja` (ou `brasilapi`, `cnpjws`, `receitaws`).
 - Cada rodada fica registrada na auditoria.
 
 ### Novo visual (estilo C) com tema claro e tema escuro azul
