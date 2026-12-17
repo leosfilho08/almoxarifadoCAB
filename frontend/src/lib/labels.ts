@@ -29,7 +29,7 @@ export const LABEL_FORMATS: LabelFormat[] = [
     { id: 'thermal-60x40', name: 'Térmica 60 × 40 mm (rolo)', hint: 'Impressoras de etiqueta', pageW: 60, pageH: 40, cols: 1, rows: 1, w: 60, h: 40, top: 0, left: 0, gapX: 0, gapY: 0 },
 ];
 
-export type LabelKind = 'product' | 'shelf' | 'plate' | 'patrimony';
+export type LabelKind = 'product' | 'shelf' | 'plate' | 'patrimony' | 'storage';
 
 export interface LabelData {
     kind: LabelKind;
@@ -42,6 +42,9 @@ export interface LabelData {
     location?: string;      // "Prateleira A · Nível 2"
     extra?: string;         // setor de destino, valor, mínimo...
     qr?: string;            // data URL do QR Code
+    categoryIcon?: string;  // SVG do ícone da categoria (patrimônio)
+    items?: string[];       // nomes dos itens impressos na etiqueta do local (opcional)
+    moreItems?: number;     // quantos itens não couberam na lista impressa
 }
 
 export interface RenderOptions {
@@ -89,6 +92,31 @@ const renderLabel = (d: LabelData, f: LabelFormat, o: RenderOptions) => {
         </div>`;
     }
 
+    if (d.kind === 'storage') {
+        // Cartão do armário/prateleira: QR grande à esquerda; nome enorme, tipo e (opcional) lista de itens à direita
+        const band = Math.max(4.5, f.h * 0.13);
+        const qrSize = d.qr ? Math.min(innerH - band - 1, f.w * 0.42) : 0;
+        const textW = innerW - (qrSize ? qrSize + 3 : 0);
+        const listLines = d.items?.length ? Math.max(0, Math.floor((innerH - band - 2) * 0.5 / (small * 1.25))) : 0;
+        const shown = (d.items || []).slice(0, Math.max(0, listLines - (d.moreItems || (d.items?.length || 0) > listLines ? 1 : 0)));
+        const hidden = (d.items?.length || 0) - shown.length + (d.moreItems || 0);
+        const titleFs = fitFont(d.title.toUpperCase(), textW, innerH * (shown.length ? 0.32 : 0.5), 2, f.h * 0.3, 4, 0.68);
+        return `<div class="lb stor">
+          <div class="band" style="height:${band}mm;font-size:${band * 0.5}mm;padding:0 ${pad}mm">
+            <span class="band-cat">${esc(d.category || 'LOCAL')}</span><span class="band-code">ALMOXARIFADO CAB</span>
+          </div>
+          <div class="stor-body" style="padding:${pad * 0.8}mm ${pad}mm;gap:3mm">
+            ${d.qr ? `<div class="stor-qr" style="width:${qrSize}mm"><img class="qr" src="${d.qr}" style="width:${qrSize}mm;height:${qrSize}mm"/></div>` : ''}
+            <div class="stor-text" style="width:${textW}mm">
+              <div class="stor-title" style="font-size:${titleFs}mm">${esc(d.title)}</div>
+              ${d.extra ? `<div class="stor-extra" style="font-size:${small * 1.15}mm">${esc(d.extra)}</div>` : ''}
+              ${shown.length ? `<ul class="stor-list" style="font-size:${small}mm">${shown.map((n) => `<li>${esc(n)}</li>`).join('')}${hidden > 0 ? `<li class="more">+ ${hidden} ${hidden === 1 ? 'item' : 'itens'} — leia o QR Code</li>` : ''}</ul>` : ''}
+              ${d.qr && !shown.length && f.h >= 40 ? `<div class="stor-hint" style="font-size:${small}mm">Leia o QR Code para ver o que está guardado aqui</div>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }
+
     if (d.kind === 'shelf') {
         const band = Math.max(4, f.h * 0.17);
         const hasQty = !!d.qty;
@@ -121,7 +149,9 @@ const renderLabel = (d: LabelData, f: LabelFormat, o: RenderOptions) => {
     return `<div class="lb prod" style="padding:${pad}mm;gap:2mm">
       ${d.qr ? `<img class="qr" src="${d.qr}" style="width:${qrSize}mm;height:${qrSize}mm"/>` : ''}
       <div class="prod-text" style="width:${textW}mm">
-        <div class="prod-head" style="font-size:${headFs}mm">${isPat ? 'PATRIMÔNIO · COLÉGIO AMERICANO BATISTA' : esc(d.category || 'ALMOXARIFADO CAB')}</div>
+        <div class="prod-head" style="font-size:${headFs}mm">${isPat
+            ? `${d.categoryIcon ? `<span class="cat-ico" style="width:${headFs * 1.25}mm;height:${headFs * 1.25}mm">${d.categoryIcon}</span>` : ''}${esc(d.category || 'PATRIMÔNIO')} · CAB`
+            : esc(d.category || 'ALMOXARIFADO CAB')}</div>
         ${isPat ? `<div class="pat-code" style="font-size:${codeFs}mm">${esc(d.code || '')}</div>` : ''}
         <div class="prod-title" style="font-size:${titleFs}mm">${esc(d.title)}</div>
         ${d.subtitle ? `<div class="prod-sub" style="font-size:${headFs}mm">${esc(d.subtitle)}</div>` : ''}
@@ -130,6 +160,7 @@ const renderLabel = (d: LabelData, f: LabelFormat, o: RenderOptions) => {
           ${d.location ? `<span>${esc(d.location)}</span>` : ''}
           ${d.extra ? `<span>${esc(d.extra)}</span>` : ''}
         </div>
+        ${isPat && d.qr && f.h >= 30 ? `<div class="pat-hint" style="font-size:${headFs * 0.9}mm">Leia o QR Code: local e responsável sempre atualizados</div>` : ''}
       </div>
     </div>`;
 };
@@ -146,6 +177,8 @@ body{background:#fff;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-p
 .prod{align-items:center}
 .prod-text{display:flex;flex-direction:column;justify-content:center;height:100%;min-width:0}
 .prod-head{font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-ico{display:inline-flex;vertical-align:-.25em;margin-right:.8mm}.cat-ico svg{width:100%;height:100%}
+.pat-hint{color:#444;font-weight:600;margin-top:.5mm;line-height:1.1}
 .pat-code{font-weight:900;line-height:1;letter-spacing:.02em}
 .prod-title{font-weight:800;line-height:1.08;margin-top:.6mm;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:break-word}
 .prod-sub{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.4mm}
@@ -160,6 +193,16 @@ body{background:#fff;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-p
 .shelf-qty b{font-weight:900}
 .shelf-qty span{font-weight:800;text-transform:uppercase;margin-top:.8mm}
 .shelf-loc{font-weight:700;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stor{flex-direction:column;border:.5mm solid #111;border-radius:2mm}
+.stor-body{flex:1;display:flex;align-items:center;min-height:0}
+.stor-qr{flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.stor-text{display:flex;flex-direction:column;justify-content:center;min-width:0;height:100%}
+.stor-title{font-weight:900;line-height:1.02;text-transform:uppercase;overflow-wrap:break-word;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.stor-extra{font-weight:700;color:#222;margin-top:.8mm}
+.stor-list{list-style:none;margin-top:1.2mm;font-weight:600;line-height:1.25;color:#111;overflow:hidden}
+.stor-list li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stor-list li:before{content:"• "}.stor-list li.more{font-weight:800;margin-top:.4mm}.stor-list li.more:before{content:""}
+.stor-hint{margin-top:1.2mm;font-weight:700;color:#333;line-height:1.15}
 .plate{flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1.2mm solid #111;border-radius:3mm;gap:3mm}
 .plate-title{font-weight:900;text-transform:uppercase;line-height:1.02;overflow-wrap:break-word}
 .plate-loc{font-weight:800}

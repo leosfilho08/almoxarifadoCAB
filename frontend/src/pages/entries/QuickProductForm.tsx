@@ -22,6 +22,9 @@ import { Select } from '../../components/ui/Select';
 import { UNITS_OF_MEASURE, unidadesComAtual } from '../../constants';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
+import { FractionFields } from '../../components/FractionFields';
+import { StorageLocationSelect } from '../../components/StorageLocationSelect';
+import { AliasEditor } from '../../components/AliasEditor';
 import { PaginatedEntryItemsTable } from './EntryItemsTable';
 import { BulkAddModal } from './BulkAddModal';
 import { ProductEntryForm } from './EntryForm';
@@ -41,6 +44,9 @@ export const QuickProductForm: React.FC<{
         quantity: number;
         fractionUnit?: string;
         unitsPerPack?: number;
+        storageLocation?: string;
+        aliases?: string[];
+        details?: string;
     }) => Promise<void>;
     onCancel: () => void;
 }> = ({ categories, products = [], inicial, onSave, onCancel }) => {
@@ -54,6 +60,9 @@ export const QuickProductForm: React.FC<{
     const [allowFraction, setAllowFraction] = useState(false);
     const [fractionUnit, setFractionUnit] = useState('');
     const [unitsPerPack, setUnitsPerPack] = useState(1);
+    const [storageLocation, setStorageLocation] = useState('');
+    const [aliases, setAliases] = useState<string[]>([]);
+    const [details, setDetails] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     
@@ -74,7 +83,7 @@ export const QuickProductForm: React.FC<{
 
         setIsSaving(true);
         try {
-            await onSave({ name, description, category: selectedCategory, unit, price, quantity, fractionUnit: allowFraction ? fractionUnit : '', unitsPerPack: allowFraction ? unitsPerPack : 1 });
+            await onSave({ name, description, category: selectedCategory, unit, price, quantity, fractionUnit: allowFraction ? fractionUnit : '', unitsPerPack: allowFraction ? unitsPerPack : 1, storageLocation, aliases, details: details.trim() });
             
             if (closeAfterSave) {
                 onCancel();
@@ -82,6 +91,8 @@ export const QuickProductForm: React.FC<{
                 // Limpa campos para novo cadastro, mantendo Categoria e Unidade (geralmente repetidos)
                 setName('');
                 setDescription('');
+                setAliases([]);
+                setDetails('');
                 setPrice(0);
                 setQuantity(1);
                 
@@ -125,6 +136,15 @@ export const QuickProductForm: React.FC<{
                 {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} />}
 
                 <Input label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required disabled={isSaving} placeholder="Ex: Caixa com 50 unidades" />
+
+                <AliasEditor name={name} value={aliases} onChange={setAliases} disabled={isSaving} />
+
+                <div>
+                    <label className="mb-1 block text-sm font-semibold text-gray-700">Detalhes para quem pede <span className="font-normal text-gray-400">(opcional)</span></label>
+                    <textarea value={details} onChange={e => setDetails(e.target.value)} disabled={isSaving} maxLength={800} rows={2}
+                        placeholder="Marca, tamanho, cor, para que serve… (aparece para o solicitante em “Ver detalhes”)"
+                        className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-primary-500 focus:outline-none" />
+                </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                      <Input label="Qtd. na Entrada" type="number" value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required min="1" disabled={isSaving} />
@@ -140,17 +160,17 @@ export const QuickProductForm: React.FC<{
                         <input type="checkbox" className="mt-1 h-4 w-4 accent-primary-600" checked={allowFraction} onChange={e => setAllowFraction(e.target.checked)} disabled={isSaving} />
                         <span>
                             <span className="block font-bold text-gray-900">Permitir fração (compra e retirada)</span>
-                            <span className="block text-xs text-gray-500">Para produtos vendidos por peso, volume ou metragem, e para quem retira só uma parte da embalagem. Ex.: unidade <b>Quilo</b>, fração <b>Grama</b>, 1000 por unidade.</span>
+                            <span className="block text-xs text-gray-500">Para produtos vendidos por peso, volume ou metragem, ou quando o setor retira só uma parte da embalagem — folhas de um pacote, metros de um rolo, gramas de um quilo, unidades de uma caixa.</span>
                         </span>
                     </label>
                     {allowFraction && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <Input label="Unidade fracionada" value={fractionUnit} onChange={e => setFractionUnit(e.target.value)} placeholder="Ex.: Grama, Folha, Metro" disabled={isSaving} />
-                            <Input label={`Quantas ${fractionUnit || 'frações'} em 1 ${unit}`} type="number" min="2" value={unitsPerPack}
-                                onChange={e => setUnitsPerPack(parseInt(e.target.value, 10) || 1)} disabled={isSaving} hint="Ex.: 1000 gramas em 1 quilo" />
-                        </div>
+                        <FractionFields unit={unit} price={price} disabled={isSaving}
+                            fractionUnit={fractionUnit} unitsPerPack={unitsPerPack}
+                            onFractionUnit={setFractionUnit} onUnitsPerPack={setUnitsPerPack} />
                     )}
                 </div>
+
+                <StorageLocationSelect label="Onde guardar (opcional)" value={storageLocation} onChange={setStorageLocation} disabled={isSaving} />
 
                 <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
                     O produto é cadastrado agora e já entra na lista desta nota, <b>mas o estoque só é somado quando você salvar a nota fiscal</b>. Até lá, dá para editar a quantidade e o preço na lista, ou remover o item.

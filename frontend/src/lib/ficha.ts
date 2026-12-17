@@ -5,9 +5,9 @@
 import logoUrl from '../logo-cab.png';
 import { escapeHtml as esc } from './print';
 
-export interface FichaItem { etiqueta: string; descricao: string; notaFiscal: string; classificacao: string; valor: number; }
+export interface FichaItem { etiqueta: string; descricao: string; notaFiscal: string; classificacao: string; valor: number; foto?: string; }
 export interface FichaGroup { nome: string; localizacao: string; responsavel: string; itens: FichaItem[]; foto?: string; }
-export interface FichaOptions { gerente: string; itensPorPagina?: number; mostrarValor?: boolean; }
+export interface FichaOptions { gerente: string; itensPorPagina?: number; mostrarValor?: boolean; mostrarFoto?: boolean; }
 
 const brl = (v: number) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hoje = () => new Date().toLocaleDateString('pt-BR');
@@ -36,6 +36,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:12px;background:#fff;color
 .tab-itens th{background:#2c2c2c;color:#fff;font-size:9px;font-weight:bold;text-align:center;text-transform:uppercase;padding:5px 4px;border:1px solid #555}
 .tab-itens td{border:1px solid #ccc;padding:4px 5px;font-size:10px;vertical-align:middle}
 .tab-itens tr:nth-child(even) td{background:#f7f9fc}
+.foto-bem{display:block;width:38px;height:38px;object-fit:cover;border:1px solid #ccc;border-radius:3px;margin:0 auto}
+.sem-foto{display:block;width:38px;height:38px;border:1px dashed #ccc;border-radius:3px;margin:0 auto}
 .c{text-align:center}.r{text-align:right}
 .total-bar{background:#1a3560;color:#fff;display:flex;justify-content:space-between;padding:5px 10px;font-size:11px;font-weight:bold}
 .assinaturas{display:flex;border-top:2px solid #1a3560;margin-top:2px}
@@ -51,7 +53,8 @@ body{font-family:Arial,Helvetica,sans-serif;font-size:12px;background:#fff;color
 `;
 
 export const buildFichaHtml = (g: FichaGroup, opts: FichaOptions) => {
-    const porPagina = opts.itensPorPagina || 20;
+    // Com foto na linha o corpo da página fica mais alto: cabem menos itens por folha.
+    const porPagina = opts.itensPorPagina || (opts.mostrarFoto ? 12 : 20);
     const paginas: FichaItem[][] = [];
     for (let i = 0; i < g.itens.length; i += porPagina) paginas.push(g.itens.slice(i, i + porPagina));
     if (!paginas.length) paginas.push([]);
@@ -62,6 +65,7 @@ export const buildFichaHtml = (g: FichaGroup, opts: FichaOptions) => {
         const n = idx + 1, t = paginas.length;
         const first = n === 1, last = n === t;
         const linhas = pg.map((it, i) => `<tr>
+            ${opts.mostrarFoto ? `<td class="c">${it.foto ? `<img class="foto-bem" src="${esc(new URL(it.foto, window.location.origin).href)}" alt=""/>` : '<span class="sem-foto"></span>'}</td>` : ''}
             <td class="c">${(n - 1) * porPagina + i + 1}</td><td class="c"><b>${esc(it.etiqueta)}</b></td><td>${esc(it.descricao)}</td>
             <td class="c">${esc(it.notaFiscal || '0')}</td><td style="font-size:9px">${esc(it.classificacao)}</td>
             ${opts.mostrarValor ? `<td class="r">${brl(it.valor)}</td>` : ''}</tr>`).join('');
@@ -86,7 +90,7 @@ export const buildFichaHtml = (g: FichaGroup, opts: FichaOptions) => {
           <div class="area-foto">${g.foto ? `<img src="${g.foto}" alt="Foto do setor"/>` : 'IMAGEM GERAL DO SETOR'}</div>` : ''}
           <div class="sec-titulo">Descrição Detalhada dos Itens no Setor${t > 1 ? ` — Página ${n} de ${t}` : ''}</div>
           <table class="tab-itens"><thead><tr>
-            <th style="width:32px">Nº<br/>Item</th><th style="width:62px">Código<br/>Patrimônio<br/>(Etiqueta)</th><th>Nome / Descrição do Bem</th>
+            ${opts.mostrarFoto ? '<th style="width:46px">Foto</th>' : ''}<th style="width:32px">Nº<br/>Item</th><th style="width:62px">Código<br/>Patrimônio<br/>(Etiqueta)</th><th>Nome / Descrição do Bem</th>
             <th style="width:72px">Nota<br/>Fiscal</th><th style="width:140px">Classificação Contábil</th>${opts.mostrarValor ? '<th style="width:80px">Valor</th>' : ''}
           </tr></thead><tbody>${linhas}</tbody></table>
           ${last ? `<div class="total-bar"><span>Total de itens no setor: <strong>${g.itens.length}</strong></span><span>Valor Total do Acervo: <strong>${brl(total)}</strong></span></div>

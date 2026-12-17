@@ -16,78 +16,9 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import toast from 'react-hot-toast';
-
-const MovementModal: React.FC<{
-    patrimony: Patrimony;
-    sectors: PatrimonySector[];
-    isOpen: boolean;
-    onClose: () => void;
-    onSubmit: (data: any) => Promise<void>;
-}> = ({ patrimony, sectors, isOpen, onClose, onSubmit }) => {
-    const [destinationSector, setDestinationSector] = useState('');
-    const [quantity, setQuantity] = useState(1);
-    const [reason, setReason] = useState('');
-    const [isSaving, setIsSaving] = useState(false);
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (quantity > patrimony.quantity) {
-            toast.error('Quantidade superior à disponível.');
-            return;
-        }
-        setIsSaving(true);
-        try {
-            await onSubmit({
-                originSector: typeof patrimony.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : patrimony.sector,
-                destinationSector,
-                quantity,
-                reason
-            });
-            onClose();
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`Movimentar: ${patrimony.name}`}>
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 mb-4">
-                    <p className="text-xs font-bold text-slate-400 uppercase">Origem Atual</p>
-                    <p className="font-bold text-slate-700">
-                        {typeof patrimony.sector === 'object' && patrimony.sector !== null ? (patrimony.sector as any).name : sectors.find(s => (s.id === (patrimony.sector as any) || (s as any)._id === (patrimony.sector as any)))?.name || 'Desconhecido'}
-                    </p>
-                </div>
-                <Select label="Setor de Destino" value={destinationSector} onChange={e => setDestinationSector(e.target.value)} required>
-                    <option value="">Selecione o destino...</option>
-                    {sectors.filter(s => {
-                        const currentSectorId = typeof patrimony.sector === 'object' && patrimony.sector !== null ? ((patrimony.sector as any).id || (patrimony.sector as any)._id) : patrimony.sector;
-                        return (s.id !== currentSectorId && (s as any)._id !== currentSectorId);
-                    }).map(s => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                </Select>
-                <Input label="Quantidade a Movimentar" type="number" min="1" max={patrimony.quantity} value={quantity} onChange={e => setQuantity(parseInt(e.target.value) || 1)} required />
-                <div>
-                    <label className="block text-sm font-bold text-slate-700 mb-1">Motivo da Movimentação</label>
-                    <textarea 
-                        value={reason} 
-                        onChange={e => setReason(e.target.value)} 
-                        className="field min-h-[80px]"
-                        placeholder="Justifique a movimentação..."
-                        required
-                    />
-                </div>
-                <div className="flex justify-end gap-3 pt-4">
-                    <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-                    <Button type="submit" disabled={isSaving} >
-                        Confirmar Solicitação
-                    </Button>
-                </div>
-            </form>
-        </Modal>
-    );
-};
+import { MoveAssetModal } from '../components/MoveAssetModal';
+import { CategoryBadge } from '../components/PatrimonyCategory';
+import { AssetDetailModal } from '../components/AssetDetailModal';
 
 const DischargeModal: React.FC<{
     patrimony: Patrimony;
@@ -245,7 +176,7 @@ const Patrimonies: React.FC = () => {
     const { user } = useAuth();
     const {
         patrimonies, patrimonySectors, patrimonyLocations, patrimonyResponsibles, addPatrimony, updatePatrimony, deletePatrimony,
-        addPatrimonyMovement, importPatrimoniesCSV,
+        addPatrimonyMovement, importPatrimoniesCSV, refresh,
     } = useData();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PATRIMONY_WRITE as any);
     const [search, setSearch] = useState('');
@@ -260,6 +191,7 @@ const Patrimonies: React.FC = () => {
     const [moveOpen, setMoveOpen] = useState(false);
     const [dischargeOpen, setDischargeOpen] = useState(false);
     const [deleting, setDeleting] = useState<Patrimony | null>(null);
+    const [ficha, setFicha] = useState<Patrimony | null>(null);   // ficha do bem: foto, histórico e manutenção
     const [importing, setImporting] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const q = useDebounced(normalize(search), 200);
@@ -315,6 +247,7 @@ const Patrimonies: React.FC = () => {
 
     const actions = (p: Patrimony) => (
         <div className="flex items-center justify-end gap-1">
+            <Button size="sm" variant="ghost" title="Ficha: foto, histórico e manutenção" onClick={() => setFicha(p)}>Ficha</Button>
             <Button size="sm" variant="ghost" title="Movimentar" onClick={() => { setTarget(p); setMoveOpen(true); }}><IconRefresh className="h-4 w-4" /></Button>
             {isAdmin && <Button size="sm" variant="ghost" title="Editar" onClick={() => { setEditing(p); setModal(true); }}><IconEdit className="h-4 w-4" /></Button>}
             {isAdmin && p.status !== PatrimonyStatus.Discharged && <Button size="sm" variant="ghost" className="text-amber-700" title="Dar baixa" onClick={() => { setTarget(p); setDischargeOpen(true); }}>Baixa</Button>}
@@ -328,7 +261,7 @@ const Patrimonies: React.FC = () => {
                 actions={isAdmin && <>
                     <input type="file" ref={fileRef} className="hidden" accept=".csv" onChange={onImport} />
                     <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={downloadTemplate}>Modelo CSV</Button>
-                    <Button variant="outline" icon={<IconUpload className="h-4 w-4" />} loading={importing} onClick={() => fileRef.current?.click()}>Importar CSV</Button>
+                    <Button variant="outline" icon={<IconUpload className="h-4 w-4" />} loading={importing} onClick={() => fileRef.current?.click()} title="Ação INCLUIR: cria o bem novo e, se já existir, atualiza só os dados cadastrais (local, responsável e situação ficam como estão). ATUALIZAR: força local, setor, responsável e situação pela planilha. EXCLUIR: remove.">Importar CSV</Button>
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditing(undefined); setModal(true); }}>Novo bem</Button>
                 </>} />
 
@@ -366,10 +299,10 @@ const Patrimonies: React.FC = () => {
                             <tbody>
                                 {pg.pageItems.map((p) => (
                                     <tr key={p.id}>
-                                        <td className="font-mono font-bold text-gray-900 whitespace-nowrap">{p.tagNumber}</td>
+                                        <td className="whitespace-nowrap"><button type="button" onClick={() => setFicha(p)} className="flex items-center gap-2 text-left" title="Abrir a ficha do bem">{p.photo?.thumbUrl ? <img src={p.photo.thumbUrl} alt="" className="h-9 w-9 rounded-lg object-cover" loading="lazy" /> : null}<span className="font-mono font-bold text-gray-900 hover:underline">{p.tagNumber}</span></button></td>
                                         <td className="max-w-[320px]"><p className="font-medium text-gray-900 truncate" title={p.description}>{p.name}</p><p className="text-xs text-gray-500">NF {p.invoiceNumber || '-'} · {dateBR(p.acquisitionDate, { timeZone: 'UTC' })}{p.quantity > 1 ? ` · ${p.quantity} un.` : ''}</p></td>
                                         <td><p className="text-gray-800">{refName(p.sector)}</p><p className="text-xs text-gray-500">{refName(p.location, 'Sem local')}</p></td>
-                                        <td className="text-xs">{p.classification || '-'}</td>
+                                        <td className="text-xs"><CategoryBadge bem={p} /></td>
                                         <td><Badge variant={statusVariant(p.status) as any}>{p.status}</Badge></td>
                                         <td className="text-right whitespace-nowrap">{brl((Number(p.value) || 0) * (p.quantity || 1))}</td>
                                         <td>{actions(p)}</td>
@@ -389,7 +322,7 @@ const Patrimonies: React.FC = () => {
                                     <Badge variant={statusVariant(p.status) as any}>{p.status}</Badge>
                                     <span className="font-mono text-xs font-bold text-gray-500">#{p.tagNumber}</span>
                                 </div>
-                                <div><h3 className="font-bold text-gray-900 line-clamp-2">{p.name}</h3><p className="text-xs text-gray-500">{p.classification || 'Sem classificação'}</p></div>
+                                <div><h3 className="font-bold text-gray-900 line-clamp-2">{p.name}</h3><div className="mt-1"><CategoryBadge bem={p} /></div></div>
                                 <div className="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 text-sm">
                                     <div><p className="text-[10px] font-bold uppercase text-gray-400">Setor</p><p className="truncate text-gray-800">{refName(p.sector)}</p></div>
                                     <div><p className="text-[10px] font-bold uppercase text-gray-400">Local</p><p className="truncate text-gray-800">{refName(p.location)}</p></div>
@@ -409,11 +342,10 @@ const Patrimonies: React.FC = () => {
             </Modal>
 
             {target && (
-                <MovementModal patrimony={target} sectors={patrimonySectors} isOpen={moveOpen} onClose={() => setMoveOpen(false)}
+                <MoveAssetModal patrimony={target} sectors={patrimonySectors} locations={patrimonyLocations} direto={isAdmin} isOpen={moveOpen} onClose={() => setMoveOpen(false)}
                     onSubmit={async (data) => {
-                        await addPatrimonyMovement({ ...data, patrimonyId: target.id, requestedBy: user?.id });
-                        toast.success('Solicitação de movimentação registrada.');
-                        setMoveOpen(false);
+                        await addPatrimonyMovement({ ...data, patrimonyId: target.id });
+                        toast.success(isAdmin ? 'Bem movimentado. A ficha pública já mostra o novo local.' : 'Solicitação de movimentação registrada.');
                     }} />
             )}
             {target && (
@@ -424,6 +356,7 @@ const Patrimonies: React.FC = () => {
                         toast.success('Baixa registrada com sucesso!');
                     }} />
             )}
+            <AssetDetailModal bem={ficha ? (patrimonies.find((x) => x.id === ficha.id) || ficha) : null} gestao={isAdmin} onClose={() => setFicha(null)} onChanged={() => refresh(['patrimonies'])} />
             <Modal isOpen={!!deleting} onClose={() => setDeleting(null)} size="sm" title="Excluir bem?"
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleting(null)}>Cancelar</Button>
                     <Button variant="danger" onClick={async () => { if (deleting) { await deletePatrimony(deleting.id); toast.success('Bem excluído.'); setDeleting(null); } }}>Excluir</Button></div>}>

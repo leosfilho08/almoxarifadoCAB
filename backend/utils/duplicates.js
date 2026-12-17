@@ -132,12 +132,13 @@ const mesclar = async ({ manterId, mesclarIds }) => {
         for (const c of await StockCount.find({ 'items.productId': o._id })) { if (trocarReferencias(c.items, de, para)) { c.markModified('items'); await c.save({ validateBeforeSave: false }); docs++; } }
     }
     await manter.save();
+    const notasVinculadas = await ProductEntry.countDocuments({ 'items.productId': para });
 
     // 3) Os mesclados saem do catálogo (ficam registrados como "mesclado em", sem estoque)
     await Product.updateMany({ _id: { $in: outros.map((o) => o._id) } }, {
         $set: { isActive: false, mergedInto: para, quantity: 0, looseQuantity: 0, reservedUnits: 0, 'photo.url': '', 'photo.thumbUrl': '' },
     });
-    return { mantido: manter.name, mesclados: outros.map((o) => o.name), documentosAtualizados: docs, estoqueFinal: { quantity: manter.quantity, looseQuantity: manter.looseQuantity || 0 } };
+    return { mantido: manter.name, mesclados: outros.map((o) => o.name), documentosAtualizados: docs, notasVinculadas, estoqueFinal: { quantity: manter.quantity, looseQuantity: manter.looseQuantity || 0 } };
 };
 
 module.exports = { encontrarDuplicados, mesclar };

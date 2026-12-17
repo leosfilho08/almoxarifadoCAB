@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import toast from 'react-hot-toast';
-import type { Product, Sector, Order, Supplier, User, Category, ProductEntry, Patrimony, PatrimonySector, PatrimonyMovement, PatrimonyLocation, PatrimonyResponsible, OrderItem } from '../types';
+import type { Product, Sector, Order, Supplier, User, Category, ProductEntry, Patrimony, PatrimonySector, PatrimonyMovement, PatrimonyLocation, PatrimonyResponsible, OrderItem, StorageLocation } from '../types';
 import { OrderStatus } from '../types';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import * as api from '../lib/api';
@@ -19,7 +19,7 @@ import { useAuth } from '../context/AuthContext';
 
 type CollectionKey =
     | 'users' | 'products' | 'sectors' | 'orders' | 'suppliers' | 'categories' | 'productEntries'
-    | 'patrimonies' | 'patrimonySectors' | 'patrimonyLocations' | 'patrimonyResponsibles' | 'patrimonyMovements';
+    | 'patrimonies' | 'patrimonySectors' | 'patrimonyLocations' | 'patrimonyResponsibles' | 'patrimonyMovements' | 'storageLocations';
 
 const ENDPOINTS: Record<CollectionKey, string> = {
     users: 'users',
@@ -34,10 +34,11 @@ const ENDPOINTS: Record<CollectionKey, string> = {
     patrimonyLocations: 'patrimony-locations',
     patrimonyResponsibles: 'patrimony-responsibles',
     patrimonyMovements: 'patrimony-movements',
+    storageLocations: 'storage-locations',
 };
 
 const ADMIN_KEYS = Object.keys(ENDPOINTS) as CollectionKey[];
-const OPERATOR_KEYS: CollectionKey[] = ['products', 'sectors', 'orders', 'categories', 'suppliers'];
+const OPERATOR_KEYS: CollectionKey[] = ['products', 'sectors', 'orders', 'categories', 'suppliers', 'storageLocations'];
 const PATRIMONY_KEYS: CollectionKey[] = ['patrimonies', 'patrimonySectors', 'patrimonyLocations', 'patrimonyResponsibles'];
 
 export interface ProductPriceStats {
@@ -51,15 +52,16 @@ type DataState = {
     users: User[]; products: Product[]; sectors: Sector[]; orders: Order[]; suppliers: Supplier[]; categories: Category[];
     productEntries: ProductEntry[]; patrimonies: Patrimony[]; patrimonySectors: PatrimonySector[];
     patrimonyLocations: PatrimonyLocation[]; patrimonyResponsibles: PatrimonyResponsible[]; patrimonyMovements: PatrimonyMovement[];
+    storageLocations: StorageLocation[];
 };
 
 const EMPTY: DataState = {
     users: [], products: [], sectors: [], orders: [], suppliers: [], categories: [], productEntries: [], patrimonies: [],
-    patrimonySectors: [], patrimonyLocations: [], patrimonyResponsibles: [], patrimonyMovements: [],
+    patrimonySectors: [], patrimonyLocations: [], patrimonyResponsibles: [], patrimonyMovements: [], storageLocations: [],
 };
 
 const NESTED = ['sector', 'category', 'supplier', 'user', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy',
-    'authorizedBy', 'location', 'responsible', 'sectorId', 'createdBy', 'supplierId', 'registeredByUserId'];
+    'authorizedBy', 'originLocation', 'destinationLocation', 'location', 'responsible', 'sectorId', 'createdBy', 'supplierId', 'registeredByUserId'];
 
 const normalizeItem = (item: any): any => {
     if (!item || typeof item !== 'object') return item;
@@ -114,6 +116,10 @@ export type UseDataReturnType = DataState & {
     addPatrimonySector: (sector: Omit<PatrimonySector, 'id' | 'isActive'>) => Promise<void>;
     updatePatrimonySector: (sector: PatrimonySector) => Promise<void>;
     deletePatrimonySector: (id: string) => Promise<void>;
+    /** Armários/prateleiras: criar já com os itens (productIds), editar a lista de itens e excluir. */
+    addStorageLocation: (data: { name: string; kind?: string; note?: string; productIds?: string[] }) => Promise<StorageLocation & { vieramDeOutro?: number }>;
+    updateStorageLocation: (data: { id: string; name: string; kind?: string; note?: string; productIds?: string[] }) => Promise<StorageLocation & { vieramDeOutro?: number }>;
+    deleteStorageLocation: (id: string) => Promise<void>;
     addPatrimonyLocation: (location: Omit<PatrimonyLocation, 'id' | 'isActive'>) => Promise<void>;
     updatePatrimonyLocation: (location: PatrimonyLocation) => Promise<void>;
     deletePatrimonyLocation: (id: string) => Promise<void>;
@@ -277,13 +283,16 @@ export const useData = (): UseDataReturnType => {
             addPatrimonySector: (s: any) => v(mutate(() => api.addDocument('patrimony-sectors', s), ['patrimonySectors'])),
             updatePatrimonySector: (s: any) => v(mutate(() => api.updateDocument('patrimony-sectors', s), ['patrimonySectors', 'patrimonies'])),
             deletePatrimonySector: (id: string) => v(mutate(() => api.deleteDocument('patrimony-sectors', id), ['patrimonySectors'])),
+            addStorageLocation: (d: any) => mutate(() => api.addDocument('storage-locations', d), ['storageLocations', 'products']).then((r: any) => ({ ...r, id: r?.id || r?._id })),
+            updateStorageLocation: (d: any) => mutate(() => api.updateDocument('storage-locations', d), ['storageLocations', 'products']).then((r: any) => ({ ...r, id: r?.id || r?._id })),
+            deleteStorageLocation: (id: string) => v(mutate(() => api.deleteDocument('storage-locations', id), ['storageLocations', 'products'])),
             addPatrimonyLocation: (l: any) => v(mutate(() => api.addDocument('patrimony-locations', l), ['patrimonyLocations'])),
             updatePatrimonyLocation: (l: any) => v(mutate(() => api.updateDocument('patrimony-locations', l), ['patrimonyLocations', 'patrimonies'])),
             deletePatrimonyLocation: (id: string) => v(mutate(() => api.deleteDocument('patrimony-locations', id), ['patrimonyLocations'])),
             addPatrimonyResponsible: (r: any) => v(mutate(() => api.addDocument('patrimony-responsibles', r), ['patrimonyResponsibles'])),
             updatePatrimonyResponsible: (r: any) => v(mutate(() => api.updateDocument('patrimony-responsibles', r), ['patrimonyResponsibles', 'patrimonies'])),
             deletePatrimonyResponsible: (id: string) => v(mutate(() => api.deleteDocument('patrimony-responsibles', id), ['patrimonyResponsibles'])),
-            addPatrimonyMovement: (m: any) => v(mutate(() => api.addDocument('patrimony-movements', m), ['patrimonyMovements'])),
+            addPatrimonyMovement: (m: any) => v(mutate(() => api.addDocument('patrimony-movements', m), ['patrimonyMovements', 'patrimonies'])),
             updatePatrimonyMovement: (id: string, status: string) => v(mutate(() => api.updateDocument('patrimony-movements', { id, status } as any), ['patrimonyMovements', 'patrimonies'])),
             deletePatrimonyMovement: (id: string) => v(mutate(() => api.deleteDocument('patrimony-movements', id), ['patrimonyMovements'])),
 

@@ -4,12 +4,21 @@ const Product = require('../models/Product');
 const createGenericController = require('./genericController');
 const { perPack, isFractionable } = require('../utils/stock');
 const { registrarAuditoria } = require('../utils/audit');
+const { atribuirProdutos } = require('./storageLocationController');
+const { soEstoque, normalizarConsumo, temConsumo } = require('../utils/consumoDireto');
+const compraRapida = require('../utils/compraRapida');
+
+/** '' no local do item = sem local (o Mongoose não converte '' em ObjectId). */
+const limparItens = (items) => (Array.isArray(items) ? items.map((i) => { const { storageLocationId, ...resto } = i || {}; return storageLocationId ? { ...resto, storageLocationId } : resto; }) : items);
+/** O local escolhido na entrada passa a ser o local do produto. */
+const guardarLocais = (items) => atribuirProdutos((items || []).filter((i) => i.storageLocationId).map((i) => ({ productId: String(i.productId?._id || i.productId), storageLocationId: String(i.storageLocationId) })));
 
 // Inicializa o controlador genérico
 const ENTRY_POPULATE = [
     { path: 'supplierId', select: 'name cnpj' },
     { path: 'registeredByUserId', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price category isActive' },
+    { path: 'consumo.sectorId', select: 'name' },
 ];
 const productEntryController = createGenericController(ProductEntry, ENTRY_POPULATE, { sort: { issueDate: -1 } });
 
@@ -21,20 +30,28 @@ const productEntryController = createGenericController(ProductEntry, ENTRY_POPUL
  */
 productEntryController.create = async (req, res, next) => {
     try {
-        const entryData = {
+        let entryData = {
             ...req.body,
+            items: limparItens(req.body.items),
             registeredByUserId: req.user.id,
         };
+        if (entryData.compraRapida) entryData = await compraRapida.completar(entryData);   // consumo direto; número e fornecedor opcionais
+        else delete entryData.compraRapida;
+        // "Uso e consumo": exige o setor e guarda quem consumiu
+        const consumo = await normalizarConsumo(entryData.items, req.body.consumo);
+        if (consumo) entryData.consumo = consumo; else delete entryData.consumo;
         
         const entry = await ProductEntry.create(entryData); 
+        await require('../utils/notasFiscais').marcarLancada(entryData.accessKey, entry._id).catch(() => {});   // nota baixada da Receita sai da fila
 
         // 2. Prepara e Executa a Atualização de Estoque e Preço (usando Bulk Write)
         
         // Mapeia os itens da entrada para criar as operações de atualização em massa
         // Soma ao estoque pelo MESMO cálculo usado na edição e na exclusão:
         // itens comprados na unidade menor (ex.: 339 g) são convertidos para a unidade de estoque.
-        await applyStockDiff([], entry.items);
-        registrarAuditoria(req, { acao: 'criar', entidade: 'nota fiscal', entidadeId: entry._id, descricao: `Lançou a NF ${entry.invoiceNumber} (${entry.items.length} item(ns))` });
+        await applyStockDiff([], soEstoque(entry.items));   // itens de consumo direto não mexem no saldo
+        const nConsumo = entry.items.length - soEstoque(entry.items).length;
+        registrarAuditoria(req, { acao: 'criar', entidade: 'nota fiscal', entidadeId: entry._id, descricao: `Lançou ${entry.compraRapida ? 'a compra rápida' : 'a NF'} ${entry.invoiceNumber} (${entry.items.length} item(ns)${nConsumo ? `, ${nConsumo} de uso e consumo` : ''})` });
 
         // Atualiza o último preço de compra (sempre o preço da unidade de estoque)
         if (entry.items.length) {
@@ -42,6 +59,8 @@ productEntryController.create = async (req, res, next) => {
                 updateOne: { filter: { _id: item.productId }, update: { $set: { price: item.price } } },
             })));
         }
+
+        await guardarLocais(soEstoque(entry.items));
 
         // 3. Popula os dados e Retorna a Resposta
         // Busca a entrada recém-criada e preenche os dados de Fornecedor, Usuário e Produtos
@@ -124,19 +143,26 @@ productEntryController.update = async (req, res, next) => {
         const entry = await ProductEntry.findById(req.params.id);
         if (!entry) return res.status(404).json({ message: 'Entrada não encontrada.' });
 
-        const oldItems = entry.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
-        await applyStockDiff(oldItems, req.body.items || []);
+        let novosItens = limparItens(req.body.items) || [];
+        if (entry.compraRapida) novosItens = compraRapida.comoConsumo(novosItens);   // continua sendo consumo direto
+        const consumo = await normalizarConsumo(novosItens, req.body.consumo);
+        // só o que está no estoque entra na conta do saldo (itens de consumo direto nunca mexeram nele)
+        const oldItems = soEstoque(entry.items.map((i) => ({ productId: i.productId, quantity: i.quantity, unitType: i.unitType, destino: i.destino })));
+        await applyStockDiff(oldItems, soEstoque(novosItens));
 
-        entry.invoiceNumber = req.body.invoiceNumber;
-        entry.supplierId = req.body.supplierId;
+        entry.invoiceNumber = (entry.compraRapida ? req.body.invoiceNumber || entry.invoiceNumber : req.body.invoiceNumber);
+        entry.supplierId = (entry.compraRapida ? req.body.supplierId || entry.supplierId : req.body.supplierId);
         entry.issueDate = req.body.issueDate;
-        entry.items = req.body.items;
+        entry.items = novosItens;
+        entry.consumo = consumo;
         entry.notes = req.body.notes || '';
         if (req.body.discount !== undefined) entry.discount = req.body.discount;
         await entry.save();
 
         // Atualiza o último preço de compra (o preço é sempre o da unidade de estoque)
         await Product.bulkWrite(entry.items.map((i) => ({ updateOne: { filter: { _id: i.productId }, update: { $set: { price: i.price } } } })));
+
+        await guardarLocais(soEstoque(entry.items));
 
         const populated = await ProductEntry.findById(entry._id).populate(ENTRY_POPULATE);
         res.json(populated);
@@ -150,7 +176,7 @@ productEntryController.remove = async (req, res, next) => {
     try {
         const entry = await ProductEntry.findById(req.params.id);
         if (!entry) return res.status(404).json({ message: 'Entrada não encontrada.' });
-        await applyStockDiff(entry.items, []);
+        await applyStockDiff(soEstoque(entry.items), []);
         await entry.deleteOne();
         res.status(204).send();
     } catch (error) {

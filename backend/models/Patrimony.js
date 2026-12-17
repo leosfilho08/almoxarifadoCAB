@@ -19,6 +19,15 @@ const patrimonySchema = new mongoose.Schema({
     classification: { type: String, trim: true, default: '' }, // Classificação contábil
     invoiceNumber: { type: String, trim: true, default: '' },  // Nota fiscal
     notes: { type: String, default: '' },                      // Termo de baixa / observações
+    // Foto do bem (600×600 + miniatura), no mesmo armazenamento das fotos de produto
+    photo: {
+        url: { type: String, default: '' },
+        thumbUrl: { type: String, default: '' },
+        source: { type: String, default: '' },
+        sizeKB: { type: Number },
+        updatedAt: { type: Date },
+    },
+    lastCheckedAt: { type: Date },     // última vez que o bem foi conferido fisicamente (inventário por sala)
     isActive: { type: Boolean, default: true, index: true },
 }, { timestamps: true });
 

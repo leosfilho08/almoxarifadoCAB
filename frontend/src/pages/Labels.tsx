@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { produtoTexto } from '../lib/search';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
-import { Product, Patrimony, OrderStatus, UnitType } from '../types';
+import { Product, Patrimony, OrderStatus, UnitType, StorageLocation } from '../types';
+import { StorageLocationEditor } from '../components/StorageLocationEditor';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -13,16 +15,18 @@ import { normalize, shortId, refId, refName, brl } from '../lib/format';
 import { stockEquivalent, isFractionable } from '../lib/units';
 import { qrDataUrl } from '../lib/qr';
 import { useQrBaseUrl, isLocalUrl } from '../lib/publicUrl';
+import { categoriaDoBem, iconeSvg, CATEGORIAS } from '../lib/patrimonyCategory';
+import { CategoryIcon } from '../components/PatrimonyCategory';
 import { Modal } from '../components/ui/Modal';
 import { IconAlert, IconCheck, IconEdit } from '../components/ui/Icons';
 import { LABEL_FORMATS, LabelData, LabelFormat, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
 import { useConfirm } from '../components/ui/ConfirmProvider';
 
-type Mode = 'shelf' | 'product' | 'plate' | 'patrimony';
+type Mode = 'shelf' | 'product' | 'plate' | 'patrimony' | 'storage';
 type QtyMode = 'stock' | 'custom' | 'blank';
 interface Picked { id: string; copies: number; qty?: string; location?: string; }
 
-const DEFAULT_FORMAT: Record<Mode, string> = { shelf: 'a4-2x7', product: 'a4-3x7', plate: 'a4-plate', patrimony: 'a4-4x10' };
+const DEFAULT_FORMAT: Record<Mode, string> = { shelf: 'a4-2x7', product: 'a4-3x7', plate: 'a4-plate', patrimony: 'a4-4x10', storage: 'a4-2x4' };
 const CALIB_KEY = 'gap-label-calibration';
 
 /** Abreviação da unidade para caber na etiqueta. */
@@ -34,17 +38,18 @@ const unitShort = (u?: string) => {
 
 const Labels: React.FC = () => {
     const confirm = useConfirm();
-    const { products, categories, orders, sectors, patrimonies, patrimonyLocations } = useData();
+    const { products, categories, orders, sectors, patrimonies, patrimonyLocations, storageLocations } = useData();
     const [mode, setMode] = useState<Mode>('shelf');
     const [picked, setPicked] = useState<Picked[]>([]);
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('all');
+    const [patCategory, setPatCategory] = useState('all');   // categoria do bem (ícone) no modo Patrimônio
     const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'out'>('in');
     const [location, setLocation] = useState('all');
     const [formatId, setFormatId] = useState(DEFAULT_FORMAT.shelf);
     const [qtyMode, setQtyMode] = useState<QtyMode>('stock');
     const [shelfLocation, setShelfLocation] = useState('');
-    const [opts, setOpts] = useState({ qr: false, category: true, ref: true, description: false, logo: true, outline: false, showCount: true });
+    const [opts, setOpts] = useState({ qr: false, category: true, ref: true, description: false, logo: true, outline: false, showCount: true, listItems: false });
     const [orderId, setOrderId] = useState('');
     const [sectorId, setSectorId] = useState('');
     const [startAt, setStartAt] = useState(1);
@@ -55,6 +60,7 @@ const Labels: React.FC = () => {
     const [zoom, setZoom] = useState(0.5);
     const q = useDebounced(normalize(search), 150);
     const qrBase = useQrBaseUrl();
+    const [editor, setEditor] = useState<{ open: boolean; local: StorageLocation | null }>({ open: false, local: null });   // criar/editar armário ou prateleira
     const [qrModal, setQrModal] = useState(false);
     const [qrDraft, setQrDraft] = useState('');
 
@@ -62,7 +68,7 @@ const Labels: React.FC = () => {
     const offset = calib[format.id] || { top: 0, left: 0 };
     useEffect(() => { localStorage.setItem(CALIB_KEY, JSON.stringify(calib)); }, [calib]);
 
-    const changeMode = (m: Mode) => { setMode(m); setPicked([]); setFormatId(DEFAULT_FORMAT[m]); setOrderId(''); setStartAt(1); setSearch(''); setOpts((o) => ({ ...o, qr: m !== 'shelf' })); };
+    const changeMode = (m: Mode) => { setMode(m); setPicked([]); setFormatId(DEFAULT_FORMAT[m]); setOrderId(''); setStartAt(1); setSearch(''); setPatCategory('all'); setOpts((o) => ({ ...o, qr: m !== 'shelf', category: m === 'patrimony' ? false : true })); };
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
     const patById = useMemo(() => new Map(patrimonies.map((p) => [p.id, p])), [patrimonies]);
@@ -73,7 +79,7 @@ const Labels: React.FC = () => {
         .filter((p) => p.isActive !== false)
         .filter((p) => category === 'all' || p.category?.id === category)
         .filter((p) => stockFilter === 'all' || (stockFilter === 'in' ? stockEquivalent(p) > 0 : stockEquivalent(p) <= 0))
-        .filter((p) => !q || normalize(`${p.name} ${p.description} ${shortId(p.id)}`).includes(q))
+        .filter((p) => !q || produtoTexto(p, shortId(p.id)).includes(q))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true })), [products, category, stockFilter, q]);
 
     const categoryList = useMemo(() => {
@@ -86,16 +92,29 @@ const Labels: React.FC = () => {
 
     const patList = useMemo(() => patrimonies
         .filter((p) => location === 'all' || refId(p.location) === location)
+        .filter((p) => patCategory === 'all' || categoriaDoBem(p).key === patCategory)
         .filter((p) => !q || normalize(`${p.tagNumber} ${p.name} ${refName(p.location, '')}`).includes(q))
-        .sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true })), [patrimonies, location, q]);
+        .sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true })), [patrimonies, location, patCategory, q]);
+    const patCategoriasPresentes = useMemo(() => { const k = new Set(patrimonies.map((p) => categoriaDoBem(p).key)); return CATEGORIAS.filter((c) => k.has(c.key)); }, [patrimonies]);
 
-    const sourceCount = mode === 'plate' ? categoryList.length : mode === 'patrimony' ? patList.length : productList.length;
+    // Armários e prateleiras (modo Local): com a quantidade de itens ATUAL de cada um
+    const itensPorLocal = useMemo(() => {
+        const m = new Map<string, Product[]>();
+        for (const p of products) if (p.isActive !== false && p.storageLocation) { const a = m.get(p.storageLocation) || []; a.push(p); m.set(p.storageLocation, a); }
+        return m;
+    }, [products]);
+    const storageList = useMemo(() => storageLocations
+        .filter((l) => !q || normalize(`${l.name} ${l.kind} ${l.note || ''}`).includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true })), [storageLocations, q]);
+    const storageById = useMemo(() => new Map(storageLocations.map((l) => [l.id, l])), [storageLocations]);
+
+    const sourceCount = mode === 'plate' ? categoryList.length : mode === 'patrimony' ? patList.length : mode === 'storage' ? storageList.length : productList.length;
 
     const add = (id: string, copies = 1) => setPicked((prev) => (prev.some((p) => p.id === id) ? prev : [...prev, { id, copies }]));
     const toggle = (id: string) => setPicked((prev) => (prev.some((p) => p.id === id) ? prev.filter((p) => p.id !== id) : [...prev, { id, copies: 1 }]));
     const update = (id: string, patch: Partial<Picked>) => setPicked((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     const addAll = () => {
-        const ids = mode === 'plate' ? categoryList.map((c) => c.id) : mode === 'patrimony' ? patList.map((p) => p.id) : productList.map((p) => p.id);
+        const ids = mode === 'plate' ? categoryList.map((c) => c.id) : mode === 'patrimony' ? patList.map((p) => p.id) : mode === 'storage' ? storageList.map((l) => l.id) : productList.map((p) => p.id);
         setPicked((prev) => [...prev, ...ids.filter((id) => !prev.some((p) => p.id === id)).map((id) => ({ id, copies: 1 }))]);
     };
 
@@ -136,8 +155,17 @@ const Labels: React.FC = () => {
                         const loose = qtyMode === 'stock' && isFractionable(p) && p.looseQuantity ? ` + ${p.looseQuantity} ${unitShort(p.fractionUnit)}` : '';
                         d = { kind: 'shelf', title: p.name, category: opts.category ? (p.category?.name || 'Sem categoria') : 'ALMOXARIFADO CAB', code: opts.ref ? `REF ${shortId(p.id)}` : undefined,
                             qty: qtyValue, unit: qtyValue !== undefined ? unitShort(p.unit) : undefined,
-                            location: [item.location || shelfLocation, loose.trim() ? `Avulsas:${loose}` : ''].filter(Boolean).join(' · ') || undefined, qr };
+                            location: [item.location || shelfLocation || (p.storageLocation ? storageById.get(p.storageLocation)?.name : ''), loose.trim() ? `Avulsas:${loose}` : ''].filter(Boolean).join(' · ') || undefined, qr };
                     }
+                } else if (mode === 'storage') {
+                    const l = storageById.get(item.id);
+                    if (!l) continue;
+                    // O QR guarda só o id do local: continua valendo mesmo quando os itens do armário mudam
+                    const qr = await qrDataUrl(`${origin}/public/local/${l.id}`, 260);
+                    const nomes = (itensPorLocal.get(l.id) || []).map((p) => p.name).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+                    d = { kind: 'storage', title: l.name, category: l.kind.toUpperCase(), qr,
+                        extra: opts.showCount ? `${nomes.length} ${nomes.length === 1 ? 'item' : 'itens'}` : (l.note || undefined),
+                        items: opts.listItems ? nomes : undefined };
                 } else if (mode === 'plate') {
                     const c = categoryList.find((x) => x.id === item.id) || categories.find((x) => x.id === item.id);
                     if (!c) continue;
@@ -148,7 +176,9 @@ const Labels: React.FC = () => {
                     if (!p) continue;
                     // Link para a página pública do bem (pelo nº da etiqueta: continua válido mesmo após restaurar backup ou reimportar)
                     const qr = opts.qr ? await qrDataUrl(`${origin}/public/patrimonio/${encodeURIComponent(p.tagNumber)}`, 220) : undefined;
-                    d = { kind: 'patrimony', title: p.name, code: p.tagNumber, location: opts.category ? refName(p.location, '') : undefined, qr };
+                    const cat = categoriaDoBem(p);
+                    // Só dados permanentes na plaqueta: o local muda, então por padrão ele NÃO é impresso (o QR mostra o atual)
+                    d = { kind: 'patrimony', title: p.name, code: p.tagNumber, category: cat.label.toUpperCase(), categoryIcon: iconeSvg(cat, 24, '#000'), location: opts.category ? refName(p.location, '') : undefined, qr };
                 }
                 if (d) for (let i = 0; i < copies; i++) out.push(d);
             }
@@ -156,7 +186,7 @@ const Labels: React.FC = () => {
         };
         const t = setTimeout(build, 120);
         return () => { alive = false; clearTimeout(t); };
-    }, [picked, mode, opts, qtyMode, shelfLocation, orderId, sectorId, productById, patById, categoryList, categories, products, sectors, qrBase.base]);
+    }, [picked, mode, opts, qtyMode, shelfLocation, orderId, sectorId, productById, patById, categoryList, categories, products, sectors, qrBase.base, storageById, itensPorLocal]);
 
     const renderOpts = { format, offsetTop: offset.top, offsetLeft: offset.left, startAt, outline: opts.outline, showLogo: opts.logo };
     const result = useMemo(() => renderLabelPages(labels, renderOpts), [labels, format, offset.top, offset.left, startAt, opts.outline, opts.logo]); // eslint-disable-line
@@ -175,7 +205,7 @@ const Labels: React.FC = () => {
         return () => ro.disconnect();
     }, [format.pageW]);
 
-    const usesQrLink = opts.qr && (mode === 'product' || mode === 'shelf' || mode === 'patrimony');
+    const usesQrLink = mode === 'storage' || (opts.qr && (mode === 'product' || mode === 'shelf' || mode === 'patrimony'));
     const print = async () => {
         if (!labels.length) { toast.error('Selecione ao menos um item.'); return; }
         if (usesQrLink && qrBase.isLocal && !(await confirm({ title: 'Endereço só funciona neste computador', message: `O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\nOutros aparelhos não conseguirão abrir.`, confirmLabel: 'Imprimir mesmo assim' }))) return;
@@ -186,13 +216,14 @@ const Labels: React.FC = () => {
 
     // ── Interface ─────────────────────────────────────────────────────────
     const nameOf = (id: string) => mode === 'plate' ? (categories.find((c) => c.id === id)?.name || '—')
-        : mode === 'patrimony' ? `${patById.get(id)?.tagNumber} · ${patById.get(id)?.name}` : productById.get(id)?.name || '—';
+        : mode === 'patrimony' ? `${patById.get(id)?.tagNumber} · ${patById.get(id)?.name}` : mode === 'storage' ? (storageById.get(id)?.name || '—') : productById.get(id)?.name || '—';
 
     const modeInfo: Record<Mode, { title: string; desc: string }> = {
+        storage: { title: 'Armários e prateleiras', desc: 'Cartão com QR Code para fixar no armário ou na prateleira. Ao ler, o celular mostra tudo o que está guardado ali (com saldo) — a lista acompanha o cadastro, então a etiqueta nunca precisa ser trocada.' },
         shelf: { title: 'Prateleira', desc: 'Nome do produto em letras grandes, categoria e quantidade (ex.: DETERGENTE NEUTRO · 4 UND) para fixar na prateleira.' },
         product: { title: 'Produto (QR Code)', desc: 'Identificação do item com QR Code — ao ler, abre a ficha pública do produto (e do pedido, se escolhido).' },
         plate: { title: 'Placa de categoria', desc: 'Placa grande com o nome da categoria para o topo da estante (ex.: LIMPEZA · Estante 3).' },
-        patrimony: { title: 'Patrimônio', desc: 'Plaqueta com o número de tombamento, nome do bem e local. O QR Code abre a ficha pública do bem (local, setor, responsável e situação).' },
+        patrimony: { title: 'Patrimônio', desc: 'Plaqueta permanente: tombamento, nome, categoria com ícone e QR Code. O QR abre a ficha pública com local, setor e responsável SEMPRE atualizados — por isso a plaqueta não precisa ser trocada quando o bem muda de lugar.' },
     };
 
     return (
@@ -204,6 +235,7 @@ const Labels: React.FC = () => {
                 <Segmented value={mode} onChange={changeMode} className="overflow-x-auto" options={[
                     { value: 'shelf', label: <span className="inline-flex items-center gap-1.5"><IconBox className="h-4 w-4" />Prateleira</span> },
                     { value: 'product', label: <span className="inline-flex items-center gap-1.5"><IconTag className="h-4 w-4" />Produto (QR)</span> },
+                    { value: 'storage', label: <span className="inline-flex items-center gap-1.5" data-testid="modo-armarios"><IconBox className="h-4 w-4" />Armários e prateleiras</span> },
                     { value: 'plate', label: <span className="inline-flex items-center gap-1.5"><IconFile className="h-4 w-4" />Placa de categoria</span> },
                     { value: 'patrimony', label: <span className="inline-flex items-center gap-1.5"><IconBuilding className="h-4 w-4" />Patrimônio</span> },
                 ]} />
@@ -226,7 +258,7 @@ const Labels: React.FC = () => {
                 <Card className="xl:col-span-4 flex flex-col">
                     <CardHeader title="1. Escolha os itens" subtitle={`${sourceCount} disponível(is)`} actions={<Button size="sm" variant="outline" icon={<IconPlus className="h-4 w-4" />} onClick={addAll} disabled={!sourceCount}>Todos</Button>} />
                     <div className="space-y-2 p-4 pb-2">
-                        <Input placeholder={mode === 'plate' ? 'Buscar categoria...' : mode === 'patrimony' ? 'Buscar por etiqueta, nome ou local...' : 'Buscar produto...'} value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
+                        <Input placeholder={mode === 'plate' ? 'Buscar categoria...' : mode === 'storage' ? 'Buscar armário ou prateleira...' : mode === 'patrimony' ? 'Buscar por etiqueta, nome ou local...' : 'Buscar produto...'} value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
                         {(mode === 'shelf' || mode === 'product') && (
                             <div className="grid grid-cols-2 gap-2">
                                 <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoria">
@@ -240,10 +272,19 @@ const Labels: React.FC = () => {
                                 </Select>
                             </div>
                         )}
+                        {mode === 'storage' && (
+                            <Button className="w-full" icon={<IconPlus className="h-4 w-4" />} onClick={() => setEditor({ open: true, local: null })} data-testid="novo-local">Novo armário ou prateleira</Button>
+                        )}
                         {mode === 'patrimony' && (
                             <Select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Local">
                                 <option value="all">Todos os locais</option>
                                 {patrimonyLocations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                            </Select>
+                        )}
+                        {mode === 'patrimony' && (
+                            <Select value={patCategory} onChange={(e) => setPatCategory(e.target.value)} aria-label="Categoria do bem">
+                                <option value="all">Todas as categorias</option>
+                                {patCategoriasPresentes.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                             </Select>
                         )}
                         {mode === 'product' && (
@@ -254,6 +295,16 @@ const Labels: React.FC = () => {
                         )}
                     </div>
                     <ul className="max-h-[48vh] overflow-y-auto divide-y divide-gray-100 border-t border-gray-100">
+                        {mode === 'storage' && storageList.map((l) => (
+                            <li key={l.id} data-testid="linha-local"><div className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50">
+                                <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={pickedIds.has(l.id)} onChange={() => toggle(l.id)} aria-label={`Escolher ${l.name}`} />
+                                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => toggle(l.id)}>
+                                    <span className="block text-sm font-semibold text-gray-800 break-words">{l.name}</span>
+                                    <span className="block text-xs text-gray-500">{l.kind} · {(itensPorLocal.get(l.id) || []).length} item(ns){l.note ? ` · ${l.note}` : ''}</span>
+                                </button>
+                                <Button size="sm" variant="ghost" icon={<IconEdit className="h-4 w-4" />} onClick={() => setEditor({ open: true, local: l })} aria-label={`Editar ${l.name}`}>Editar</Button>
+                            </div></li>
+                        ))}
                         {mode === 'plate' && categoryList.map((c) => (
                             <li key={c.id}><label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-gray-50">
                                 <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={pickedIds.has(c.id)} onChange={() => toggle(c.id)} />
@@ -263,6 +314,7 @@ const Labels: React.FC = () => {
                         {mode === 'patrimony' && patList.slice(0, 300).map((p) => (
                             <li key={p.id}><label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-gray-50">
                                 <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={pickedIds.has(p.id)} onChange={() => toggle(p.id)} />
+                                {(() => { const c = categoriaDoBem(p); return <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ color: c.color, background: `${c.color}1f` }} title={c.label}><CategoryIcon cat={c} className="h-4 w-4" /></span>; })()}
                                 <span className="w-14 font-mono text-xs font-bold text-gray-700">{p.tagNumber}</span>
                                 <span className="flex-1 min-w-0"><span className="block truncate text-sm text-gray-800" title={p.name}>{p.name}</span><span className="block truncate text-xs text-gray-500">{refName(p.location, 'Sem local')}</span></span>
                             </label></li>
@@ -275,7 +327,7 @@ const Labels: React.FC = () => {
                             </label></li>
                         ))}
                         {sourceCount > 300 && mode !== 'plate' && <li className="px-4 py-2 text-xs text-gray-500">Mostrando 300 de {sourceCount}. Refine a busca ou use “Todos”.</li>}
-                        {!sourceCount && <li><EmptyState title="Nada encontrado" className="py-8" /></li>}
+                        {!sourceCount && <li><EmptyState title={mode === 'storage' ? 'Nenhum armário ou prateleira ainda' : 'Nada encontrado'} description={mode === 'storage' ? 'Toque em “Novo armário ou prateleira” e já marque os itens que ficam nele.' : undefined} className="py-8" /></li>}
                     </ul>
                 </Card>
 
@@ -309,10 +361,13 @@ const Labels: React.FC = () => {
                         )}
 
                         <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-gray-700">
-                            {mode !== 'plate' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.qr} onChange={(e) => setOpts({ ...opts, qr: e.target.checked })} />QR Code</label>}
-                            {mode !== 'plate' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.category} onChange={(e) => setOpts({ ...opts, category: e.target.checked })} />{mode === 'patrimony' ? 'Local' : 'Categoria'}</label>}
+                            {mode !== 'plate' && mode !== 'storage' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.qr} onChange={(e) => setOpts({ ...opts, qr: e.target.checked })} />QR Code</label>}
+                            {mode !== 'plate' && mode !== 'storage' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.category} onChange={(e) => setOpts({ ...opts, category: e.target.checked })} />{mode === 'patrimony' ? 'Local (desatualiza ao mover o bem)' : 'Categoria'}</label>}
                             {(mode === 'shelf' || mode === 'product') && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.ref} onChange={(e) => setOpts({ ...opts, ref: e.target.checked })} />Referência</label>}
                             {mode === 'product' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.description} onChange={(e) => setOpts({ ...opts, description: e.target.checked })} />Descrição</label>}
+                            {mode === 'storage' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.showCount} onChange={(e) => setOpts({ ...opts, showCount: e.target.checked })} />Nº de itens</label>}
+                            {mode === 'storage' && <label className="flex items-center gap-2" data-testid="listar-itens"><input type="checkbox" className="accent-primary-600" checked={opts.listItems} onChange={(e) => setOpts({ ...opts, listItems: e.target.checked })} />Listar itens na etiqueta</label>}
+                            {mode === 'storage' && <p className="col-span-2 -mt-1 text-xs text-gray-500">A lista e o nº impressos não acompanham mudanças futuras; o QR Code sim. Para etiquetas duradouras, deixe desmarcado.</p>}
                             {mode === 'plate' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.logo} onChange={(e) => setOpts({ ...opts, logo: e.target.checked })} />Logo do CAB</label>}
                             {mode === 'plate' && <label className="flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.showCount} onChange={(e) => setOpts({ ...opts, showCount: e.target.checked })} />Nº de produtos</label>}
                             <label className="col-span-2 flex items-center gap-2"><input type="checkbox" className="accent-primary-600" checked={opts.outline} onChange={(e) => setOpts({ ...opts, outline: e.target.checked })} />Contorno para recorte (papel comum)</label>
@@ -382,6 +437,10 @@ const Labels: React.FC = () => {
                     )}
                 </Card>
             </div>
+
+            <StorageLocationEditor open={editor.open} local={editor.local} onClose={() => setEditor({ open: false, local: null })}
+                onSaved={(id) => setPicked((prev) => (prev.some((p) => p.id === id) ? prev : [...prev, { id, copies: 1 }]))}
+                onDeleted={(id) => setPicked((prev) => prev.filter((p) => p.id !== id))} />
 
             <Modal isOpen={qrModal} onClose={() => setQrModal(false)} size="md" title="Endereço do QR Code"
                 subtitle="Endereço que celulares e outros computadores usam para acessar o sistema"

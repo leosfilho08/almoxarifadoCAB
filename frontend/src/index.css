@@ -49,6 +49,24 @@
 
 @layer components {
   .card { @apply bg-white rounded-2xl border border-gray-200/70 shadow-sm; }
+  /* Superfície translúcida (vidro): usa a cor de superfície do tema, então funciona no claro e no escuro */
+  .surface-glass { background: rgb(var(--surface) / .86); border: 1px solid rgb(var(--gray-200) / .75); box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 10px 28px -14px rgb(15 23 42 / .14); }
+  .dark .surface-glass { box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 12px 30px -14px rgb(0 0 0 / .55); }
+  /* Vidro com desfoque: só para o que flutua sobre o conteúdo (cabeçalho, janelas, menus) */
+  .glass-blur { -webkit-backdrop-filter: blur(16px) saturate(1.35); backdrop-filter: blur(16px) saturate(1.35); }
+  /* Brilho suave que acompanha o ponteiro (posição vem de --mx/--my, definida por useSpotlight) */
+  .spotlight { position: relative; }
+  .spotlight::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .25s ease;
+    background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(249 115 22 / .10), transparent 65%); }
+  .spotlight:hover::after { opacity: 1; }
+  .dark .spotlight::after { background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(251 146 60 / .12), transparent 65%); }
+  .lift { transition: transform .25s cubic-bezier(.16,1,.3,1), box-shadow .25s ease, border-color .25s ease; }
+  .lift:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(15 23 42 / .05), 0 18px 36px -16px rgb(234 88 12 / .30); border-color: rgb(249 115 22 / .35); }
+  .page-enter { animation: pageIn .38s cubic-bezier(.16,1,.3,1) both; }
+  .stagger > * { animation: pageIn .45s cubic-bezier(.16,1,.3,1) both; }
+  .stagger > *:nth-child(1) { animation-delay: .02s } .stagger > *:nth-child(2) { animation-delay: .05s } .stagger > *:nth-child(3) { animation-delay: .08s }
+  .stagger > *:nth-child(4) { animation-delay: .11s } .stagger > *:nth-child(5) { animation-delay: .14s } .stagger > *:nth-child(6) { animation-delay: .17s }
+  .stagger > *:nth-child(7) { animation-delay: .2s }  .stagger > *:nth-child(n+8) { animation-delay: .23s }
   .field-label { @apply block text-sm font-semibold text-gray-700 mb-1; }
   .field {
     @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm
@@ -61,6 +79,35 @@
   .table-base td { @apply px-4 py-3 text-gray-700; }
   .table-base tbody tr { @apply hover:bg-gray-50 transition-colors; }
 }
+
+/* Fundo: degradês bem suaves da cor da marca (laranja), índigo e verde-água sobre o cinza do tema */
+.app-backdrop { position: relative; isolation: isolate; }
+.app-backdrop::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(56rem 38rem at 92% -8%, rgb(249 115 22 / .11), transparent 62%),
+    radial-gradient(46rem 34rem at -8% 22%, rgb(99 102 241 / .08), transparent 62%),
+    radial-gradient(40rem 30rem at 62% 112%, rgb(20 184 166 / .07), transparent 62%); }
+.dark .app-backdrop::before {
+  background:
+    radial-gradient(56rem 38rem at 92% -8%, rgb(249 115 22 / .14), transparent 62%),
+    radial-gradient(46rem 34rem at -8% 22%, rgb(99 102 241 / .13), transparent 62%),
+    radial-gradient(40rem 30rem at 62% 112%, rgb(20 184 166 / .09), transparent 62%); }
+/* Ilustração de produto sem foto: cor vem da categoria (--h), clara no tema claro e profunda no escuro */
+.ph-art { background: linear-gradient(135deg, hsl(var(--h) 85% 94%), hsl(calc(var(--h) + 40) 80% 88%)); }
+.ph-art-txt { color: hsl(var(--h) 55% 38% / .55); }
+.dark .ph-art { background: linear-gradient(135deg, hsl(var(--h) 38% 20%), hsl(calc(var(--h) + 40) 34% 14%)); }
+.dark .ph-art-txt { color: hsl(var(--h) 70% 72% / .6); }
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes shine { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.skeleton { background: linear-gradient(100deg, rgb(var(--gray-100)) 30%, rgb(var(--gray-50)) 50%, rgb(var(--gray-100)) 70%); background-size: 200% 100%; animation: shine 1.4s linear infinite; }
+
+/* Quem prefere menos movimento (ou usa PC lento) fica sem animações */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .spotlight::after { display: none; }
+  .lift:hover { transform: none; }
+}
+@media print { .app-backdrop::before { display: none; } .spotlight::after { display: none; } }
 
 /* Barra de rolagem discreta (acompanha o tema) */
 ::-webkit-scrollbar { width: 10px; height: 10px; }

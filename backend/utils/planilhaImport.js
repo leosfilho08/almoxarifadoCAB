@@ -112,6 +112,9 @@ async function importPlanilha({ file = DEFAULT_FILE, rows } = {}) {
     for (let i = 0; i < toInsert.length; i += 500) {
         const r = await Patrimony.insertMany(toInsert.slice(i, i + 500), { ordered: false });
         report.inserted += r.length;
+        try {
+            await require('../models/PatrimonyEvent').insertMany(r.map((b) => ({ patrimonyId: b._id, tagNumber: b.tagNumber, type: 'cadastro', description: 'Bem importado da planilha patrimonial', byName: 'Importação' })), { ordered: false });
+        } catch { /* histórico é complementar: não derruba a importação */ }
     }
     if (toFill.length) {
         const r = await Patrimony.bulkWrite(toFill, { ordered: false });

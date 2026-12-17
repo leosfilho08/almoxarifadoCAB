@@ -6,6 +6,8 @@ import { EmptyState, useDebounced } from '../ui/Common';
 import { IconSearch, IconPlus, IconCheck } from '../ui/Icons';
 import { cn } from '../ui/cn';
 import { normalize } from '../../lib/format';
+import { produtoTexto, apelidoEncontrado } from '../../lib/search';
+import { ProductInfo } from '../ProductInfo';
 import { isFractionable, available, unitLabel, describeStock } from '../../lib/units';
 
 export interface PickerItem { productId: string; quantity: number; unitType: UnitType; }
@@ -36,7 +38,7 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
     const list = useMemo(() => products
         .filter((p) => p.isActive !== false && available(p, 'fraction') > 0)
         .filter((p) => category === 'all' || p.category?.id === category)
-        .filter((p) => !q || normalize(`${p.name} ${p.description}`).includes(q))
+        .filter((p) => !q || produtoTexto(p).includes(q))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [products, category, q]);
 
     const usedCategories = useMemo(() => {
@@ -47,7 +49,7 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
     return (
         <div className="flex flex-col min-h-0">
             <div className="space-y-3">
-                <Input placeholder="Buscar produto pelo nome ou descrição..." value={term} onChange={(e) => setTerm(e.target.value)} icon={<IconSearch />} autoFocus={!compact} />
+                <Input placeholder="Buscar pelo nome, apelido ou descrição (ex.: pano de chão)..." value={term} onChange={(e) => setTerm(e.target.value)} icon={<IconSearch />} autoFocus={!compact} />
                 <div className="flex gap-2 overflow-x-auto pb-1">
                     {[{ id: 'all', name: 'Todas' }, ...usedCategories].map((c) => (
                         <button key={c.id} onClick={() => setCategory(c.id)}
@@ -81,7 +83,7 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-gray-900 leading-tight">{p.name}</p>
-                                            <p className="mt-0.5 text-xs text-gray-500 line-clamp-1">{p.description}</p>
+                                            <ProductInfo name={p.name} description={p.description} details={p.details} aliases={p.aliases} achouPor={apelidoEncontrado(p, q)} />
                                         </div>
                                         <span className="chip shrink-0 bg-gray-100 text-gray-600 normal-case tracking-normal" title="Disponível em estoque">{describeStock(p)}</span>
                                     </div>

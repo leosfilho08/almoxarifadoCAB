@@ -24,6 +24,7 @@ const login = async (req, res, next) => {
             const payload = {
                 id: user._id,
                 username: user.username,
+                name: user.name,
                 role: user.role,
             };
 

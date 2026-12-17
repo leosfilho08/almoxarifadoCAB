@@ -22,6 +22,8 @@ interface Props {
     disabled?: boolean;
     /** Mostra a opção "Todos os fornecedores" (para filtros) */
     allowAll?: boolean;
+    /** Fornecedor opcional: mostra "Sem fornecedor" e permite limpar a escolha */
+    optional?: boolean;
     /** Permite cadastrar um fornecedor novo sem sair da tela */
     allowCreate?: boolean;
     /** CNPJ vindo do cupom fiscal: abre o cadastro já preenchido (consulta a Receita) */
@@ -33,9 +35,9 @@ interface Props {
  * Seletor de fornecedores: ordem alfabética, busca por nome, CNPJ, contato, telefone ou e-mail,
  * usados recentemente no topo, número de notas e data da última compra.
  */
-export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, allowCreate, createForCnpj, onCreateHandled }) => {
+export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Fornecedor', required, disabled, allowAll, optional, allowCreate, createForCnpj, onCreateHandled }) => {
     const { suppliers, productEntries, addSupplier } = useData();
-    const [creating, setCreating] = useState<null | { name: string; tradeName: string; cnpj: string; contactPerson: string; phone: string; email: string }>(null);
+    const [creating, setCreating] = useState<null | { name: string; tradeName: string; cnpj: string; contactPerson: string; phone: string; email: string; address?: string }>(null);
     const [saving, setSaving] = useState(false);
     const [lookupInfo, setLookupInfo] = useState<string>('');
     const [looking, setLooking] = useState(false);
@@ -63,6 +65,7 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
                         tradeName: r.tradeName || '',
                         phone: r.phone || '',
                         email: r.email || '',
+                        address: r.address || '',
                         contactPerson: (prev as any)?.contactPerson || '',
                     }));
                     setLookupInfo([r.activity, r.address, r.status && `Situação: ${r.status}`].filter(Boolean).join(' · '));
@@ -126,9 +129,9 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
             <SearchSelect
                 label={label} required={required} disabled={disabled}
                 value={value} onChange={onChange} options={options} recent={recent}
-                placeholder={allowAll ? 'Todos os fornecedores' : 'Selecione um fornecedor'}
+                placeholder={allowAll ? 'Todos os fornecedores' : optional ? 'Sem fornecedor' : 'Selecione um fornecedor'}
                 searchPlaceholder="Buscar por nome, CNPJ, contato ou e-mail..."
-                clearLabel={allowAll ? 'Todos os fornecedores' : undefined}
+                clearLabel={allowAll ? 'Todos os fornecedores' : optional ? 'Sem fornecedor' : undefined}
                 emptyText="Nenhum fornecedor encontrado."
                 footer={allowCreate ? (close, term) => (
                     <button type="button" onClick={() => { close(); setCreating({ name: term.toUpperCase(), tradeName: '', cnpj: /^\d[\d./-]+$/.test(term) ? term : '', contactPerson: '', phone: '', email: '' }); }}
@@ -152,6 +155,7 @@ export const SupplierPicker: React.FC<Props> = ({ value, onChange, label = 'Forn
                         <Input label="Pessoa de contato *" value={creating.contactPerson} onChange={(e) => setCreating({ ...creating, contactPerson: e.target.value })} />
                         <Input label="Telefone *" value={creating.phone} onChange={(e) => setCreating({ ...creating, phone: e.target.value })} placeholder="(81) 99999-9999" />
                         <Input label="E-mail *" type="email" value={creating.email} onChange={(e) => setCreating({ ...creating, email: e.target.value })} />
+                        <Input label="Endereço da loja" containerClassName="sm:col-span-2" value={creating.address || ''} onChange={(e) => setCreating({ ...creating, address: e.target.value })} placeholder="Rua, número, bairro, cidade - UF (para o roteiro de compras)" />
                     </div>
                 )}
             </Modal>

@@ -33,15 +33,21 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const [trocandoSenha, setTrocandoSenha] = useState(false);
     // Menu montado pelas PERMISSÕES do usuário (o servidor valida de novo em cada rota)
     const isAdmin = pode(PERMISSIONS.ORDER_READ_ALL) || pode(PERMISSIONS.PRODUCT_WRITE) || pode(PERMISSIONS.REPORT_READ);
+    // Quem responde por setores de patrimônio ganha o atalho "Meus bens" (quem gerencia o patrimônio usa o menu Patrimônio)
+    const temSetoresDePatrimonio = ((user as any)?.patrimonySectors?.length || 0) > 0 && !pode(PERMISSIONS.PATRIMONY_WRITE);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending).length, [orders]);
 
     const nav: NavEntry[] = isAdmin
         ? [
             { name: 'Início', view: 'home', icon: <IconHome className="h-4 w-4" /> },
             { name: 'Pedidos', view: 'orders', icon: <IconClipboard className="h-4 w-4" />, badge: pending },
+            { name: 'Formulário', view: 'request-form', icon: <IconFile className="h-4 w-4" /> },
             {
                 name: 'Almoxarifado', icon: <IconBox className="h-4 w-4" />, links: [
                     { name: 'Produtos e estoque', view: 'products', icon: <IconBox className="h-4 w-4" /> },
+                    { name: 'Solicitações de compra', view: 'purchase-requests', icon: <IconCart className="h-4 w-4" /> },
+                    { name: 'Pedidos de compra', view: 'purchase-orders', icon: <IconCart className="h-4 w-4" /> },
+                    { name: 'Notas da Receita', view: 'notas-fiscais', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Entradas (Notas fiscais)', view: 'entries', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Inventário (contagem)', view: 'inventory', icon: <IconCheck className="h-4 w-4" /> },
                     { name: 'Etiquetas', view: 'labels', icon: <IconTag className="h-4 w-4" /> },
@@ -54,11 +60,14 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                     { name: 'Bens patrimoniais', view: 'patrimony', icon: <IconBuilding className="h-4 w-4" /> },
                     { name: 'Fichas de setor', view: 'patrimony-fichas', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Movimentações', view: 'patrimony-movements', icon: <IconRefresh className="h-4 w-4" /> },
+                    { name: 'Inventário por sala', view: 'patrimony-inventory', icon: <IconCheck className="h-4 w-4" /> },
+                    { name: 'Manutenção', view: 'patrimony-maintenance', icon: <IconSettings className="h-4 w-4" /> },
                     { name: 'Setores', view: 'patrimony-sectors', icon: <IconBuilding className="h-4 w-4" /> },
                     { name: 'Locais', view: 'patrimony-locations', icon: <IconMapPin className="h-4 w-4" /> },
                     { name: 'Responsáveis', view: 'patrimony-responsibles', icon: <IconUsers className="h-4 w-4" /> },
                 ],
             },
+            ...(temSetoresDePatrimonio ? [{ name: 'Meus bens', view: 'my-assets', icon: <IconBuilding className="h-4 w-4" /> }] : []),
             { name: 'Relatórios', view: 'reports', icon: <IconChart className="h-4 w-4" /> },
             {
                 name: 'Administração', icon: <IconSettings className="h-4 w-4" />, links: [
@@ -72,17 +81,20 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
             { name: 'Início', view: 'home', icon: <IconHome className="h-4 w-4" /> },
             { name: 'Novo pedido', view: 'new-order', icon: <IconCart className="h-4 w-4" /> },
             { name: 'Meus pedidos', view: 'orders', icon: <IconClipboard className="h-4 w-4" />, badge: pending },
+            { name: 'Solicitar compra', view: 'purchase-requests', icon: <IconCart className="h-4 w-4" /> },
+            { name: 'Formulário de pedido', view: 'request-form', icon: <IconFile className="h-4 w-4" /> },
             { name: 'Produtos', view: 'products', icon: <IconBox className="h-4 w-4" /> },
+            ...(temSetoresDePatrimonio ? [{ name: 'Meus bens', view: 'my-assets', icon: <IconBuilding className="h-4 w-4" /> }] : []),
         ];
 
     const PERM_POR_VIEW: Record<string, string> = {
-        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
+        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
         users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
-        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
+        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-inventory': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-maintenance': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
-        'new-order': PERMISSIONS.ORDER_CREATE,
+        'new-order': PERMISSIONS.ORDER_CREATE, 'purchase-requests': PERMISSIONS.ORDER_CREATE,
     };
     const permitido = (view?: string) => !view || !PERM_POR_VIEW[view] || pode(PERM_POR_VIEW[view] as any);
     const navVisivel = nav
@@ -105,7 +117,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const Badge = ({ n }: { n?: number }) => (n ? <span className="ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-black leading-5 text-amber-950 text-center">{n}</span> : null);
 
     return (
-        <header ref={navRef} className="sticky top-0 z-50 bg-primary-800 dark:bg-ink-900 border-b border-primary-900 dark:border-white/10 shadow-md print:hidden">
+        <header ref={navRef} className="sticky top-0 z-50 glass-blur bg-gradient-to-r from-primary-900/90 via-primary-800/90 to-primary-700/85 dark:from-ink-950/85 dark:via-ink-900/85 dark:to-ink-900/80 border-b border-white/10 shadow-[0_10px_30px_-14px_rgb(0,0,0,.55)] print:hidden">
             <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
                 <div className="flex h-16 items-center justify-between gap-3">
                     <button className="flex items-center gap-3 shrink-0" onClick={() => go('home')} aria-label="Ir para o início">

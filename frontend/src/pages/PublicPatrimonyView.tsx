@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { getPublicPatrimony, PublicPatrimony } from '../lib/api';
 import { dateBR, dateTimeBR } from '../lib/format';
 import logoCAB from '../logo-cab-white.png';
+import { categoriaDoBem } from '../lib/patrimonyCategory';
+import { CategoryIcon } from '../components/PatrimonyCategory';
+import { AssetTimeline } from '../components/AssetTimeline';
 
 
 const statusStyle: Record<string, string> = {
@@ -72,7 +75,12 @@ const PublicPatrimonyView: React.FC = () => {
                         <span className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${statusStyle[p.status] || statusStyle.Inativo}`}>{p.status}</span>
                     </div>
 
+                    {p.photoUrl && <img src={p.photoUrl} alt={`Foto de ${p.name}`} className="max-h-72 w-full object-cover" data-testid="foto-publica" />}
                     <div className="px-5 py-4">
+                        {(() => { const cat = categoriaDoBem({ classification: p.classification, name: p.name }); return (
+                            <a href={`/public/patrimonio?categoria=${encodeURIComponent(p.classification || '')}`} className="mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" style={{ color: cat.color, background: `${cat.color}26`, border: `1px solid ${cat.color}55` }} data-testid="categoria-bem">
+                                <CategoryIcon cat={cat} className="h-4 w-4" />{cat.label}
+                            </a>); })()}
                         <h1 className="text-xl font-bold text-white">{p.name}</h1>
                         {p.description && p.description !== p.name && <p className="mt-1 text-sm text-[#cbd5e1]">{p.description}</p>}
                     </div>
@@ -88,7 +96,13 @@ const PublicPatrimonyView: React.FC = () => {
                         {p.notes && <Row label="Observações" value={p.notes} />}
                     </div>
 
-                    {data.movements.length > 0 && (
+                    {data.history && data.history.length > 0 && (
+                        <div className="border-t border-white/10 px-5 py-4" data-testid="historico-publico">
+                            <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#94a3b8]">Histórico do bem</p>
+                            <div className="rounded-xl bg-white p-3 text-gray-900"><AssetTimeline publico eventos={data.history} /></div>
+                        </div>
+                    )}
+                    {!data.history?.length && data.movements.length > 0 && (
                         <div className="border-t border-white/10 px-5 py-4">
                             <p className="mb-2 text-[11px] font-bold uppercase tracking-widest text-[#94a3b8]">Últimas movimentações</p>
                             <ul className="space-y-2">
@@ -104,7 +118,8 @@ const PublicPatrimonyView: React.FC = () => {
                     )}
                 </div>
 
-                <p className="mt-6 text-center text-xs text-[#64748b]">
+                <a href="/public/patrimonio" className="mt-5 block rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-center text-sm font-bold text-white active:bg-white/10">Consultar outro bem</a>
+                <p className="mt-4 text-center text-xs text-[#64748b]">
                     Encontrou este bem fora do local indicado? Avise a Gestão Patrimonial do CAB.
                 </p>
             </div>

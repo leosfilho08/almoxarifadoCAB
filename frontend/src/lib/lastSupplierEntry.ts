@@ -23,3 +23,22 @@ export const itensParaRepetir = (nota: ProductEntry | undefined, produtos: Produ
     }
     return { itens, ignorados };
 };
+
+/**
+ * O que este fornecedor já vendeu: por produto, o preço da compra mais recente, a quantidade e a data.
+ * Serve para preencher o preço sozinho e para marcar de uma vez os produtos que ele costuma fornecer.
+ */
+export const produtosDoFornecedor = (entries: ProductEntry[], supplierId: string, ignorarId?: string) => {
+    const mapa = new Map<string, { price: number; quantity: number; unitType: 'pack' | 'fraction'; date: string; vezes: number }>();
+    const notas = entries
+        .filter((e) => ((e.supplierId as any)?.id || (e.supplierId as any)) === supplierId && (!ignorarId || e.id !== ignorarId))
+        .sort((a, b) => new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime());   // mais recente primeiro
+    for (const n of notas) for (const i of n.items || []) {
+        const id = (i.productId as any)?.id || (i.productId as any);
+        if (!id) continue;
+        const atual = mapa.get(id);
+        if (atual) atual.vezes += 1;
+        else mapa.set(id, { price: i.price, quantity: i.quantity, unitType: (i as any).unitType === 'fraction' ? 'fraction' : 'pack', date: n.issueDate as any, vezes: 1 });
+    }
+    return mapa;
+};

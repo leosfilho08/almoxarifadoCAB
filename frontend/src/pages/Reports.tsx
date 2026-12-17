@@ -15,6 +15,7 @@ import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, 
 import { getStockMovementReport, getStockAdjustments, StockMovementReport, apiFetch } from '../lib/api';
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
 import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
+import { ConsumoSetoresPainel } from '../components/ConsumoSetoresPainel';
 import { printReport, downloadCSV, downloadXLSX, htmlTable, escapeHtml, csvNum } from '../lib/print';
 import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
 
@@ -44,6 +45,8 @@ type Tab = 'movement' | 'accounting' | 'kardex' | 'sectors' | 'patrimony' | 'com
 type MovementView = 'exits' | 'top-exits' | 'top-replenished';
 
 const fmtQty = (n: number) => num(n, Number.isInteger(n) ? 0 : 2);
+/** Documento do movimento: pedido (#ref), nota de uso e consumo (NF 123) ou contagem. */
+const docDe = (e: any) => (e.kind === 'consumo' ? e.documento : `#${shortId(e.orderId)}`);
 
 /* ════════════════════ Movimentação semanal / mensal (servidor) ════════════════════ */
 const MovementReport: React.FC = () => {
@@ -96,11 +99,11 @@ const MovementReport: React.FC = () => {
             const unitCost = (e: any) => (e.unitType === 'fraction' ? e.unitCost / (e.unitsPerPack || 1) : e.unitCost);
             return {
                 title: 'Saídas e devoluções de produtos',
-                headers: ['Data', 'Movimento', 'Pedido', 'Setor', 'Solicitante / motivo', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
+                headers: ['Data', 'Movimento', 'Documento', 'Setor', 'Solicitante / motivo', 'Produto', 'Qtd.', 'Unidade', 'Custo unit.', 'Total R$'],
                 align: ['l', 'l', 'l', 'l', 'l', 'l', 'r', 'c', 'r', 'r'],
-                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : e.movement === 'adjust' ? 'AJUSTE INVENT.' : 'Saída', `#${shortId(e.orderId)}`, e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
+                rows: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'DEVOLUÇÃO' : e.movement === 'adjust' ? 'AJUSTE INVENT.' : e.kind === 'consumo' ? 'CONSUMO DIRETO' : 'Saída', docDe(e), e.sectorName, e.movement === 'return' ? (e.reason || '-') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, brl(unitCost(e), 4), brl(sign(e) * e.totalValue)]),
-                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : e.movement === 'adjust' ? 'Ajuste de inventário' : 'Saída', shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
+                csv: movementRows.map((e: any) => [dateBR(e.date), e.movement === 'return' ? 'Devolução' : e.movement === 'adjust' ? 'Ajuste de inventário' : e.kind === 'consumo' ? 'Consumo direto' : 'Saída', e.kind === 'consumo' ? e.documento : shortId(e.orderId), e.sectorName, e.movement === 'return' ? (e.reason || '') : e.requesterName, e.productName,
                     sign(e) * e.quantity, e.unitLabel || e.unit, csvNum(unitCost(e), 4), csvNum(sign(e) * e.totalValue)]),
                 footer: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', brl(netValue)],
                 csvFooter: ['', '', '', '', '', 'TOTAL LÍQUIDO', '', '', '', csvNum(netValue)],
@@ -131,7 +134,7 @@ const MovementReport: React.FC = () => {
         const r = exportRows(); if (!r || !data) return;
         const t = data.totals;
         const kpis = `<div class="kpis"><div class="kpi"><small>Itens retirados (equiv.)</small><strong>${fmtQty(t.exitQuantity)}</strong></div>
-          <div class="kpi"><small>Pedidos atendidos</small><strong>${t.exitOrders}</strong></div><div class="kpi"><small>Valor das saídas</small><strong>${brl(t.exitValue)}</strong></div>
+          <div class="kpi"><small>Pedidos atendidos</small><strong>${t.exitOrders}${t.exitDirect ? ` + ${t.exitDirect} NF consumo direto` : ''}</strong></div><div class="kpi"><small>Valor das saídas</small><strong>${brl(t.exitValue)}</strong></div>
           <div class="kpi"><small>Devoluções</small><strong>${fmtQty(t.returnQuantity || 0)} (${brl(t.returnValue || 0)})</strong></div>
           ${t.adjustmentCount ? `<div class="kpi"><small>Ajustes de inventário</small><strong>${fmtQty(t.adjustmentQuantity || 0)} (${brl(t.adjustmentValue || 0)})</strong></div>` : ''}
           <div class="kpi"><small>Itens repostos</small><strong>${fmtQty(t.entryQuantity)}</strong></div><div class="kpi"><small>Valor das reposições</small><strong>${brl(t.entryValue)}</strong></div></div>`;
@@ -177,7 +180,7 @@ const MovementReport: React.FC = () => {
             {loading && !data ? <Spinner label="Processando relatório no servidor..." /> : data && (
                 <>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={`${data.totals.exitOrders} pedido(s) · ${data.totals.exitProducts} produto(s)`} icon={<IconArrowDown />} tone="rose" />
+                        <StatCard title="Saídas (equiv.)" value={fmtQty(data.totals.exitQuantity)} description={`${data.totals.exitOrders} pedido(s)${data.totals.exitDirect ? ` + ${data.totals.exitDirect} NF de consumo direto` : ''} · ${data.totals.exitProducts} produto(s)`} icon={<IconArrowDown />} tone="rose" />
                         <StatCard title="Devoluções" value={fmtQty(data.totals.returnQuantity || 0)} description={`${data.totals.returnCount || 0} lançamento(s) · ${brl(data.totals.returnValue || 0)} · líquido ${brl(netValue)}`} icon={<IconClipboard />} tone="sky" />
                         <StatCard title="Reposições" value={fmtQty(data.totals.entryQuantity)} description={`${data.totals.entryDocuments} nota(s) fiscal(is)`} icon={<IconArrowUp />} tone="emerald" />
                         <StatCard title="Valor reposto" value={brl(data.totals.entryValue)} description={`${data.totals.entryProducts} produto(s)`} icon={<IconBox />} tone="sky" />
@@ -218,23 +221,23 @@ const MovementReport: React.FC = () => {
                         <div className="overflow-x-auto max-h-[60vh]">
                             {view === 'exits' && (movementRows.length ? (
                                 <table className="table-base">
-                                    <thead className="sticky top-0"><tr><th>Data</th><th>Pedido</th><th>Setor</th><th>Produto</th><th className="!text-right">Qtd.</th><th className="!text-right">Total</th></tr></thead>
+                                    <thead className="sticky top-0"><tr><th>Data</th><th>Documento</th><th>Setor</th><th>Produto</th><th className="!text-right">Qtd.</th><th className="!text-right">Total</th></tr></thead>
                                     <tbody>{movementRows.map((e: any, i) => {
                                         const ret = e.movement === 'return';
                                         const adj = e.movement === 'adjust';
                                         const sinal = ret ? -1 : adj ? Math.sign(e.quantity) : 1;
                                         return (
                                         <tr key={i} className={ret ? 'bg-emerald-50/60' : adj ? 'bg-rose-50/50' : ''}>
-                                            <td className="whitespace-nowrap">{dateBR(e.date)}</td><td>#{shortId(e.orderId)}</td>
+                                            <td className="whitespace-nowrap">{dateBR(e.date)}</td><td className="whitespace-nowrap">{docDe(e)}</td>
                                             <td>{e.sectorName}<p className="text-xs text-gray-500">{ret ? (e.reason ? `Devolução: ${e.reason}` : 'Devolução') : adj ? `${e.requesterName} · ${e.reason}` : e.requesterName}</p></td>
-                                            <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{adj && <span className="mr-1.5 chip bg-rose-100 text-rose-700">Ajuste</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
+                                            <td className="font-medium text-gray-900">{ret && <span className="mr-1.5 chip bg-emerald-100 text-emerald-700">Devolução</span>}{adj && <span className="mr-1.5 chip bg-rose-100 text-rose-700">Ajuste</span>}{e.kind === 'consumo' && <span className="mr-1.5 chip bg-violet-100 text-violet-700" title="Compra para uso e consumo: entrou e saiu no mesmo ato">Consumo direto</span>}{e.productName}{e.unitType === 'fraction' && <p className="text-xs text-primary-700">{ret ? 'parte da embalagem' : 'retirada parcial'} ({fmtQty(e.packQuantity)} {e.unit})</p>}</td>
                                             <td className={`text-right font-bold whitespace-nowrap ${ret ? 'text-emerald-700' : adj ? (sinal < 0 ? 'text-rose-700' : 'text-emerald-700') : ''}`}>
                                                 {ret ? '−' : adj && e.quantity > 0 ? '+' : ''}{adj ? fmtQty(e.quantity) : e.quantity} {e.unitLabel || e.unit}
                                             </td>
                                             <td className={`text-right ${ret ? 'text-emerald-700' : adj && sinal < 0 ? 'text-rose-700' : ''}`}>{ret ? '−' : ''}{brl(e.totalValue)}</td>
                                         </tr>); })}
                                     </tbody>
-                                </table>) : <EmptyState title="Nenhuma saída no período" description="Somente pedidos autorizados contam como saída." />)}
+                                </table>) : <EmptyState title="Nenhuma saída no período" description="Contam como saída os pedidos entregues e as compras de uso e consumo." />)}
 
                             {view === 'top-exits' && (data.topExits.length ? (
                                 <table className="table-base">
@@ -282,7 +285,7 @@ const MovementReport: React.FC = () => {
 const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId?: string }> = ({ tab, initialProductId }) => {
     const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
-    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', breakdown: 'period' as 'period' | 'month', products: initialProductId ? [initialProductId] : [] as string[] });
+    const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', invoice: 'all' as 'all' | 'com' | 'sem', breakdown: 'period' as 'period' | 'month', products: initialProductId ? [initialProductId] : [] as string[] });
     const [busy, setBusy] = useState(false);
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -306,8 +309,10 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
         const qs = `start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}${f.category !== 'all' ? `&category=${f.category}` : ''}`;
 
         if (tab === 'accounting') {
-            const r = await apiFetch(`/reports/accounting?${qs}&show=${f.items}&breakdown=${f.breakdown}`);
+            const r = await apiFetch(`/reports/accounting?${qs}&show=${f.items}&breakdown=${f.breakdown}&invoice=${f.invoice}`);
             const rotuloFiltro = { all: 'todos os itens', stock: 'somente itens com saldo em estoque', moved: 'somente itens com movimento no período', zero: 'somente itens zerados' }[f.items];
+            const rotuloNota = { all: '', com: ' · somente itens com nota fiscal vinculada', sem: ' · somente itens SEM nota fiscal vinculada' }[f.invoice];
+            const nfResumo = (l: any) => { const n: string[] = l.notasNumeros || []; return n.length ? n.map((x) => `#${x}`).join(', ') : '—'; };
             const mensal = f.breakdown === 'month';
             const linhas: any[] = [];
             for (const b of r.blocos) {
@@ -316,19 +321,19 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
             }
             const totalLinhas = linhas.filter((l) => !l.subtotal).length;
             const rotuloTotal = mensal ? `ESTOQUE EM ${r.blocos[r.blocos.length - 1]?.periodo || ''}` : 'TOTAL GERAL';
-            const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
-            const legenda = `${period} · ${rotuloFiltro} · ${mensal ? 'detalhado mês a mês' : 'período consolidado'} · ${totalLinhas} linha(s)`;
+            const headers = ['Período', 'Cód.', 'Item', 'Unid.', 'Últ. mov.', 'Notas fiscais', 'Saldo ant.', 'Entradas', 'Saídas', 'Ajustes', 'Saldo atual', 'Custo méd.', 'Total R$'];
+            const legenda = `${period} · ${rotuloFiltro}${rotuloNota} · ${mensal ? 'detalhado mês a mês' : 'período consolidado'} · ${totalLinhas} linha(s)`;
             if (format === 'pdf') {
                 printReport('Inventário de estoque (contábil)', legenda, headers, linhas.map((l) => (l.subtotal
-                    ? ['', '', `VALOR DO ESTOQUE EM ${l.periodo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', brl(l.valor)]
-                    : [l.periodo, l.codigo, l.nome + (l.fracao ? ` (${l.fracao})` : ''), l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '-',
+                    ? ['', '', `VALOR DO ESTOQUE EM ${l.periodo} (${l.itens} itens)`, '', '', '', '', '', '', '', '', '', brl(l.valor)]
+                    : [l.periodo, l.codigo, l.nome + (l.fracao ? ` (${l.fracao})` : ''), l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '-', nfResumo(l),
                         fmtQty(l.saldoAnterior), fmtQty(l.entradas), fmtQty(l.saidas), l.ajustes ? fmtQty(l.ajustes) : '-', fmtQty(l.saldoFinal), brl(l.custoMedio), brl(l.total)])),
-                    { align: ['c', 'l', 'l', 'c', 'c', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], landscape: true, footer: ['', '', '', '', '', '', '', '', '', '', rotuloTotal, brl(r.valorFinal)] });
+                    { align: ['c', 'l', 'l', 'c', 'c', 'l', 'r', 'r', 'r', 'r', 'r', 'r', 'r'], landscape: true, footer: ['', '', '', '', '', '', '', '', '', '', '', rotuloTotal, brl(r.valorFinal)] });
             } else {
-                await downloadXLSX(`inventario_estoque_${f.items}_${f.breakdown}`, headers,
-                    linhas.filter((l) => !l.subtotal).map((l) => [l.periodo, l.codigo, l.nome, l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '',
+                await downloadXLSX(`inventario_estoque_${f.items}_${f.breakdown}${f.invoice !== 'all' ? `_${f.invoice}-nota` : ''}`, headers,
+                    linhas.filter((l) => !l.subtotal).map((l) => [l.periodo, l.codigo, l.nome, l.unidade, l.ultimaMovimentacao ? dateBR(new Date(l.ultimaMovimentacao)) : '', (l.notasNumeros || []).join(', '),
                         l.saldoAnterior, l.entradas, l.saidas, l.ajustes, l.saldoFinal, l.custoMedio, l.total]),
-                    ['', '', '', '', '', '', '', '', '', '', rotuloTotal, r.valorFinal], `Inventário de estoque (contábil) — ${legenda}`);
+                    ['', '', '', '', '', '', '', '', '', '', '', rotuloTotal, r.valorFinal], `Inventário de estoque (contábil) — ${legenda}`);
             }
         }
 
@@ -361,13 +366,13 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
 
         if (tab === 'sectors') {
             const r = await apiFetch(`/reports/sector-consumption?${qs}`);
-            const headers = ['Setor', 'Pedidos', 'Quantidade (unid. de estoque)', 'Valor requisitado', '% do total'];
+            const headers = ['Setor', 'Pedidos', 'Uso e consumo (notas)', 'Produtos diferentes', 'Valor consumido', '% do total'];
             if (format === 'pdf') {
                 printReport('Consumo por setor', `${period}${f.category !== 'all' ? ` · categoria: ${categories.find((c) => c.id === f.category)?.name}` : ''} · já descontadas as devoluções`,
-                    headers, r.linhas.map((l: any) => [l.setor, l.pedidos, fmtQty(l.quantidade), brl(l.valor), `${l.percentual.toFixed(1)}%`]),
-                    { align: ['l', 'r', 'r', 'r', 'r'], footer: ['TOTAL', '', '', brl(r.total), '100%'], landscape: false });
+                    headers, r.linhas.map((l: any) => [l.setor, l.pedidos, l.consumoDireto || 0, l.produtos ?? '', brl(l.valor), `${l.percentual.toFixed(1)}%`]),
+                    { align: ['l', 'r', 'r', 'r', 'r', 'r'], footer: ['TOTAL', '', '', '', brl(r.total), '100%'], landscape: false });
             } else {
-                await downloadXLSX('consumo_setores', headers, r.linhas.map((l: any) => [l.setor, l.pedidos, l.quantidade, l.valor, l.percentual]), ['TOTAL', '', '', r.total, 100], `Consumo por setor — ${period}`);
+                await downloadXLSX('consumo_setores', headers, r.linhas.map((l: any) => [l.setor, l.pedidos, l.consumoDireto || 0, l.produtos ?? '', l.valor, l.percentual]), ['TOTAL', '', '', '', r.total, 100], `Consumo por setor — ${period}`);
             }
         }
 
@@ -385,9 +390,9 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
     };
 
     const desc: Record<string, string> = {
-        accounting: 'Saldo anterior, entradas, saídas, ajustes, saldo atual e valor do estoque por custo médio ponderado. Use "Mostrar" para listar somente os itens com estoque, os que tiveram movimento, os zerados ou todos. Retiradas parciais são convertidas para a unidade de estoque.',
+        accounting: 'Saldo anterior, entradas, saídas, ajustes, saldo atual e valor do estoque por custo médio ponderado. Use "Mostrar" para listar somente os itens com estoque, os que tiveram movimento, os zerados ou todos, e "Nota fiscal" para ver só os itens com (ou sem) nota fiscal vinculada. Retiradas parciais são convertidas para a unidade de estoque.',
         kardex: 'Histórico cronológico de entradas e saídas de um produto com saldo linha a linha.',
-        sectors: 'Quanto cada setor consumiu no período (pedidos autorizados), em quantidade e valor.',
+        sectors: 'Quanto cada setor consumiu no período (pedidos entregues e compras de uso e consumo, já descontadas as devoluções). A prévia abaixo mostra os produtos de cada setor; o PDF e o Excel levam o resumo.',
         patrimony: 'Inventário de bens patrimoniais com setor, local, classificação contábil e valor.',
     };
 
@@ -417,6 +422,13 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
                         <option value="moved">Somente itens com movimento no período</option>
                         <option value="zero">Somente itens zerados</option>
                         <option value="all">Todos os itens cadastrados</option>
+                    </Select>
+                )}
+                {tab === 'accounting' && (
+                    <Select label="Nota fiscal" value={f.invoice} onChange={(e) => setF({ ...f, invoice: e.target.value as any })}>
+                        <option value="all">Todos (com ou sem nota)</option>
+                        <option value="com">Somente com nota fiscal vinculada</option>
+                        <option value="sem">Somente sem nota fiscal vinculada</option>
                     </Select>
                 )}
                 {tab === 'kardex' && (
@@ -450,6 +462,7 @@ const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId
                     </Select>
                 </>}
             </div>
+            {tab === 'sectors' && f.start && f.end && f.start <= f.end && (() => { const fimDia = fromInputDate(f.end); fimDia.setHours(23, 59, 59, 999); return <ConsumoSetoresPainel inicio={fromInputDate(f.start)} fim={fimDia} categoria={f.category} />; })()}
             <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
                 <Button variant="outline" icon={<IconDownload className="h-4 w-4" />} loading={busy} onClick={() => run('csv')}>{tab === 'patrimony' ? 'Excel (CSV)' : 'Excel'}</Button>
                 <Button icon={<IconPrint className="h-4 w-4" />} loading={busy} onClick={() => run('pdf')}>Gerar PDF</Button>

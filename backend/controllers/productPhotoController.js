@@ -17,7 +17,7 @@ exports.upload = async (req, res, next) => {
         const mini = req.files?.thumb?.[0];
         if (!foto || !mini) return res.status(400).json({ message: 'Envie a foto e a miniatura.' });
 
-        const nova = fotos.gravarFoto(produto._id, foto, mini, req.body?.source);
+        const nova = fotos.gravarFoto(produto._id, foto, mini, req.body?.source, req.body?.credit);
         const anterior = produto.photo?.url ? { ...produto.photo.toObject?.() || produto.photo } : null;
         produto.photo = nova;
         await produto.save();
@@ -83,8 +83,18 @@ exports.suggest = async (req, res) => {
     res.json({ sugestoes });
 };
 
+/**
+ * GET /products/photo-suggestion-name?q=nome do produto[&term=termo manual]
+ * Procura imagens livres (Openverse e Wikimedia Commons) pelo NOME. Só sugere: quem cadastra confere e aprova.
+ */
+exports.suggestByName = async (req, res) => {
+    const q = String(req.query.q || '').slice(0, 200);
+    if (q.trim().length < 3 && !req.query.term) return res.status(400).json({ message: 'Informe o nome do produto.' });
+    res.json(await require('../utils/imagensPorNome').buscarImagens(q, { termoManual: String(req.query.term || '').slice(0, 80) }));
+};
+
 /** Endereços de imagem permitidos no intermediário (evita usar o servidor para baixar qualquer coisa). */
-const HOSTS_PERMITIDOS = [/\.openfoodfacts\.org$/i, /^images\.openfoodfacts\.org$/i, /\.bluesoft\.com\.br$/i, /^cdn-cosmos\.bluesoft\.com\.br$/i];
+const HOSTS_PERMITIDOS = [/^api\.openverse\.org$/i, /^upload\.wikimedia\.org$/i, /\.openfoodfacts\.org$/i, /^images\.openfoodfacts\.org$/i, /\.bluesoft\.com\.br$/i, /^cdn-cosmos\.bluesoft\.com\.br$/i];
 
 /**
  * GET /products/photo-proxy?url=... — baixa a imagem sugerida para o navegador processar.

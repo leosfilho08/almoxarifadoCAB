@@ -28,6 +28,14 @@ const COLLECTIONS = {
     patrimonyresponsibles: 'Responsáveis de patrimônio',
     patrimonies: 'Patrimônios (fichas)',
     patrimonymovements: 'Movimentações de patrimônio',
+    patrimonyevents: 'Histórico dos bens (linha do tempo)',
+    patrimonymaintenances: 'Manutenção de patrimônio',
+    patrimonyinventories: 'Conferências de patrimônio por sala',
+    storagelocations: 'Armários e prateleiras (locais do almoxarifado)',
+    aliasgroups: 'Dicionário de apelidos (aprendido)',
+    notasfiscais: 'Notas fiscais baixadas da Receita',
+    purchaseorders: 'Pedidos de compra',
+    entrydrafts: 'Rascunhos de nota fiscal',
     stockcounts: 'Contagens de inventário',
     depreciationrules: 'Regras de depreciação',
     appsettings: 'Configurações do sistema',
@@ -53,11 +61,15 @@ const ALIASES = {
     patrimonyresponsible: 'patrimonyresponsibles',
     patrimony: 'patrimonies', patrimonios: 'patrimonies',
     patrimonymovement: 'patrimonymovements',
+    storagelocation: 'storagelocations', armarios: 'storagelocations', aliasgroup: 'aliasgroups', notafiscal: 'notasfiscais',
+    patrimonyevent: 'patrimonyevents', patrimonymaintenance: 'patrimonymaintenances', patrimonyinventory: 'patrimonyinventories',
+    purchaseorder: 'purchaseorders', entrydraft: 'entrydrafts',
 };
 
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
+    'storageLocation', 'storageLocationId', 'locationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
 ]);
 const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
@@ -270,6 +282,93 @@ const restoreCollections = async (collections, { mode = 'merge', defaultPassword
     return summary;
 };
 
+/** Todos os ids de referência (campos de REF_FIELDS, em qualquer nível) de um documento. */
+const coletarRefs = (valor, chave, saida) => {
+    if (valor === null || valor === undefined) return;
+    if (valor instanceof ObjectId) { if (REF_FIELDS.has(chave)) saida.push({ campo: chave, id: String(valor) }); return; }
+    if (Array.isArray(valor)) { valor.forEach((v) => coletarRefs(v, chave, saida)); return; }
+    if (isPlain(valor)) for (const [k, v] of Object.entries(valor)) coletarRefs(v, k, saida);
+};
+
+/**
+ * VERIFICAÇÃO ANTES DE RESTAURAR (nada é gravado): conta o que veio, aponta _id repetido,
+ * referências que apontam para registros que não existem (nem no backup, nem no banco atual),
+ * usuários sem senha e patrimônios com a mesma etiqueta. Serve para decidir com segurança.
+ */
+const analisarBackup = async (collections, { db = mongoose.connection.readyState === 1 ? mongoose.connection.db : null } = {}) => {
+    const avisos = [];
+    const resumo = [];
+    const todosIds = new Set();
+    for (const col of RESTORE_ORDER) {
+        const docs = collections[col];
+        if (!docs) continue;
+        const vistos = new Set(); let repetidos = 0;
+        for (const d of docs) {
+            if (!d._id) continue;
+            const id = String(d._id);
+            if (vistos.has(id)) repetidos++; else vistos.add(id);
+            todosIds.add(id);
+        }
+        resumo.push({ collection: col, label: COLLECTIONS[col], received: docs.length });
+        if (repetidos) avisos.push({ nivel: 'aviso', texto: `${COLLECTIONS[col]}: ${repetidos} documento(s) com _id repetido (o último vale).` });
+    }
+    const desconhecidas = Object.keys(collections).filter((c) => !COLLECTIONS[c]);
+    if (desconhecidas.length) avisos.push({ nivel: 'aviso', texto: `Coleções não reconhecidas serão ignoradas: ${desconhecidas.join(', ')}.` });
+
+    // referências soltas
+    const soltas = new Map();     // id -> [{col, campo}]
+    for (const col of RESTORE_ORDER) {
+        for (const d of collections[col] || []) {
+            const refs = [];
+            for (const [k, v] of Object.entries(d)) if (k !== '_id') coletarRefs(v, k, refs);
+            for (const r of refs) if (!todosIds.has(r.id)) { if (!soltas.has(r.id)) soltas.set(r.id, []); soltas.get(r.id).push({ col, campo: r.campo }); }
+        }
+    }
+    if (soltas.size && db) {
+        const ids = [...soltas.keys()].map((i) => new ObjectId(i));
+        for (const col of RESTORE_ORDER) {
+            if (!soltas.size) break;
+            for (let i = 0; i < ids.length; i += 1000) {
+                const achados = await db.collection(col).find({ _id: { $in: ids.slice(i, i + 1000) } }, { projection: { _id: 1 } }).toArray().catch(() => []);
+                achados.forEach((a) => soltas.delete(String(a._id)));
+            }
+        }
+    }
+    if (soltas.size) {
+        const porLugar = new Map();
+        for (const lista of soltas.values()) for (const { col, campo } of lista) { const k = `${COLLECTIONS[col]} → ${campo}`; porLugar.set(k, (porLugar.get(k) || 0) + 1); }
+        avisos.push({ nivel: 'aviso', texto: `Referências para registros que não existem (${soltas.size} id(s) distintos): ${[...porLugar].slice(0, 6).map(([k, n]) => `${k} (${n})`).join('; ')}. O sistema abre normalmente, mas esses campos aparecem vazios.` });
+    }
+
+    const usuarios = collections.users || [];
+    const semSenha = usuarios.filter((u) => !u.password).length;
+    if (semSenha) avisos.push({ nivel: 'aviso', texto: `${semSenha} usuário(s) sem senha no backup receberão a senha provisória "mudar123" — peça para trocarem no primeiro acesso.` });
+    if (usuarios.length && !usuarios.some((u) => u.role === 'Admin' && u.isActive !== false)) avisos.push({ nivel: 'erro', texto: 'Nenhum administrador ativo no backup. No modo "substituir" você ficaria sem acesso de administrador.' });
+    const tags = new Map();
+    for (const p of collections.patrimonies || []) { const t = String(p.tagNumber || '').trim(); if (t) tags.set(t, (tags.get(t) || 0) + 1); }
+    const tagsRep = [...tags].filter(([, n]) => n > 1);
+    if (tagsRep.length) avisos.push({ nivel: 'aviso', texto: `${tagsRep.length} número(s) de tombamento repetido(s) no backup (ex.: ${tagsRep.slice(0, 3).map(([t]) => t).join(', ')}).` });
+    const negativos = (collections.products || []).filter((p) => Number(p.quantity) < 0).length;
+    if (negativos) avisos.push({ nivel: 'aviso', texto: `${negativos} produto(s) com saldo negativo.` });
+
+    return { collections: resumo, avisos, ok: !avisos.some((a) => a.nivel === 'erro') };
+};
+
+/** Depois de restaurar: confere se o banco ficou com o que o backup trazia. */
+const verificarRestauracao = async (collections, mode) => {
+    const db = mongoose.connection.db;
+    const linhas = [];
+    for (const col of RESTORE_ORDER) {
+        const docs = collections[col];
+        if (!docs) continue;
+        const unicos = new Set(docs.map((d) => String(d._id || Math.random()))).size;
+        const noBanco = await db.collection(col).countDocuments({});
+        const ok = mode === 'replace' ? noBanco === unicos : noBanco >= unicos;
+        linhas.push({ collection: col, label: COLLECTIONS[col], esperado: unicos, noBanco, ok });
+    }
+    return { ok: linhas.every((l) => l.ok), linhas };
+};
+
 /** Exporta todas as coleções em Extended JSON (mesmo formato do MongoDB Compass). */
 const exportAll = async () => {
     const db = mongoose.connection.db;
@@ -285,4 +384,4 @@ const exportAll = async () => {
 
 const toEJSONString = (value, space) => EJSON.stringify(value, null, space, { relaxed: false });
 
-module.exports = { COLLECTIONS, RESTORE_ORDER, parseBackupFiles, restoreCollections, exportAll, toEJSONString, normalizeName };
+module.exports = { COLLECTIONS, RESTORE_ORDER, parseBackupFiles, restoreCollections, analisarBackup, verificarRestauracao, exportAll, toEJSONString, normalizeName };

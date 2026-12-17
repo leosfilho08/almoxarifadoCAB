@@ -45,8 +45,9 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
 
     const active = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending), [orders]);
-    const lowStock = useMemo(() => active.filter((p) => (p.reorderPoint != null ? p.quantity <= p.reorderPoint : p.quantity < threshold)).sort((a, b) => a.quantity - b.quantity), [active, threshold]);
-    const stockValue = useMemo(() => active.reduce((s, p) => s + (p.price || 0) * p.quantity, 0), [active]);
+    // Mesmas regras da tela de Produtos: embalagens + avulsas, e valor pelo custo médio ponderado
+    const lowStock = useMemo(() => active.filter((p) => { const eq = stockEquivalent(p); return p.reorderPoint != null ? eq <= p.reorderPoint : eq < threshold; }).sort((a, b) => stockEquivalent(a) - stockEquivalent(b)), [active, threshold]);
+    const stockValue = useMemo(() => active.reduce((s, p) => s + (productPriceStats.get(p.id)?.averagePrice ?? p.price ?? 0) * stockEquivalent(p), 0), [active, productPriceStats]);
 
     const statusData = useMemo(() => [
         { label: OrderStatus.Pending, value: pending.length, color: '#f59e0b' },

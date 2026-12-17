@@ -46,16 +46,20 @@ export const SignaturePad = forwardRef<SignaturePadHandle, { height?: number; la
                 <button type="button" onClick={() => { const c = canvasRef.current, g = ctx(); if (c && g) g.clearRect(0, 0, c.width, c.height); setVazio(true); }}
                     className="text-xs font-semibold text-gray-500 hover:text-red-600">Limpar</button>
             </div>
+            <div className="relative">
             <canvas
                 ref={canvasRef}
-                style={{ height, touchAction: 'none' }}
-                className="w-full rounded-xl border-2 border-dashed border-gray-300 bg-white"
+                // Papel sempre claro (tinta escura) em qualquer tema: a assinatura salva é a mesma e fica visível no escuro
+                style={{ height, touchAction: 'none', backgroundColor: '#ffffff' }}
+                className="w-full rounded-xl border-2 border-dashed border-primary-400 shadow-inner"
                 onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); desenhando.current = true; const g = ctx(); const { x, y } = pos(e); g?.beginPath(); g?.moveTo(x, y); setVazio(false); }}
                 onPointerMove={(e) => { if (!desenhando.current) return; const g = ctx(); const { x, y } = pos(e); g?.lineTo(x, y); g?.stroke(); }}
                 onPointerUp={() => { desenhando.current = false; }}
                 onPointerLeave={() => { desenhando.current = false; }}
                 aria-label="Área para assinatura"
             />
+            {vazio && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-semibold text-slate-400" style={{ color: '#94a3b8' }}>✍ Assine aqui com o dedo ou mouse</span>}
+            </div>
         </div>
     );
 });

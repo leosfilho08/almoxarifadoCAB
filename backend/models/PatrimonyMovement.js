@@ -16,6 +16,9 @@ const patrimonyMovementSchema = new mongoose.Schema({
         ref: 'PatrimonySector',
         required: true
     },
+    // Local (sala) de origem e destino — o bem pode mudar de sala sem mudar de setor
+    originLocation: { type: mongoose.Schema.Types.ObjectId, ref: 'PatrimonyLocation' },
+    destinationLocation: { type: mongoose.Schema.Types.ObjectId, ref: 'PatrimonyLocation' },
     quantity: {
         type: Number,
         required: true,

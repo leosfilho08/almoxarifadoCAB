@@ -54,6 +54,23 @@ const listarNotificacoes = async (user) => {
         }
     }
 
+    // 2b) Pedidos novos aguardando decisão — para quem aprova, entrega ou administra.
+    //     O ID muda a cada pedido novo: chegou outro, o aviso volta a aparecer como "não lido".
+    if (can(user, PERMISSIONS.ORDER_APPROVE) || can(user, PERMISSIONS.ORDER_DELIVER) || can(user, PERMISSIONS.USER_MANAGE)) {
+        const pendentes = await Order.find({ status: 'Pendente' }).select('createdAt sectorId requesterName').populate('sectorId', 'name').sort({ createdAt: -1 }).limit(50).lean();
+        if (pendentes.length) {
+            const novo = pendentes[0];
+            const de = [novo.requesterName, novo.sectorId?.name].filter(Boolean).join(' · ');
+            notificacoes.push({
+                id: `pedido-pendente:${novo._id}:${pendentes.length}`,
+                tipo: 'aviso', alerta: true,
+                titulo: pendentes.length === 1 ? 'Novo pedido pendente' : `${pendentes.length} pedidos pendentes`,
+                mensagem: `${pendentes.length === 1 ? 'Chegou um pedido' : 'O mais recente'}${de ? ` de ${de}` : ''} e aguarda decisão.`,
+                quando: novo.createdAt, link: 'orders',
+            });
+        }
+    }
+
     // 3) Pendentes há muito tempo — para quem aprova
     if (can(user, PERMISSIONS.ORDER_APPROVE)) {
         const limite = new Date(agora - HORAS_PENDENTE_APROVADOR * 3600000);

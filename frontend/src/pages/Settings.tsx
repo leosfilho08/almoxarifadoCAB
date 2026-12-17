@@ -9,9 +9,11 @@ import { BackupStatusCard } from '../components/BackupStatusCard';
 import { EmailReportCard } from '../components/EmailReportCard';
 import { DataFolderCard } from '../components/DataFolderCard';
 import { ReservationSettingsCard } from '../components/ReservationSettingsCard';
+import { OperationSettingsCard } from '../components/OperationSettingsCard';
+import { FiscalSettingsCard } from '../components/FiscalSettingsCard';
 import { ThemeSelector } from '../components/ThemeToggle';
 import { IconSettings, IconDownload, IconUpload, IconRefresh, IconFile, IconBuilding, IconCheck, IconAlert } from '../components/ui/Icons';
-import { getDbStatus } from '../lib/api';
+import { getDbStatus, checkBackup, BackupCheck } from '../lib/api';
 
 type Status = Awaited<ReturnType<typeof getDbStatus>>;
 
@@ -24,6 +26,8 @@ const Settings: React.FC = () => {
     const [confirmText, setConfirmText] = useState('');
     const [restoring, setRestoring] = useState(false);
     const [result, setResult] = useState<any>(null);
+    const [check, setCheck] = useState<BackupCheck | null>(null);
+    const [checking, setChecking] = useState(false);
     const [planilhaBusy, setPlanilhaBusy] = useState(false);
     const [planilhaResult, setPlanilhaResult] = useState<any>(null);
     const [exporting, setExporting] = useState(false);
@@ -39,6 +43,12 @@ const Settings: React.FC = () => {
         if (accepted.length < list.length) toast.error('Alguns arquivos foram ignorados (use .json ou .bson).');
         setFiles(accepted);
         setResult(null);
+        setCheck(null);
+    };
+
+    const doCheck = async () => {
+        setChecking(true); setCheck(null);
+        try { setCheck(await checkBackup(files)); } catch { /* toast já exibido */ } finally { setChecking(false); }
     };
 
     const doRestore = async () => {
@@ -68,6 +78,8 @@ const Settings: React.FC = () => {
         <div className="space-y-6">
             <PageHeader title="Backup e configurações" subtitle="Aparência, cópias de segurança, restauração do MongoDB e importação da planilha patrimonial." icon={<IconSettings />} />
             <BackupStatusCard />
+            <OperationSettingsCard />
+            <FiscalSettingsCard />
             <ReservationSettingsCard />
             <DataFolderCard />
             <EmailReportCard />
@@ -127,8 +139,20 @@ const Settings: React.FC = () => {
                                 ? 'Insere os registros do backup e atualiza os que já existem (pelo mesmo ID). Nada que esteja no banco é apagado.'
                                 : 'Apaga as coleções presentes no backup e as recria exatamente como estão nos arquivos. Ideal para um banco novo.'}
                         </p>
+                        <Button variant="outline" disabled={!files.length} loading={checking} icon={<IconCheck className="h-4 w-4" />} onClick={doCheck} data-testid="verificar-backup">Verificar antes</Button>
                         <Button variant={mode === 'replace' ? 'danger' : 'primary'} disabled={!files.length} loading={restoring} icon={<IconUpload className="h-4 w-4" />} onClick={() => setConfirm(true)}>Restaurar</Button>
                     </div>
+
+                    {check && (
+                        <div className={`rounded-xl border p-4 ${check.ok ? 'border-sky-200 bg-sky-50' : 'border-rose-200 bg-rose-50'}`} data-testid="resultado-verificacao">
+                            <p className="mb-2 font-bold text-gray-900">Conferência do backup (nada foi gravado)</p>
+                            <ul className="mb-2 flex flex-wrap gap-2">{check.collections.map((c) => <li key={c.collection} className="chip bg-white text-gray-700 normal-case tracking-normal">{c.label}: <b className="ml-1">{c.received}</b></li>)}</ul>
+                            {check.avisos.length === 0
+                                ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><IconCheck className="h-4 w-4" /> Tudo certo: sem repetições, sem referências quebradas e com administrador ativo. Pode restaurar.</p>
+                                : <ul className="space-y-1 text-sm">{check.avisos.map((a, i) => <li key={i} className={a.nivel === 'erro' ? 'font-semibold text-rose-700' : 'text-amber-800'}>{a.nivel === 'erro' ? '✖' : '⚠'} {a.texto}</li>)}</ul>}
+                            {check.ignored && check.ignored.length > 0 && <p className="mt-2 text-xs text-amber-700">Arquivos não reconhecidos: {check.ignored.join(', ')}</p>}
+                        </div>
+                    )}
 
                     {result && (
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -141,6 +165,11 @@ const Settings: React.FC = () => {
                                     ))}</tbody>
                                 </table>
                             </div>
+                            {result.verificacao && (
+                                <p className={`mt-2 text-sm font-semibold ${result.verificacao.ok ? 'text-emerald-700' : 'text-rose-700'}`} data-testid="conferencia-final">
+                                    {result.verificacao.ok ? '✔ Conferência final: o banco ficou com todos os registros do backup.' : `✖ Conferência final: diferenças em ${result.verificacao.linhas.filter((l: any) => !l.ok).map((l: any) => `${l.label} (esperado ${l.esperado}, no banco ${l.noBanco})`).join('; ')}`}
+                                </p>
+                            )}
                             {result.ignored?.length > 0 && <p className="mt-2 text-xs text-amber-700">Arquivos não reconhecidos: {result.ignored.join(', ')}</p>}
                         </div>
                     )}

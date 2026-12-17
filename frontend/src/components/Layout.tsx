@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Header from './Header';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { useAuth } from '../context/AuthContext';
@@ -11,13 +11,34 @@ const TrocaSenhaObrigatoria: React.FC = () => {
     return <ChangePasswordModal isOpen={!!user?.mustChangePassword} obrigatoria />;
 };
 
-const Layout: React.FC<LayoutProps> = ({ children, activeView, setActiveView }) => (
-    <div className="min-h-screen bg-app">
+/** Faz o brilho dos cartões acompanhar o ponteiro (um único ouvinte; ignora toque e não custa nada com o mouse parado). */
+const useSpotlight = () => useEffect(() => {
+    let quadro = 0;
+    const mover = (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return;
+        const alvo = (e.target as HTMLElement | null)?.closest?.('.spotlight') as HTMLElement | null;
+        if (!alvo) return;
+        cancelAnimationFrame(quadro);
+        quadro = requestAnimationFrame(() => {
+            const r = alvo.getBoundingClientRect();
+            alvo.style.setProperty('--mx', `${e.clientX - r.left}px`);
+            alvo.style.setProperty('--my', `${e.clientY - r.top}px`);
+        });
+    };
+    document.addEventListener('pointermove', mover, { passive: true });
+    return () => { document.removeEventListener('pointermove', mover); cancelAnimationFrame(quadro); };
+}, []);
+
+const Layout: React.FC<LayoutProps> = ({ children, activeView, setActiveView }) => {
+    useSpotlight();
+    return (
+    <div className="app-backdrop min-h-screen bg-app">
         <Header activeView={activeView} setActiveView={setActiveView} />
-        <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main key={activeView} className="page-enter mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">{children}</main>
         <footer className="py-6 text-center text-xs text-gray-400 print:hidden">GAP · Colégio Americano Batista — Gestão de Almoxarifado e Patrimônio</footer>
         <TrocaSenhaObrigatoria />
     </div>
-);
+    );
+};
 
 export default Layout;

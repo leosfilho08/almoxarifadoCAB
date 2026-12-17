@@ -3,7 +3,8 @@ import toast from 'react-hot-toast';
 import jsQR from 'jsqr';
 import { parseAccessKey, AccessKeyInfo } from '../lib/api';
 import { Button } from './ui/Button';
-import { IconSearch, IconUpload, IconCheck, IconAlert, IconX } from './ui/Icons';
+import { IconSearch, IconUpload, IconCheck, IconAlert, IconX, IconCamera } from './ui/Icons';
+import { CameraScanner } from './CameraScanner';
 import { cn } from './ui/cn';
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 /** Lê o QR Code de uma foto do cupom (funciona sem HTTPS, ao contrário da câmera ao vivo). */
-const readQrFromImage = (file: File): Promise<string | null> => new Promise((resolve) => {
+export const readQrFromImage = (file: File): Promise<string | null> => new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
         const max = 1400;
@@ -41,6 +42,7 @@ const readQrFromImage = (file: File): Promise<string | null> => new Promise((res
  */
 export const FiscalCouponBox: React.FC<Props> = ({ disabled, accessKey, onApply, onClear }) => {
     const [text, setText] = useState('');
+    const [camera, setCamera] = useState(false);
     const [busy, setBusy] = useState(false);
     const [info, setInfo] = useState<AccessKeyInfo | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -101,7 +103,9 @@ export const FiscalCouponBox: React.FC<Props> = ({ disabled, accessKey, onApply,
                 />
                 <div className="grid grid-cols-2 sm:flex gap-2">
                     <Button type="button" variant="outline" icon={<IconSearch className="h-4 w-4" />} onClick={() => apply(text)} loading={busy} disabled={disabled || !text.trim()}>Ler chave</Button>
+                    <Button type="button" variant="outline" icon={<IconCamera className="h-4 w-4" />} onClick={() => setCamera(true)} disabled={disabled || busy}>Câmera</Button>
                     <Button type="button" variant="outline" icon={<IconUpload className="h-4 w-4" />} onClick={() => fileRef.current?.click()} disabled={disabled || busy}>Foto do QR</Button>
+                    <CameraScanner open={camera} onClose={() => setCamera(false)} alvo="qr" title="Ler o QR Code do cupom" onResult={(qr) => { setText(qr); apply(qr); }} />
                     <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
                 </div>
             </div>

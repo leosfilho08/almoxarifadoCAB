@@ -7,7 +7,7 @@ import logoUrl from '../logo-cab.png';
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export { esc as escapeHtml };
 
-const absoluteLogo = () => new URL(logoUrl, window.location.origin).href;
+export const absoluteLogo = () => new URL(logoUrl, window.location.origin).href;
 
 export const BASE_PRINT_CSS = `
   *{box-sizing:border-box} body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;padding:18px;font-size:10pt}

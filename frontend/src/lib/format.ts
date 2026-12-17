@@ -7,6 +7,18 @@ export const dateBR = (d: string | Date | undefined | null, opts: Intl.DateTimeF
 export const dateTimeBR = (d: string | Date | undefined | null) =>
     d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 export const shortId = (id?: string) => (id ? id.slice(-6).toUpperCase() : '------');
+/** Lê um valor digitado em reais: "1.234,56", "1234,56", "R$ 80", "80.5". Vazio ou inválido → null. */
+export const parseValorBR = (texto: string): number | null => {
+    let t = (texto || '').replace(/R\$|\s/g, '');
+    if (!t) return null;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');      // 1.234 = mil duzentos e trinta e quatro
+    const n = Number(t);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+};
+/** Confere se o valor cabe na faixa (limites vazios não restringem; tolera centavos de arredondamento). */
+export const dentroDaFaixa = (valor: number, min: number | null, max: number | null) =>
+    (min == null || valor >= min - 0.005) && (max == null || valor <= max + 0.005);
 export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 export const normalize = (s: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Pega o id de um campo que pode vir populado (objeto) ou como string. */

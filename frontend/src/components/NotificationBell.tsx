@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { getNotifications, AppNotification } from '../lib/api';
 import { IconBell, IconCheck } from './ui/Icons';
 import { cn } from './ui/cn';
@@ -33,8 +34,17 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
     const [aberto, setAberto] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
+    const vistas = useRef<Set<string> | null>(null); // ids já mostrados; null = ainda não carregou a primeira vez
     useEffect(() => {
-        const buscar = () => getNotifications().then(setItens).catch(() => {});
+        const buscar = () => getNotifications().then((lista) => {
+            setItens(lista);
+            // avisa com um balão quando CHEGA um alerta novo (ex.: pedido pendente) — não na primeira carga
+            if (vistas.current) {
+                lista.filter((n) => n.alerta && !vistas.current!.has(n.id) && !carregarLidas().has(n.id))
+                    .forEach((n) => toast(`${n.titulo}: ${n.mensagem}`, { icon: '🔔', duration: 8000 }));
+            }
+            vistas.current = new Set(lista.map((n) => n.id));
+        }).catch(() => {});
         buscar();
         const id = window.setInterval(buscar, INTERVALO_MS);
         return () => window.clearInterval(id);
@@ -47,6 +57,12 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
     }, []);
 
     const naoLidas = itens.filter((n) => !lidas.has(n.id));
+
+    // Número de avisos na aba do navegador: quem deixa o sistema aberto vê "(2) GAP" e percebe o pedido novo
+    useEffect(() => {
+        const base = document.title.replace(/^\(\d+\)\s*/, '');
+        document.title = naoLidas.length ? `(${naoLidas.length}) ${base}` : base;
+    }, [naoLidas.length]);
 
     const marcarTodasLidas = () => {
         const novas = new Set(lidas); itens.forEach((n) => novas.add(n.id));

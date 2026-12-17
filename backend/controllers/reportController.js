@@ -121,6 +121,7 @@ const computeInNode = async (start, end, filtros = {}) => {
     const dailyE = new Map();
     const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
     for (const e of entriesInRange) for (const i of e.items) {
+        if (i.destino === 'consumo') continue;   // compra para uso e consumo não repõe estoque
         const k = String(i.productId); const p = P.get(k) || {};
         const r = rep.get(k) || { productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un', currentStock: p.quantity || 0,
             totalQuantity: 0, totalValue: 0, entries: new Set(), suppliers: new Set(), invoices: new Set(), lastEntry: e.issueDate, minPrice: i.price, maxPrice: i.price };
@@ -151,6 +152,45 @@ const computeInNode = async (start, end, filtros = {}) => {
         }
     }
     return { exits, replenished, dailyEntries, avgCost, returnsRaw };
+};
+
+/**
+ * Consumo direto (compra para uso e consumo): entra e sai no mesmo ato, então não mexe no saldo,
+ * mas É consumo do setor — entra nas saídas do relatório, com a NF como documento.
+ * Mesma data de saída do Kardex: a do consumo informada (nunca antes da emissão da nota).
+ */
+const consumoDiretoComoSaidas = async (start, end, filtros = {}) => {
+    const Sector = require('../models/Sector');
+    const Supplier = require('../models/Supplier');
+    const notas = await ProductEntry.find({ 'items.destino': 'consumo' }).select('items issueDate invoiceNumber supplierId consumo compraRapida').lean();
+    if (!notas.length) return [];
+    const [products, sectors, suppliers] = await Promise.all([
+        Product.find({}).select('name unit price quantity fractionUnit unitsPerPack looseQuantity category').lean(),
+        Sector.find({}).select('name').lean(), Supplier.find({}).select('name').lean(),
+    ]);
+    const P = new Map(products.map((p) => [String(p._id), p]));
+    const S = new Map(sectors.map((x) => [String(x._id), x.name]));
+    const linhas = [];
+    for (const e of notas) {
+        if (filtros.supplierId && String(e.supplierId) !== filtros.supplierId) continue;
+        const sectorId = e.consumo?.sectorId ? String(e.consumo.sectorId) : null;
+        if (filtros.sectorId && sectorId !== filtros.sectorId) continue;
+        const data = new Date(Math.max(new Date(e.consumo?.data || e.issueDate).getTime(), new Date(e.issueDate).getTime()));
+        if (!(data >= start && data <= end)) continue;
+        for (const i of e.items || []) {
+            if (i.destino !== 'consumo') continue;
+            const p = P.get(String(i.productId)); if (!p) continue;
+            if (filtros.categoryId && String(p.category || '') !== filtros.categoryId) continue;
+            linhas.push({
+                orderId: `NF-${e._id}`, date: data, productId: i.productId, productName: p.name, unit: p.unit || 'un',
+                currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
+                fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
+                sectorId, sectorName: (sectorId && S.get(sectorId)) || 'Setor removido', requesterName: e.consumo?.responsavel || '-',
+                kind: 'consumo', documento: require('../utils/compraRapida').rotuloDocumento(e),
+            });
+        }
+    }
+    return linhas;
 };
 
 /**
@@ -263,6 +303,7 @@ exports.stockMovement = async (req, res, next) => {
         const entryPipeline = [
             { $match: { issueDate: { $gte: start, $lte: end } } },
             { $unwind: '$items' },
+            { $match: { 'items.destino': { $ne: 'consumo' } } },   // compra para uso e consumo não repõe estoque
             { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'product',
                 pipeline: [{ $project: { name: 1, unit: 1, quantity: 1, unitsPerPack: 1, fractionUnit: 1 } }] } },
             { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
@@ -322,6 +363,7 @@ exports.stockMovement = async (req, res, next) => {
         const dailyEntriesPipeline = [
             { $match: { issueDate: { $gte: start, $lte: end } } },
             { $unwind: '$items' },
+            { $match: { 'items.destino': { $ne: 'consumo' } } },
             { $lookup: { from: 'products', localField: 'items.productId', foreignField: '_id', as: 'p', pipeline: [{ $project: { unitsPerPack: 1, fractionUnit: 1 } }] } },
             { $unwind: { path: '$p', preserveNullAndEmptyArrays: true } },
             { $addFields: { packQty: { $cond: [
@@ -346,6 +388,9 @@ exports.stockMovement = async (req, res, next) => {
             if (!aggError.filtro) console.warn(`Relatório: agregação não suportada por este MongoDB (${aggError.message}). Usando cálculo alternativo.`);
             ({ exits, replenished, dailyEntries, avgCost, returnsRaw } = await computeInNode(start, end, filtros));
         }
+
+        // Consumo direto (uso e consumo) conta como saída do setor
+        exits = exits.concat(await consumoDiretoComoSaidas(start, end, filtros)).sort((a, b) => new Date(a.date) - new Date(b.date));
 
         // Enriquecimento com custo (médio ponderado; na falta, último preço)
         const exitRows = exits.map((e) => {
@@ -466,7 +511,8 @@ exports.stockMovement = async (req, res, next) => {
             totals: {
                 exitQuantity: Math.round(exitRows.reduce((s, e) => s + e.packQuantity, 0) * 1000) / 1000,
                 exitValue: round2(exitRows.reduce((s, e) => s + e.totalValue, 0)),
-                exitOrders: new Set(exitRows.map((e) => e.orderId)).size,
+                exitOrders: new Set(exitRows.filter((e) => e.kind !== 'consumo').map((e) => e.orderId)).size,
+                exitDirect: new Set(exitRows.filter((e) => e.kind === 'consumo').map((e) => e.orderId)).size,   // notas de uso e consumo
                 exitProducts: topExits.length,
                 returnQuantity: Math.round(returnRows.reduce((s, r) => s + r.packQuantity, 0) * 1000) / 1000,
                 returnValue: round2(returnRows.reduce((s, r) => s + r.totalValue, 0)),

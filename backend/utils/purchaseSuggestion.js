@@ -5,7 +5,10 @@
  *   consumo diário  = o que saiu do estoque nos últimos N dias (entregas, já descontadas
  *                     as devoluções) ÷ N
  *   disponível      = físico − reservado (na unidade de estoque)
- *   estoque mínimo  = do produto (reorderPoint) ou o limite geral do sistema
+ *   estoque mínimo  = do produto (reorderPoint); sem ele, o AUTOMÁTICO: consumo diário × prazo de
+ *                     reposição (o quanto se gasta enquanto a compra não chega). Item sem mínimo
+ *                     próprio e sem consumo na janela NÃO entra na lista (era o que lotava a
+ *                     lista com "mínimo geral = 20"); o limite geral só vale se alguém ligar.
  *   estoque ideal   = do produto (idealStock) ou, se vazio, o consumo dos dias de cobertura
  *   precisa repor   = disponível ≤ estoque mínimo
  *   comprar         = estoque ideal − disponível (nunca menos que voltar ao mínimo)
@@ -22,11 +25,30 @@ const { perPack, isFractionable } = require('./stock');
 
 const round = (n, casas = 2) => Math.round(n * 10 ** casas) / 10 ** casas;
 
-const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral = 20, incluirTodos = false } = {}) => {
+/**
+ * Decide se o produto precisa de reposição e por quê.
+ *   motivo: 'proprio'  → tem estoque mínimo cadastrado
+ *           'consumo'  → mínimo automático (consumo × prazo de reposição)
+ *           'geral'    → só pelo limite geral (opcional, desligado por padrão)
+ *           'sem_movimento' → sem mínimo e sem consumo: não há base para sugerir compra
+ */
+const classificarReposicao = ({ disponivel, consumoDiario = 0, reorderPoint = null, limiteGeral = 0, prazoDias = 15 }) => {
+    if (reorderPoint != null) {
+        return { minimo: reorderPoint, precisa: disponivel <= reorderPoint, motivo: 'proprio' };
+    }
+    const automatico = consumoDiario > 0 ? round(consumoDiario * prazoDias, 1) : 0;
+    if (consumoDiario > 0 && limiteGeral <= automatico) {
+        return { minimo: automatico, precisa: disponivel <= automatico, motivo: 'consumo' };
+    }
+    if (limiteGeral > 0) return { minimo: Math.max(limiteGeral, automatico), precisa: disponivel <= Math.max(limiteGeral, automatico), motivo: 'geral' };
+    return { minimo: 0, precisa: false, motivo: 'sem_movimento' };
+};
+
+const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral = 0, prazoDias = 15, incluirTodos = false } = {}) => {
     const desde = new Date(Date.now() - janelaDias * 86400000);
     const [produtos, pedidos, entradas] = await Promise.all([
         Product.find({ isActive: { $ne: false } })
-            .select('name description unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price reorderPoint idealStock category photo barcode')
+            .select('name description aliases unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price reorderPoint idealStock category photo barcode')
             .populate('category', 'name').lean(),
         // Saídas reais: pedidos entregues (ou antigos, baixados na aprovação) dentro da janela
         Order.find({ status: 'Autorizado', $or: [{ stockReleasedAt: { $gte: desde } }, { stockReleasedAt: null, authorizedAt: { $gte: desde } }] })
@@ -73,6 +95,7 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
     }
 
     const linhas = [];
+    let semMovimento = 0;   // produtos sem mínimo e sem consumo: ficam fora da lista "a repor"
     for (const p of produtos) {
         const id = String(p._id);
         const tamanho = perPack(p);
@@ -80,9 +103,9 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         const disponivel = Math.max(0, fisico - (p.reservedUnits || 0) / tamanho);
         const consumo = Math.max(0, saidaEmEmbalagens.get(id) || 0);
         const consumoDiario = consumo / janelaDias;
-        const minimo = p.reorderPoint ?? limiteGeral;
-        const precisa = disponivel <= minimo;
-        if (!precisa && !incluirTodos) continue;   // a tela pede todos (todos=1) e filtra lá
+        const { minimo, precisa, motivo } = classificarReposicao({ disponivel, consumoDiario, reorderPoint: p.reorderPoint ?? null, limiteGeral, prazoDias });
+        if (!precisa && !incluirTodos) { if (motivo === 'sem_movimento') semMovimento += 1; continue; }
+        if (motivo === 'sem_movimento') semMovimento += 1;   // a tela pede todos (todos=1) e filtra lá
 
         // Estoque ideal: o definido no produto ou, sem ele, o consumo dos dias de cobertura
         const idealProprio = p.idealStock != null;
@@ -96,12 +119,12 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
         // Preço de referência: o do último fornecedor que vendeu o item
         const preco = compra?.preco ?? p.price ?? 0;
         linhas.push({
-            productId: id, name: p.name, description: p.description, unit: p.unit,
+            productId: id, name: p.name, description: p.description, aliases: p.aliases || [], unit: p.unit,
             category: p.category?.name || 'Sem categoria', thumbUrl: p.photo?.thumbUrl || '',
             barcode: p.barcode || '',
             precisaRepor: precisa,
             disponivel: round(disponivel), reservado: round((p.reservedUnits || 0) / tamanho),
-            estoqueMinimo: minimo, minimoProprio: p.reorderPoint != null,
+            estoqueMinimo: minimo, minimoProprio: p.reorderPoint != null, motivo,
             estoqueIdeal: round(ideal), idealProprio,
             pontoReposicao: minimo, pontoProprio: p.reorderPoint != null,   // nomes antigos, por compatibilidade
             consumoNoPeriodo: round(consumo), consumoDiario: round(consumoDiario, 3),
@@ -135,7 +158,8 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
     }
 
     return {
-        parametros: { diasCobertura, janelaDias, limiteGeral },
+        parametros: { diasCobertura, janelaDias, limiteGeral, prazoDias },
+        semMovimento,
         totalItens: linhas.length,
         totalPrecisando: linhas.filter((l) => l.precisaRepor).length,
         valorTotal: round(linhas.reduce((s, l) => s + l.valorEstimado, 0)),
@@ -145,4 +169,4 @@ const sugerirCompras = async ({ diasCobertura = 30, janelaDias = 90, limiteGeral
     };
 };
 
-module.exports = { sugerirCompras };
+module.exports = { sugerirCompras, classificarReposicao };

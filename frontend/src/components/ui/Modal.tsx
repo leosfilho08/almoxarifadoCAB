@@ -30,8 +30,8 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, subtitle, 
 
     if (!isOpen) return null;
     return createPortal(
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-            <div role="dialog" aria-modal="true" className={cn('bg-white w-full flex flex-col max-h-[92vh] rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-black/5 animate-scale-in', widths[size], maxWidth)}>
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-950/45 glass-blur p-0 sm:p-4 animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <div role="dialog" aria-modal="true" className={cn('bg-white w-full flex flex-col max-h-[92vh] rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-black/5 border border-white/40 animate-scale-in', widths[size], maxWidth)}>
                 <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-100">
                     <div className="min-w-0">
                         <h3 className="text-lg font-bold text-gray-900">{title}</h3>

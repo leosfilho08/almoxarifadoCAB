@@ -8,6 +8,8 @@ interface LabelData {
         id: string;
         name: string;
         description: string;
+        details?: string;
+        aliases?: string[];
         categoryName: string;
         price: number;
         unit: string;
@@ -18,6 +20,7 @@ interface LabelData {
         totalInFractions?: number;
         inStock?: boolean;
         photoUrl?: string;
+        storageLocation?: { id: string; name: string; kind: string } | null;
     };
     order: {
         id: string;
@@ -135,10 +138,28 @@ const PublicLabelView: React.FC = () => {
                                 <p className="text-white mt-1">{product.description}</p>
                             </div>
                         )}
+                        {product.details && (
+                            <div>
+                                <span className="text-[#94a3b8] text-xs font-semibold uppercase tracking-wider">Detalhes</span>
+                                <p className="text-white mt-1 whitespace-pre-line">{product.details}</p>
+                            </div>
+                        )}
+                        {product.aliases && product.aliases.length > 0 && (
+                            <div>
+                                <span className="text-[#94a3b8] text-xs font-semibold uppercase tracking-wider">Também chamado de</span>
+                                <p className="text-white mt-1">{product.aliases.join(' · ')}</p>
+                            </div>
+                        )}
                         {product.photoUrl && (
                             <div className="overflow-hidden rounded-xl border border-white/10 bg-white">
                                 <img src={product.photoUrl} alt={product.name} className="mx-auto h-56 w-full object-contain" />
                             </div>
+                        )}
+                        {product.storageLocation && (
+                            <a href={`/public/local/${product.storageLocation.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-blue-400/30 bg-blue-500/10 p-4 transition hover:bg-blue-500/20" data-testid="guardado-em">
+                                <span><span className="block text-xs font-semibold uppercase tracking-wider text-blue-300">Guardado em</span><span className="mt-1 block text-xl font-extrabold text-white">{product.storageLocation.name}</span></span>
+                                <span className="text-xs font-bold text-blue-200">ver tudo que há aqui →</span>
+                            </a>
                         )}
                         {/* Saldo em estoque — a etiqueta de prateleira é lida na frente do material */}
                         {product.quantity !== undefined && (

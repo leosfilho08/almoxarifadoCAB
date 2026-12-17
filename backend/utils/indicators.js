@@ -42,7 +42,7 @@ const indicadores = async ({ meses = 12, referencia = new Date() } = {}) => {
             const fimDoMes = new Date(m.date.getFullYear(), m.date.getMonth() + 1, 0, 23, 59, 59);
             if (m.tipo === 'ENTRADA') { reposicaoMes.set(ch, (reposicaoMes.get(ch) || 0) + m.qty * m.price); continue; }
             const custo = custoMedio(lista, fimDoMes, p?.price);
-            if (m.tipo === 'SAÍDA' || m.tipo === 'DEVOLUÇÃO') {
+            if (m.tipo === 'SAÍDA' || m.tipo === 'DEVOLUÇÃO' || m.tipo === 'CONSUMO DIRETO') {   // consumo direto também é gasto do setor (e conta no orçamento)
                 const valor = -m.qty * custo;                        // saída positiva, devolução negativa
                 gastoMes.set(ch, (gastoMes.get(ch) || 0) + valor);
                 if (!setorMes.has(m.sectorId)) setorMes.set(m.sectorId, new Map());

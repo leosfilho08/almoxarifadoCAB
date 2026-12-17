@@ -3,7 +3,8 @@
  * RESTAURAÇÃO DE BACKUP — GAP / Colégio Americano Batista
  *
  * Uso (dentro da pasta backend):
- *   npm run restore -- <pasta-ou-arquivos> [--replace] [--yes]
+ *   npm run restore -- <pasta-ou-arquivos> [--replace] [--yes] [--check]
+ *   --check  só CONFERE o backup (contagens, referências quebradas, usuários) e não grava nada
  *
  * Exemplos:
  *   npm run restore -- C:\backup-gap                  (pasta com os .json exportados pelo Compass)
@@ -19,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { connectDB, mongoose } = require('./_bootstrap');
-const { parseBackupFiles, restoreCollections, COLLECTIONS } = require('../utils/backupRestore');
+const { parseBackupFiles, restoreCollections, analisarBackup, verificarRestauracao, COLLECTIONS } = require('../utils/backupRestore');
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -64,6 +65,10 @@ const ask = (q) => new Promise((resolve) => {
     if (ignored.length) console.log(`\nArquivos ignorados (coleção não reconhecida): ${ignored.join(', ')}`);
 
     await connectDB();
+    const analise = await analisarBackup(collections);
+    console.log(analise.avisos.length ? '\nConferência do backup:' : '\nConferência do backup: nenhum problema encontrado.');
+    analise.avisos.forEach((a) => console.log(`  ${a.nivel === 'erro' ? '✖' : '⚠'} ${a.texto}`));
+    if (flags.has('--check')) { console.log(`\n(--check) Nada foi gravado.${analise.ok ? '' : ' Há problema grave: corrija antes de restaurar.'}`); await mongoose.disconnect(); process.exit(analise.ok ? 0 : 2); }
     console.log(`\nModo: ${mode === 'replace' ? 'SUBSTITUIR (apaga as coleções acima antes de inserir)' : 'MESCLAR (insere/atualiza pelo _id)'}`);
     if (!flags.has('--yes')) {
         const ans = await ask('Confirmar restauração? (s/N) ');
@@ -76,6 +81,10 @@ const ask = (q) => new Promise((resolve) => {
         console.log(`  ✔ ${r.label.padEnd(32)} recebidos ${r.received} | inseridos ${r.inserted} | atualizados ${r.updated}`);
         r.errors.forEach((e) => console.log(`     ⚠ ${e}`));
     }
+
+    const ver = await verificarRestauracao(collections, mode);
+    console.log(`\nConferência final: ${ver.ok ? 'tudo bate com o backup ✔' : 'ATENÇÃO — diferenças:'}`);
+    ver.linhas.filter((l) => !l.ok).forEach((l) => console.log(`  ✖ ${l.label}: esperado ${l.esperado}, no banco ${l.noBanco}`));
 
     // Completa campos que não existiam em versões anteriores (ex.: looseQuantity)
     await require('../config/migrations').normalizeLegacyData();

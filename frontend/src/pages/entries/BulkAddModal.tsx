@@ -33,9 +33,12 @@ export interface BulkAddModalProps {
     onClose: () => void;
     availableProducts: Product[];
     onAddItems: (items: ProductEntryItem[]) => void;
+    /** O que o fornecedor da nota já vendeu (preço e quantidade da última compra), por produto. */
+    historicoFornecedor?: Map<string, { price: number; quantity: number; unitType: 'pack' | 'fraction' }>;
+    nomeFornecedor?: string;
 }
 
-export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, availableProducts, onAddItems }) => {
+export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, availableProducts, onAddItems, historicoFornecedor, nomeFornecedor }) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedItems, setSelectedItems] = useState<Record<string, { quantity: number; price: number }>>({});
 
@@ -57,11 +60,25 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, ava
             if (newSelected[product.id]) {
                 delete newSelected[product.id];
             } else {
-                newSelected[product.id] = { quantity: 1, price: product.price || 0 };
+                // preço da última compra deste fornecedor, quando há; senão o custo do cadastro
+                newSelected[product.id] = { quantity: 1, price: historicoFornecedor?.get(product.id)?.price ?? (product.price || 0) };
             }
             return newSelected;
         });
     };
+
+    /** Marca de uma vez os produtos que o fornecedor já vendeu, com a quantidade e o preço da última compra. */
+    const marcarDoFornecedor = () => {
+        setSelectedItems(prev => {
+            const novo = { ...prev };
+            for (const p of availableProducts) {
+                const h = historicoFornecedor?.get(p.id);
+                if (h && !novo[p.id]) novo[p.id] = { quantity: Math.max(1, h.quantity), price: h.price };
+            }
+            return novo;
+        });
+    };
+    const doFornecedor = availableProducts.filter(p => historicoFornecedor?.has(p.id)).length;
 
     const handleItemChange = (productId: string, field: 'quantity' | 'price', value: number) => {
         if (value < 0) return;
@@ -110,6 +127,13 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, ava
                     icon={<SearchIcon />}
                     autoFocus
                 />
+                {doFornecedor > 0 && (
+                    <button type="button" onClick={marcarDoFornecedor} data-testid="marcar-fornecedor"
+                        className="w-full rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-left text-sm font-bold text-sky-900 hover:bg-sky-100">
+                        Marcar os {doFornecedor} produto(s) que {nomeFornecedor || 'este fornecedor'} já vendeu
+                        <span className="block text-xs font-normal text-sky-800">Vêm com a quantidade e o preço da última compra — é só ajustar o que mudou.</span>
+                    </button>
+                )}
                 <div className="max-h-80 overflow-y-auto border-t border-b divide-y -mx-6 px-6">
                     {filteredProducts.length > 0 ? filteredProducts.map(product => {
                         const selectedItem = selectedItems[product.id];
@@ -125,7 +149,9 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ isOpen, onClose, ava
                                         />
                                         <span className="font-medium text-gray-800">{product.name}</span>
                                     </label>
-                                    <span className="text-sm text-gray-500">Em estoque: {product.quantity}</span>
+                                    <span className="text-right text-sm text-gray-500">Em estoque: {product.quantity}
+                                        {historicoFornecedor?.get(product.id) && <span className="block text-[11px] font-semibold text-sky-700">já vendido por este fornecedor</span>}
+                                    </span>
                                 </div>
                                 {selectedItem && (
                                     <div className="mt-2 pl-8 flex items-center gap-3">

@@ -14,9 +14,12 @@ const productSchema = Joi.object({
     reorderPoint: Joi.number().min(0).allow(null, '').optional(),
     idealStock: Joi.number().min(0).allow(null, '').optional(),
     barcode: Joi.string().allow('').max(20).optional(),
+    aliases: Joi.array().items(Joi.string().allow('').max(60)).max(30).optional(),
+    details: Joi.string().allow('').max(800).optional(),
     fractionUnit: Joi.string().allow('').max(40).optional(),
     unitsPerPack: Joi.number().integer().min(1).max(100000).optional(),
     looseQuantity: Joi.number().integer().min(0).optional(),
+    storageLocation: Joi.string().hex().length(24).allow(null, '').optional(),
 });
 
 module.exports = { productSchema };

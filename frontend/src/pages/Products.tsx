@@ -3,16 +3,23 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../components/ui/Common';
-import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown, IconChart } from '../components/ui/Icons';
+import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown, IconChart, IconCamera } from '../components/ui/Icons';
+import { CameraScanner } from '../components/CameraScanner';
 import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
+import { MergeProductsModal } from '../components/MergeProductsModal';
+import { FractionFields } from '../components/FractionFields';
 import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { ProductPhotoEditor } from '../components/ProductPhotoEditor';
 import { uploadProductPhoto } from '../lib/api';
+import { emojiDoProduto } from '../lib/emojiProduto';
 import { UnitsCleanupModal } from '../components/UnitsCleanupModal';
 import { DuplicatesModal } from '../components/DuplicatesModal';
+import { AliasReviewModal } from '../components/AliasReviewModal';
+import { AliasEditor } from '../components/AliasEditor';
+import { produtoTexto, apelidoEncontrado } from '../lib/search';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -26,8 +33,10 @@ import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
 import { useConfirm } from '../components/ui/ConfirmProvider';
+import { StorageLocationSelect, useStorageName } from '../components/StorageLocationSelect';
 
-const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; onSave: (product: any) => Promise<void>; onCancel: () => void; }> = ({ product, categories, products = [], onSave, onCancel }) => {
+const ProductForm: React.FC<{ product?: Product; categories: Category[]; products?: Product[]; onSave: (product: any) => Promise<void>; onCancel: () => void; onMerged?: () => void; }> = ({ product, categories, products = [], onSave, onCancel, onMerged }) => {
+    const [mesclarCom, setMesclarCom] = useState<Product | null>(null);
     const [name, setName] = useState(product?.name || '');
     const [description, setDescription] = useState(product?.description || '');
     const [categoryName, setCategoryName] = useState(product?.category?.name || '');
@@ -39,9 +48,12 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
     const [reorderPoint, setReorderPoint] = useState<string>(product?.reorderPoint != null ? String(product.reorderPoint) : '');
     const [idealStock, setIdealStock] = useState<string>((product as any)?.idealStock != null ? String((product as any).idealStock) : '');
     const [allowFraction, setAllowFraction] = useState(isFractionable(product));
-    const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || 'Folha');
-    const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 50);
+    const [fractionUnit, setFractionUnit] = useState(product?.fractionUnit || '');
+    const [unitsPerPack, setUnitsPerPack] = useState<number>(product?.unitsPerPack && product.unitsPerPack > 1 ? product.unitsPerPack : 0);
     const [looseQuantity, setLooseQuantity] = useState<number>(product?.looseQuantity || 0);
+    const [storageLocation, setStorageLocation] = useState<string>(product?.storageLocation || '');
+    const [aliases, setAliases] = useState<string[]>(product?.aliases || []);
+    const [details, setDetails] = useState(product?.details || '');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -63,13 +75,20 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 barcode: barcode.replace(/\D/g, ''),
                 reorderPoint: reorderPoint === '' ? null : Math.max(0, Number(reorderPoint) || 0),
                 idealStock: idealStock === '' ? null : Math.max(0, Number(idealStock) || 0),
+                storageLocation: storageLocation || '',
+                aliases,
+                details: details.trim(),
                 // Retirada fracionada (ex.: pacote com 50 folhas)
                 fractionUnit: allowFraction ? fractionUnit.trim() : '',
                 unitsPerPack: allowFraction ? Math.max(2, Math.floor(unitsPerPack) || 2) : 1,
                 looseQuantity: allowFraction ? Math.max(0, Math.min(Math.floor(looseQuantity) || 0, (Math.floor(unitsPerPack) || 2) * 1000)) : 0,
             };
+            if (allowFraction && (Math.floor(unitsPerPack) || 0) < 2) {
+                toast.error(`Informe quantas ${fractionUnit.trim() || 'subunidades'} há em 1 ${unit} (mínimo 2).`);
+                return;
+            }
             if (allowFraction && !fractionUnit.trim()) {
-                toast.error('Informe a unidade fracionada (ex.: Folha).');
+                toast.error('Informe o nome da subunidade (ex.: Folha, Metro, Grama).');
                 return;
             }
             await onSave(product ? { ...product, ...productData } : { ...productData, __fotoPendente: fotoPendente });
@@ -105,6 +124,14 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                         disabled={isSaving}
                         className="rounded-xl border-slate-200 focus:ring-primary-500"
                     />
+                    <div>
+                        <label className="mb-1 block text-sm font-semibold text-gray-700">Detalhes para quem pede <span className="font-normal text-gray-400">(opcional)</span></label>
+                        <textarea value={details} onChange={(e) => setDetails(e.target.value)} disabled={isSaving} maxLength={800} rows={3} data-testid="campo-detalhes"
+                            placeholder="Ex.: Pano de chão branco 50×70 cm, 100% algodão, para limpeza de salas e corredores. Vem 1 unidade."
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-primary-500 focus:outline-none" />
+                        <p className="mt-1 text-xs text-gray-500">Aparece para o solicitante em “Ver detalhes”: marca, tamanho, cor, para que serve, o que vem na embalagem. {details.length}/800</p>
+                    </div>
+                    <AliasEditor name={name} value={aliases} onChange={setAliases} disabled={isSaving} />
                     <SearchSelect
                         label="Categoria" required disabled={isSaving}
                         value={categoryName} onChange={setCategoryName}
@@ -159,11 +186,13 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
                 </div>
             </div>
 
-            {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} ignoreId={product?.id} />}
+            {name.trim().length >= 4 && <SimilarProductsWarning name={name} products={products} ignoreId={product?.id} onMerge={product ? (p) => setMesclarCom(p) : undefined} />}
+            {product && mesclarCom && <MergeProductsModal atual={product} outro={mesclarCom} onClose={() => setMesclarCom(null)} onMerged={() => { setMesclarCom(null); onMerged?.(); }} />}
 
             <ProductPhotoEditor
                 productId={product?.id}
                 photoUrl={product?.photo?.url}
+                photoCredit={product?.photo?.credit}
                 barcode={barcode.replace(/\D/g, '') || product?.barcode}
                 onPending={setFotoPendente}
             />
@@ -180,28 +209,23 @@ const ProductForm: React.FC<{ product?: Product; categories: Category[]; product
             <Input label="Código de barras (EAN) — opcional" value={barcode} onChange={e => setBarcode(e.target.value)} disabled={isSaving}
                 placeholder="Bipe com o leitor ou digite" inputMode="numeric" hint="Permite lançar a entrada e localizar o produto com o leitor de código de barras." />
 
+            <div data-testid="campo-local-produto">
+                <StorageLocationSelect label="Onde fica guardado (armário / prateleira)" value={storageLocation} onChange={setStorageLocation} disabled={isSaving} />
+                <p className="mt-1 text-xs text-gray-500">Opcional. Ajuda a achar o item e entra no QR Code do armário ou da prateleira.</p>
+            </div>
+
             <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 space-y-4">
                 <label className="flex items-start gap-3 cursor-pointer select-none">
                     <input type="checkbox" className="mt-1 h-4 w-4 accent-primary-600" checked={allowFraction} onChange={e => setAllowFraction(e.target.checked)} disabled={isSaving} />
                     <span>
                         <span className="block font-bold text-gray-900">Permitir retirada fracionada</span>
-                        <span className="block text-xs text-gray-500">Ex.: o estoque é controlado em <b>{unit}</b>, mas o setor pode pedir apenas algumas folhas/unidades de dentro da embalagem.</span>
+                        <span className="block text-xs text-gray-500">Ex.: o estoque é controlado em <b>{unit}</b>, mas o setor pode pedir só uma parte: folhas de um pacote, metros de um rolo, gramas de um quilo, unidades de uma caixa…</span>
                     </span>
                 </label>
                 {allowFraction && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                            <label className="field-label">Unidade fracionada</label>
-                            <input className="field" list="fraction-units" value={fractionUnit} onChange={e => setFractionUnit(e.target.value)} placeholder="Folha" disabled={isSaving} />
-                            <datalist id="fraction-units">{FRACTION_UNITS.map(u => <option key={u} value={u} />)}</datalist>
-                        </div>
-                        <Input label={`Quantidade por ${unit}`} type="number" min="2" value={unitsPerPack} onChange={e => setUnitsPerPack(parseInt(e.target.value, 10) || 0)} disabled={isSaving} hint={`1 ${unit} = ${unitsPerPack || 0} ${fractionUnit || 'unid.'}`} />
-                        <Input label={`${fractionUnit || 'Frações'} avulsas (embalagem aberta)`} type="number" min="0" value={looseQuantity} onChange={e => setLooseQuantity(parseInt(e.target.value, 10) || 0)} disabled={isSaving} hint="Saldo de embalagens já abertas" />
-                        <p className="sm:col-span-3 text-xs text-gray-600 bg-white rounded-lg border border-gray-200 px-3 py-2">
-                            Estoque total: <b>{quantity} {unit}</b>{looseQuantity ? <> + <b>{looseQuantity} {fractionUnit}</b></> : null} = <b>{(quantity * (unitsPerPack || 1) + (looseQuantity || 0)).toLocaleString('pt-BR')} {fractionUnit}</b>.
-                            {' '}Custo por {fractionUnit || 'fração'}: <b>{((price || 0) / (unitsPerPack || 1)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}</b>.
-                        </p>
-                    </div>
+                    <FractionFields unit={unit} price={price} quantity={quantity} disabled={isSaving}
+                        fractionUnit={fractionUnit} unitsPerPack={unitsPerPack} looseQuantity={looseQuantity}
+                        onFractionUnit={setFractionUnit} onUnitsPerPack={setUnitsPerPack} onLooseQuantity={setLooseQuantity} />
                 )}
             </div>
 
@@ -546,7 +570,7 @@ const Miniatura: React.FC<{ p: Product }> = ({ p }) => (
     <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
         {p.photo?.thumbUrl
             ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
-            : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+            : <div className="flex h-full w-full items-center justify-center bg-gray-50 text-xl" title="Sem foto — emoji provisório" aria-hidden="true">{emojiDoProduto(p.name, p.category?.name) || <span className="text-[9px] font-semibold uppercase text-gray-300">sem foto</span>}</div>}
     </div>
 );
 type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
@@ -561,6 +585,24 @@ const stockStatus = (p: Product, threshold: number): 'out' | 'low' | 'ok' => {
     return 'ok';
 };
 
+/** Cor estável por categoria para o fundo do produto sem foto. */
+const MATIZES = [24, 200, 160, 262, 340, 45, 190, 12];
+const matizDe = (txt: string) => { let h = 0; for (const c of txt) h = (h * 31 + c.charCodeAt(0)) >>> 0; return MATIZES[h % MATIZES.length]; };
+const iniciais = (nome: string) => nome.split(/\s+/).filter((w) => w.length > 2 || /\d/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || nome.slice(0, 2).toUpperCase();
+
+/** Imagem do cartão: foto do produto ou ilustração com iniciais na cor da categoria. */
+const ImagemCartao: React.FC<{ p: Product; categoria: string }> = ({ p, categoria }) => {
+    const h = matizDe(categoria);
+    const emoji = emojiDoProduto(p.name, categoria);
+    return p.photo?.url
+        ? <img src={p.photo.url} alt={p.name} loading="lazy" className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-105" />
+        : <div className="ph-art flex h-full w-full items-center justify-center" style={{ ['--h' as any]: h }} aria-hidden="true">
+            {emoji
+                ? <span className="select-none text-6xl drop-shadow-sm transition-transform duration-500 group-hover:scale-110" role="img" aria-label="Ilustração provisória do produto">{emoji}</span>
+                : <span className="ph-art-txt text-4xl font-black tracking-tight">{iniciais(p.name)}</span>}
+        </div>;
+};
+
 const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
     status === 'out' ? <Badge variant="danger">Sem estoque</Badge>
         : status === 'low' ? <Badge variant="warning">Baixo</Badge>
@@ -570,16 +612,23 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
     const confirm = useConfirm();
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
-    const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory } = useData();
+    const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, storageLocations } = useData();
+    const nomeLocal = useStorageName();
 
     const [search, setSearch] = useState('');
+    const [localFiltro, setLocalFiltro] = useState<'all' | 'sem' | string>('all');   // armário/prateleira
+    const [scanner, setScanner] = useState(false);
     const [category, setCategory] = useState('all');
     const [stockFilter, setStockFilter] = useState<StockFilter>(() => (sessionStorage.getItem('gap-products-stock') as StockFilter) || 'all');
     const [sort, setSort] = useState<SortKey>('name');
     const [semFoto, setSemFoto] = useState(false);
+    const [notaFiltro, setNotaFiltro] = useState<'all' | 'com' | 'sem'>('all');
     const [padronizando, setPadronizando] = useState(false);
     const [revisandoDuplicados, setRevisandoDuplicados] = useState(false);
+    const [sugerindoApelidos, setSugerindoApelidos] = useState(false);
     const [perPage, setPerPage] = useState(50);
+    const [modo, setModo] = useState<'lista' | 'cartoes'>(() => { try { return localStorage.getItem('gap-products-view') === 'lista' ? 'lista' : 'cartoes'; } catch { return 'cartoes'; } });
+    const trocarModo = (m: 'lista' | 'cartoes') => { setModo(m); try { localStorage.setItem('gap-products-view', m); } catch { /* ok */ } };
     const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -591,6 +640,20 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
 
     useEffect(() => { sessionStorage.setItem('gap-products-stock', stockFilter); }, [stockFilter]);
 
+    // Quantas notas fiscais (entradas) citam cada produto — base do filtro "sem nota vinculada"
+    const notasPorProduto = useMemo(() => {
+        const m = new Map<string, number>();
+        for (const e of productEntries || []) {
+            const vistos = new Set<string>();
+            for (const it of (e as any).items || []) {
+                const id = it.productId?.id || it.productId?._id || it.productId;
+                if (id) vistos.add(String(id));
+            }
+            vistos.forEach((id) => m.set(id, (m.get(id) || 0) + 1));
+        }
+        return m;
+    }, [productEntries]);
+
     // Linhas pré-calculadas (custo médio, valor, situação e texto de busca) — uma única passada
     const rows = useMemo(() => products
         .filter((p) => p.isActive !== false)
@@ -599,12 +662,13 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
             const eq = stockEquivalent(p);
             return {
                 p, avg, eq,
+                notas: notasPorProduto.get(String(p.id)) || 0,
                 value: round2(avg * eq),
                 status: stockStatus(p, threshold),
                 categoryName: p.category?.name || 'Sem categoria',
-                text: normalize(`${p.name} ${p.description} ${shortId(p.id)} ${p.id} ${p.category?.name || ''} ${p.barcode || ''}`),
+                text: produtoTexto(p, `${shortId(p.id)} ${p.id} ${p.category?.name || ''} ${p.barcode || ''} ${nomeLocal(p.storageLocation)}`),
             };
-        }), [products, productPriceStats, threshold]);
+        }), [products, productPriceStats, threshold, notasPorProduto, nomeLocal]);
 
     const byCategory = useMemo(() => rows.filter((r) => category === 'all' || r.p.category?.id === category), [rows, category]);
     const counts = useMemo(() => ({
@@ -618,7 +682,9 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
         const list = byCategory.filter((r) =>
             (stockFilter === 'all' || (stockFilter === 'in' && r.status !== 'out') || (stockFilter === 'low' && r.status === 'low') || (stockFilter === 'out' && r.status === 'out'))
             && (!q || r.text.includes(q))
-            && (!semFoto || !r.p.photo?.url));
+            && (!semFoto || !r.p.photo?.url)
+            && (localFiltro === 'all' || (localFiltro === 'sem' ? !r.p.storageLocation : r.p.storageLocation === localFiltro))
+            && (notaFiltro === 'all' || (notaFiltro === 'com' ? r.notas > 0 : r.notas === 0)));
         const cmp = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
         switch (sort) {
             case 'stock-asc': return list.sort((a, b) => a.eq - b.eq || cmp(a.p.name, b.p.name));
@@ -627,14 +693,14 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
             case 'category': return list.sort((a, b) => cmp(a.categoryName, b.categoryName) || cmp(a.p.name, b.p.name));
             default: return list.sort((a, b) => cmp(a.p.name, b.p.name));
         }
-    }, [byCategory, stockFilter, q, sort, semFoto]);
+    }, [byCategory, stockFilter, q, sort, semFoto, notaFiltro, localFiltro]);
 
     const totals = useMemo(() => ({
         filteredValue: round2(filtered.reduce((s, r) => s + r.value, 0)),
         grandValue: round2(rows.reduce((s, r) => s + r.value, 0)),
     }), [filtered, rows]);
 
-    const pg = usePagination(filtered, perPage, `${category}|${stockFilter}|${q}|${sort}|${perPage}`);
+    const pg = usePagination(filtered, perPage, `${category}|${stockFilter}|${q}|${sort}|${perPage}|${notaFiltro}|${semFoto}|${localFiltro}`);
     const categoryCounts = useMemo(() => {
         const m = new Map<string, number>();
         rows.forEach((r) => r.p.category?.id && m.set(r.p.category.id, (m.get(r.p.category.id) || 0) + 1));
@@ -658,14 +724,14 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
     };
 
     const exportCsv = () => downloadCSV('produtos_estoque',
-        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Custo médio', 'Valor em estoque'],
-        filtered.map((r) => [shortId(r.p.id), r.p.name, r.p.description, r.categoryName, r.p.quantity, r.p.unit,
+        ['Ref.', 'Produto', 'Descrição', 'Categoria', 'Local', 'Estoque', 'Unidade', 'Avulsas', 'Situação', 'Notas fiscais', 'Custo médio', 'Valor em estoque'],
+        filtered.map((r) => [shortId(r.p.id), r.p.name, r.p.description, r.categoryName, nomeLocal(r.p.storageLocation), r.p.quantity, r.p.unit,
             isFractionable(r.p) ? `${r.p.looseQuantity || 0} ${r.p.fractionUnit}` : '',
-            r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', csvNum(r.avg, 4), csvNum(r.value)]),
-        ['', 'TOTAL', '', '', '', '', '', '', '', csvNum(totals.filteredValue)]);
+            r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque', r.notas, csvNum(r.avg, 4), csvNum(r.value)]),
+        ['', 'TOTAL', '', '', '', '', '', '', '', '', '', csvNum(totals.filteredValue)]);
 
-    const clear = () => { setSearch(''); setCategory('all'); setStockFilter('all'); setSort('name'); };
-    const hasFilters = !!search || category !== 'all' || stockFilter !== 'all';
+    const clear = () => { setSearch(''); setCategory('all'); setStockFilter('all'); setSort('name'); setNotaFiltro('all'); setSemFoto(false); setLocalFiltro('all'); };
+    const hasFilters = !!search || category !== 'all' || stockFilter !== 'all' || notaFiltro !== 'all' || semFoto || localFiltro !== 'all';
 
     const Actions: React.FC<{ p: Product }> = ({ p }) => (
         <div className="flex items-center justify-end gap-0.5">
@@ -700,6 +766,7 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                 actions={isAdmin && <>
                     <Button variant="outline" onClick={() => setRevisandoDuplicados(true)}>Revisar duplicados</Button>
                     <Button variant="outline" onClick={() => setPadronizando(true)}>Padronizar unidades</Button>
+                    <Button variant="outline" onClick={() => setSugerindoApelidos(true)} data-testid="sugerir-apelidos">Sugerir apelidos</Button>
                     <Button variant="outline" onClick={() => setIsCategoryModalOpen(true)}>Categorias</Button>
                     <Button icon={<IconPlus className="h-4 w-4" />} onClick={() => { setEditingProduct(undefined); setIsModalOpen(true); }}>Novo produto</Button>
                 </>} />
@@ -713,7 +780,11 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
 
             <Card className="p-4 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                    <Input containerClassName="md:col-span-6" placeholder="Buscar por nome, descrição, referência ou código de barras..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar produto" />
+                    <div className="md:col-span-6 flex gap-2">
+                        <Input containerClassName="flex-1" placeholder="Buscar por nome, descrição, referência ou código de barras..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} aria-label="Buscar produto" />
+                        <Button variant="outline" icon={<IconCamera className="h-4 w-4" />} onClick={() => setScanner(true)} aria-label="Buscar lendo o código de barras com a câmera" title="Ler código de barras com a câmera" />
+                    </div>
+                    <CameraScanner open={scanner} onClose={() => setScanner(false)} alvo="barras" title="Buscar produto pelo código de barras" onResult={(c) => setSearch(c)} />
                     <Select containerClassName="md:col-span-3" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoria">
                         <option value="all">Todas as categorias ({rows.length})</option>
                         {[...categories].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((c) => <option key={c.id} value={c.id}>{c.name} ({categoryCounts.get(c.id) || 0})</option>)}
@@ -726,7 +797,7 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                         <option value="value-desc">Ordenar: maior valor</option>
                     </Select>
                 </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Estoque:</span>
                     <Segmented value={stockFilter} onChange={setStockFilter} className="overflow-x-auto" options={[
                         { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-60">{counts.all}</span></> },
@@ -734,12 +805,33 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                         { value: 'low', label: <>Baixo <span className="ml-1 text-xs opacity-60">{counts.low}</span></> },
                         { value: 'out', label: <>Sem estoque <span className="ml-1 text-xs opacity-60">{counts.out}</span></> },
                     ]} />
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500 sm:ml-2">Nota fiscal:</span>
+                    <Segmented value={notaFiltro} onChange={setNotaFiltro} className="overflow-x-auto" options={[
+                        { value: 'all', label: 'Todos' },
+                        { value: 'com', label: <>Com nota <span className="ml-1 text-xs opacity-60">{byCategory.filter((r) => r.notas > 0).length}</span></> },
+                        { value: 'sem', label: <>Sem nota <span className="ml-1 text-xs opacity-60">{byCategory.filter((r) => r.notas === 0).length}</span></> },
+                    ]} />
+                    {storageLocations.length > 0 && (
+                        <Select value={localFiltro} onChange={(e) => setLocalFiltro(e.target.value)} aria-label="Local de armazenamento" containerClassName="sm:w-56" data-testid="filtro-local">
+                            <option value="all">Todos os locais</option>
+                            <option value="sem">Sem localização ({rows.filter((r) => !r.p.storageLocation).length})</option>
+                            {storageLocations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                        </Select>
+                    )}
                     <label className="flex items-center gap-2 text-sm text-gray-700 whitespace-nowrap">
                         <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />
                         Só sem foto <span className="text-xs text-gray-400">({rows.filter((r) => !r.p.photo?.url).length})</span>
                     </label>
                     <div className="flex items-center gap-3 sm:ml-auto">
                         {hasFilters && <button onClick={clear} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
+                        <div className="inline-flex rounded-lg border border-gray-200 bg-white/70 p-0.5" role="group" aria-label="Forma de exibir os produtos">
+                            {([['cartoes', 'Cartões', '▦'], ['lista', 'Lista', '☰']] as const).map(([k, rot, ic]) => (
+                                <button key={k} type="button" data-testid={`modo-${k}`} aria-pressed={modo === k} onClick={() => trocarModo(k)}
+                                    className={cn('rounded-md px-2.5 py-1 text-xs font-semibold transition-colors', modo === k ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100')}>
+                                    <span aria-hidden="true">{ic}</span> {rot}
+                                </button>
+                            ))}
+                        </div>
                         <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={exportCsv} disabled={!filtered.length}>Exportar</Button>
                     </div>
                 </div>
@@ -750,8 +842,45 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                     <EmptyState title="Nenhum produto encontrado" description="Ajuste a busca ou os filtros." action={hasFilters ? <Button variant="outline" onClick={clear}>Limpar filtros</Button> : undefined} />
                 ) : (
                     <>
+                        {modo === 'cartoes' && (
+                            <div className="stagger grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4 sm:p-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="produtos-cartoes">
+                                {pg.pageItems.map((r) => {
+                                    const meta = (r.p as any).idealStock > 0 ? (r.p as any).idealStock : Math.max((r.p.reorderPoint ?? threshold - 1) * 3, 1);
+                                    const pct = Math.max(r.eq > 0 ? 4 : 0, Math.min(100, Math.round((r.eq / meta) * 100)));
+                                    return (
+                                        <article key={r.p.id} className={cn('group spotlight lift flex flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white/80 shadow-sm', r.status === 'out' && 'opacity-85')}>
+                                            <div className="relative aspect-square overflow-hidden bg-white">
+                                                <ImagemCartao p={r.p} categoria={r.categoryName} />
+                                                <span className={cn('absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase shadow-sm glass-blur', r.status === 'out' ? 'bg-rose-600/90 text-white' : r.status === 'low' ? 'bg-amber-400/95 text-amber-950' : 'bg-emerald-600/90 text-white')}>
+                                                    {r.status === 'out' ? 'Sem estoque' : r.status === 'low' ? 'Baixo' : 'Em estoque'}
+                                                </span>
+                                                {r.notas === 0 && <span className="absolute right-2 top-2 rounded-full bg-amber-300/95 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-950" title="Nenhuma nota fiscal de entrada cita este produto">Sem nota</span>}
+                                            </div>
+                                            <div className="flex flex-1 flex-col gap-1.5 p-3">
+                                                <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-gray-900" title={r.p.name}>{r.p.name}</p>
+                                                <p className="truncate text-xs text-gray-500">{r.categoryName}{r.p.storageLocation && nomeLocal(r.p.storageLocation) ? ` · 📍 ${nomeLocal(r.p.storageLocation)}` : ''}</p>
+                                                <div>
+                                                    <div className="flex items-baseline justify-between">
+                                                        <span><span className={cn('text-lg font-black tabular-nums', r.status === 'out' ? 'text-rose-600' : r.status === 'low' ? 'text-amber-600' : 'text-gray-900')}>{r.p.quantity.toLocaleString('pt-BR')}</span> <span className="text-xs font-semibold uppercase text-gray-500">{r.p.unit}</span></span>
+                                                        <span className="text-xs tabular-nums text-gray-500">{brl(r.avg)}</span>
+                                                    </div>
+                                                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100" role="img" aria-label={`Nível de estoque: ${pct}% da meta`}>
+                                                        <div className={cn('h-full rounded-full transition-all duration-700', r.status === 'out' ? 'bg-rose-500' : r.status === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} style={{ width: `${pct}%` }} />
+                                                    </div>
+                                                </div>
+                                                <div className="mt-auto flex items-center justify-between pt-1">
+                                                    <span className="font-mono text-[10px] text-gray-400">REF {shortId(r.p.id)}</span>
+                                                    <Actions p={r.p} />
+                                                </div>
+                                            </div>
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        )}
+
                         {/* Desktop / tablet: tabela */}
-                        <div className="hidden md:block overflow-x-auto">
+                        <div className={cn('overflow-x-auto', modo === 'cartoes' ? 'hidden' : 'hidden md:block')}>
                             <table className="table-base">
                                 <thead>
                                     <tr>
@@ -771,11 +900,13 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                                                 <div className="flex items-center gap-3">
                                                 <Miniatura p={r.p} />
                                                 <div className="min-w-0">
-                                                <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
+                                                <p className="font-semibold text-gray-900 break-words">{r.p.name}{r.notas === 0 && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-amber-800" title="Nenhuma nota fiscal de entrada cita este produto">Sem nota</span>}</p>
                                                 <p className="text-xs text-gray-500 break-words">
                                                     <span className="font-mono">REF {shortId(r.p.id)}</span>
                                                     {r.p.description && r.p.description !== r.p.name && <> · {r.p.description}</>}
                                                 </p>
+                                                {r.p.aliases && r.p.aliases.length > 0 && <p className="text-xs text-gray-500 break-words" data-testid="apelidos-do-produto">também: {r.p.aliases.join(' · ')}</p>}
+                                                {r.p.storageLocation && nomeLocal(r.p.storageLocation) && <p className="text-xs font-semibold text-primary-700" data-testid="local-do-produto">📍 {nomeLocal(r.p.storageLocation)}</p>}
                                                 </div>
                                                 </div>
                                             </td>
@@ -792,14 +923,15 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                         </div>
 
                         {/* Celular: lista compacta */}
-                        <ul className="md:hidden divide-y divide-gray-100">
+                        <ul className={cn('divide-y divide-gray-100', modo === 'cartoes' ? 'hidden' : 'md:hidden')}>
                             {pg.pageItems.map((r) => (
                                 <li key={r.p.id} className="flex items-start gap-3 px-4 py-3">
                                     <Miniatura p={r.p} />
                                     <span className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', r.status === 'out' ? 'bg-rose-500' : r.status === 'low' ? 'bg-amber-500' : 'bg-emerald-500')} aria-hidden="true" />
                                     <div className="min-w-0 flex-1">
-                                        <p className="font-semibold text-gray-900 break-words">{r.p.name}</p>
+                                        <p className="font-semibold text-gray-900 break-words">{r.p.name}{r.notas === 0 && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-amber-800" title="Nenhuma nota fiscal de entrada cita este produto">Sem nota</span>}</p>
                                         <p className="text-xs text-gray-500">{r.categoryName} · {brl(r.avg)} · <span className="font-mono">{shortId(r.p.id)}</span></p>
+                                        {r.p.storageLocation && nomeLocal(r.p.storageLocation) && <p className="text-xs font-semibold text-primary-700">📍 {nomeLocal(r.p.storageLocation)}</p>}
                                         <div className="mt-1"><Actions p={r.p} /></div>
                                     </div>
                                     <StockCell r={r} />
@@ -822,9 +954,10 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
             </Card>
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingProduct ? 'Editar produto' : 'Novo produto'} size="lg">
-                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />}
+                {isModalOpen && <ProductForm product={editingProduct} categories={categories} products={products} onSave={handleSave} onCancel={() => setIsModalOpen(false)} onMerged={() => setIsModalOpen(false)} />}
             </Modal>
             <DuplicatesModal isOpen={revisandoDuplicados} onClose={() => setRevisandoDuplicados(false)} onDone={() => refresh(['products', 'productEntries', 'orders'] as any)} />
+            <AliasReviewModal isOpen={sugerindoApelidos} onClose={() => setSugerindoApelidos(false)} onDone={() => refresh(['products'] as any)} />
             <UnitsCleanupModal isOpen={padronizando} onClose={() => setPadronizando(false)} onDone={() => refresh(['products'] as any)} />
             <CategoryManagerModal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} />
             <ProductHistoryModal product={historyProduct} isOpen={isHistoryModalOpen} onClose={() => setIsHistoryModalOpen(false)} productEntries={productEntries} suppliers={suppliers} onViewKardex={onViewKardex} />

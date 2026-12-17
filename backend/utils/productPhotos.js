@@ -29,7 +29,7 @@ const formato = (buffer) => {
 };
 
 /** Valida e grava foto + miniatura. Devolve os dados para o cadastro do produto. */
-const gravarFoto = (productId, foto, miniatura, origem = 'manual') => {
+const gravarFoto = (productId, foto, miniatura, origem = 'manual', credito = '') => {
     const tipoFoto = formato(foto?.buffer);
     const tipoMini = formato(miniatura?.buffer);
     if (!tipoFoto || !tipoMini) throw Object.assign(new Error('Formato de imagem não aceito. Use JPG, PNG, WebP ou foto do celular.'), { statusCode: 400 });
@@ -45,7 +45,8 @@ const gravarFoto = (productId, foto, miniatura, origem = 'manual') => {
     return {
         url: `${URL_BASE}/${nome}`,
         thumbUrl: `${URL_BASE}/${nomeMini}`,
-        source: ['manual', 'camera', 'codigo_de_barras'].includes(origem) ? origem : 'manual',
+        source: ['manual', 'camera', 'codigo_de_barras', 'internet'].includes(origem) ? origem : 'manual',
+        credit: origem === 'internet' ? String(credito || '').slice(0, 300) : '',
         sizeKB: Math.round(foto.buffer.length / 1024),
         updatedAt: new Date(),
     };
@@ -82,7 +83,10 @@ const recuperarDoBackup = async (pastaBackup) => {
         const origem = path.join(pastaBackup, 'fotos');
         if (!fs.existsSync(origem)) return 0;
         garantirPasta();
-        const comFoto = await Product.find({ 'photo.url': { $exists: true, $ne: '' } }).select('photo').lean();
+        const Patrimony = require('../models/Patrimony');
+        const filtroFoto = { 'photo.url': { $exists: true, $ne: '' } };
+        // fotos de produtos E de bens patrimoniais ficam na mesma pasta e voltam do mesmo backup
+        const comFoto = [...await Product.find(filtroFoto).select('photo').lean(), ...await Patrimony.find(filtroFoto).select('photo').lean()];
         let recuperadas = 0;
         for (const p of comFoto) {
             for (const url of [p.photo?.url, p.photo?.thumbUrl]) {

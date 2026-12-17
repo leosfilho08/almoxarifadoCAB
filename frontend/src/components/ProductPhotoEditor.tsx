@@ -2,13 +2,15 @@ import React, { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from './ui/Button';
 import { cn } from './ui/cn';
-import { prepararFoto, Enquadramento, FotoPreparada, REGRAS_FOTO } from '../lib/photo';
+import { prepararFoto, tratarFalhaFoto, Enquadramento, FotoPreparada, REGRAS_FOTO } from '../lib/photo';
 import { uploadProductPhoto, deleteProductPhoto, suggestProductPhoto, fetchSuggestedImage } from '../lib/api';
 import { useConfirm } from './ui/ConfirmProvider';
 
 interface Props {
     productId?: string;                     // sem id (produto novo): a foto fica pendente e sobe ao salvar
     photoUrl?: string;
+    /** Autor e licença quando a imagem veio da internet (Creative Commons) */
+    photoCredit?: string;
     barcode?: string;
     onChange?: (photo: any | null) => void;
     /** Produto novo: entrega a foto preparada para o formulário enviar depois de criar o produto */
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** Foto do produto: tirar pelo celular, enviar arquivo, sugerir pelo código de barras e excluir. */
-export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, barcode, onChange, onPending }) => {
+export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, photoCredit, barcode, onChange, onPending }) => {
     const confirm = useConfirm();
     const camera = useRef<HTMLInputElement>(null);
     const arquivo = useRef<HTMLInputElement>(null);
@@ -35,7 +37,8 @@ export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, barco
             setPreparada(p);
             if (!productId) onPending?.({ foto: p, origem });
         } catch (e: any) {
-            toast.error(e.message || 'Não foi possível usar esta imagem.');
+            // erro inesperado: mostra o tipo na tela e registra no servidor (aparelho, etapa, tamanho) para o TI diagnosticar
+            toast.error(tratarFalhaFoto('foto-produto', e, blob));
         } finally { setOcupado(false); }
     };
 
@@ -138,6 +141,7 @@ export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, barco
                             </div>
                         </div>
                     )}
+                    {atual && !preparada && photoCredit && <p className="text-[11px] text-gray-500" data-testid="credito-foto">{photoCredit}</p>}
                     <p className="text-[11px] text-gray-500">JPG, PNG, WebP ou foto do celular · até {REGRAS_FOTO.tamanhoMaximoMB} MB · mínimo {REGRAS_FOTO.resolucaoMinima} × {REGRAS_FOTO.resolucaoMinima} px. A foto fica quadrada sem cortar o produto.</p>
                 </div>
             </div>

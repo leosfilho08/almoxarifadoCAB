@@ -16,6 +16,7 @@ const Order = require('../models/Order');
 const StockCount = require('../models/StockCount');
 const Sector = require('../models/Sector');
 const { perPack, isFractionable } = require('./stock');
+const { rotuloDocumento } = require('./compraRapida');
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -40,7 +41,7 @@ const carregarMovimentos = async ({ categoryId } = {}) => {
         Product.find(categoryId ? { category: categoryId } : {})
             .select('name unit quantity looseQuantity fractionUnit unitsPerPack price category isActive reorderPoint')
             .populate('category', 'name').lean(),
-        ProductEntry.find({}).select('items issueDate invoiceNumber supplierId').populate('supplierId', 'name tradeName').lean(),
+        ProductEntry.find({}).select('items issueDate invoiceNumber supplierId consumo compraRapida').populate('supplierId', 'name tradeName').lean(),
         Order.find({ status: 'Autorizado' }).select('items returns sectorId stockMode stockReleasedAt authorizedAt createdAt').lean(),
         StockCount.find({ status: 'Conciliado' }).select('name items closedAt closedBy').populate('closedBy', 'name').lean(),
         Sector.find({}).select('name').lean(),
@@ -56,7 +57,15 @@ const carregarMovimentos = async ({ categoryId } = {}) => {
             const id = idDe(i.productId); const p = porId.get(id); if (!p) continue;
             const unitType = i.unitType || 'pack';
             add(id, { date: new Date(e.issueDate), tipo: 'ENTRADA', qty: emEmbalagens(p, i.quantity, unitType), price: i.price || 0,
-                doc: `NF ${e.invoiceNumber}`, who: fornecedor, raw: i.quantity, unitType });
+                doc: rotuloDocumento(e), who: fornecedor, raw: i.quantity, unitType });
+            // "Uso e consumo": a compra entra e sai no mesmo ato; o saldo não muda e a saída fica ligada ao setor
+            if (i.destino === 'consumo') {
+                const dataSaida = new Date(Math.max(new Date(e.consumo?.data || e.issueDate).getTime(), new Date(e.issueDate).getTime()));
+                const setorId = idDe(e.consumo?.sectorId);
+                add(id, { date: dataSaida, tipo: 'CONSUMO DIRETO', qty: -emEmbalagens(p, i.quantity, unitType), price: 0,
+                    doc: rotuloDocumento(e), who: nomeSetor.get(setorId) || 'Setor removido', sectorId: setorId, entryId: String(e._id),
+                    responsavel: e.consumo?.responsavel || '', raw: i.quantity, unitType });
+            }
         }
     }
     for (const o of pedidos) {
@@ -121,7 +130,11 @@ const faixasDoPeriodo = (inicio, fim, detalhamento) => {
 };
 
 /** Inventário contábil: saldo anterior, entradas, saídas, ajustes, saldo final e valor. */
-const inventarioContabil = async ({ inicio, fim, categoryId, mostrar = 'stock', detalhamento = 'period' }) => {
+/**
+ * `notaFiscal`: 'all' (padrão) | 'com' (só itens com nota fiscal de entrada vinculada) | 'sem' (só os sem nota).
+ * "Vinculada" = ao menos uma nota fiscal de entrada cita o produto (em qualquer data).
+ */
+const inventarioContabil = async ({ inicio, fim, categoryId, mostrar = 'stock', detalhamento = 'period', notaFiscal = 'all' }) => {
     const { produtos, mov } = await carregarMovimentos({ categoryId });
     const ativos = produtos.filter((p) => p.isActive !== false).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const faixas = faixasDoPeriodo(inicio, fim, detalhamento);
@@ -130,11 +143,15 @@ const inventarioContabil = async ({ inicio, fim, categoryId, mostrar = 'stock', 
         const linhas = [];
         for (const p of ativos) {
             const lista = mov.get(String(p._id)) || [];
+            // Números das notas fiscais que citam o produto (mais recentes primeiro, sem repetir)
+            const notasNumeros = [...new Set(lista.filter((m) => m.tipo === 'ENTRADA').sort((a, b) => b.date - a.date).map((m) => m.doc.replace(/^NF /, '')))];
+            const notas = notasNumeros.length;
+            if ((notaFiscal === 'com' && !notas) || (notaFiscal === 'sem' && notas)) continue;
             const depois = lista.filter((m) => m.date > faixa.ate).reduce((s, m) => s + m.qty, 0);
             const saldoFinal = saldoAtual(p) - depois;
             const noPeriodo = lista.filter((m) => m.date >= faixa.de && m.date <= faixa.ate);
             const entradas = noPeriodo.filter((m) => m.tipo === 'ENTRADA').reduce((s, m) => s + m.qty, 0);
-            const saidas = noPeriodo.filter((m) => m.tipo === 'SAÍDA' || m.tipo === 'DEVOLUÇÃO').reduce((s, m) => s - m.qty, 0);
+            const saidas = noPeriodo.filter((m) => m.tipo === 'SAÍDA' || m.tipo === 'DEVOLUÇÃO' || m.tipo === 'CONSUMO DIRETO').reduce((s, m) => s - m.qty, 0);
             const ajustes = noPeriodo.filter((m) => m.tipo === 'AJUSTE INVENT.').reduce((s, m) => s + m.qty, 0);
             const saldoAnterior = saldoFinal - entradas + saidas - ajustes;
             const custo = custoMedio(lista, faixa.ate, p.price);
@@ -144,7 +161,7 @@ const inventarioContabil = async ({ inicio, fim, categoryId, mostrar = 'stock', 
                 fracao: isFractionable(p) ? `1 ${p.unit} = ${p.unitsPerPack} ${p.fractionUnit}` : '',
                 categoria: p.category?.name || 'Sem categoria',
                 saldoAnterior: round3(saldoAnterior), entradas: round3(entradas), saidas: round3(saidas), ajustes: round3(ajustes),
-                saldoFinal: round3(saldoFinal), custoMedio: round2(custo), total: round2(saldoFinal * custo), ultimaMovimentacao: ultima,
+                saldoFinal: round3(saldoFinal), custoMedio: round2(custo), total: round2(saldoFinal * custo), ultimaMovimentacao: ultima, notas, notasNumeros,
             };
             const passa = mostrar === 'stock' ? linha.saldoFinal > 0
                 : mostrar === 'zero' ? linha.saldoFinal <= 0
@@ -188,16 +205,24 @@ const consumoPorSetor = async ({ inicio, fim, categoryId }) => {
         const p = porId.get(id);
         const custo = custoMedio(lista, fim, p?.price);
         for (const m of lista) {
-            if ((m.tipo !== 'SAÍDA' && m.tipo !== 'DEVOLUÇÃO') || m.date < inicio || m.date > fim) continue;
-            const s = setores.get(m.sectorId) || { setorId: m.sectorId, setor: nomeSetor.get(m.sectorId) || 'Setor removido', pedidos: new Set(), quantidade: 0, valor: 0 };
+            if ((m.tipo !== 'SAÍDA' && m.tipo !== 'DEVOLUÇÃO' && m.tipo !== 'CONSUMO DIRETO') || m.date < inicio || m.date > fim) continue;
+            const s = setores.get(m.sectorId) || { setorId: m.sectorId, setor: nomeSetor.get(m.sectorId) || 'Setor removido', pedidos: new Set(), diretos: new Set(), quantidade: 0, valor: 0, itens: new Map() };
             if (m.tipo === 'SAÍDA' && m.orderId) s.pedidos.add(m.orderId);
+            if (m.tipo === 'CONSUMO DIRETO') s.diretos.add(m.entryId);
             s.quantidade += -m.qty;
             s.valor += -m.qty * custo;
+            // Detalhe por produto (a soma de quantidades de unidades diferentes não diz nada; o detalhe sim)
+            const it = s.itens.get(id) || { productId: id, nome: p?.name || 'Produto removido', unidade: p?.unit || '', quantidade: 0, valor: 0 };
+            it.quantidade += -m.qty; it.valor += -m.qty * custo; s.itens.set(id, it);
             setores.set(m.sectorId, s);
         }
     }
-    const linhas = [...setores.values()].map((s) => ({ ...s, pedidos: s.pedidos.size, quantidade: round3(s.quantidade), valor: round2(s.valor) }))
-        .filter((s) => s.pedidos > 0 || s.valor !== 0).sort((a, b) => b.valor - a.valor);
+    const linhas = [...setores.values()].map((s) => {
+        const itens = [...s.itens.values()].map((i) => ({ ...i, quantidade: round3(i.quantidade), valor: round2(i.valor) }))
+            .filter((i) => i.quantidade !== 0).sort((a, b) => b.valor - a.valor || b.quantidade - a.quantidade);
+        return { ...s, pedidos: s.pedidos.size, consumoDireto: s.diretos.size, diretos: undefined, itens: itens.slice(0, 10), produtos: itens.length, quantidade: round3(s.quantidade), valor: round2(s.valor) };
+    })
+        .filter((s) => s.pedidos > 0 || s.consumoDireto > 0 || s.valor !== 0).sort((a, b) => b.valor - a.valor);
     const total = round2(linhas.reduce((s, l) => s + l.valor, 0));
     return { linhas: linhas.map((l) => ({ ...l, percentual: total ? round2((l.valor / total) * 100) : 0 })), total };
 };

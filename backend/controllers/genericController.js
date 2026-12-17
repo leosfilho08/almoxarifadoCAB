@@ -15,7 +15,7 @@ const { registrarAuditoria, diferencas } = require('../utils/audit');
 const NOMES = {
     Product: 'produto', Category: 'categoria', Supplier: 'fornecedor', Sector: 'setor', User: 'usuário',
     Patrimony: 'patrimônio', PatrimonySector: 'setor patrimonial', PatrimonyLocation: 'local', PatrimonyResponsible: 'responsável',
-    PatrimonyMovement: 'movimentação', ProductEntry: 'nota fiscal', Order: 'pedido',
+    PatrimonyMovement: 'movimentação', StorageLocation: 'local de armazenamento', ProductEntry: 'nota fiscal', Order: 'pedido',
 };
 const rotulo = (doc) => doc?.name || doc?.tagNumber || doc?.invoiceNumber || doc?.username || String(doc?._id || '');
 

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getPublicCatalog, sendPublicRequest, PublicCatalog } from '../lib/api';
 import { normalize } from '../lib/format';
+import { produtoTexto, apelidoEncontrado } from '../lib/search';
+import { ProductInfo } from '../components/ProductInfo';
 import logoCAB from '../logo-cab-white.png';
 
 type Item = { productId: string; quantity: number; unitType: 'pack' | 'fraction' };
@@ -26,13 +28,13 @@ const PublicRequestView: React.FC = () => {
         getPublicCatalog(token).then(setCatalog).catch((e) => setErro(e.message)).finally(() => setCarregando(false));
     }, [token]);
 
+    const q = normalize(busca.trim());
     const lista = useMemo(() => {
         if (!catalog) return [];
-        const q = normalize(busca.trim());
         return catalog.products
             .filter((p) => p.available)
-            .filter((p) => !q || normalize(`${p.name} ${p.description} ${p.categoryName}`).includes(q));
-    }, [catalog, busca]);
+            .filter((p) => !q || produtoTexto(p, p.categoryName).includes(q));
+    }, [catalog, q]);
 
     const escolhidos = Object.values(itens).filter((i) => i.quantity > 0);
 
@@ -160,6 +162,7 @@ const PublicRequestView: React.FC = () => {
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="font-bold text-gray-900 break-words">{p.name}</p>
+                                        <ProductInfo name={p.name} description={p.description} details={p.details} aliases={p.aliases} achouPor={apelidoEncontrado(p, q)} />
                                         <p className="text-xs text-gray-500">{p.categoryName} · {unidade}</p>
                                         <p className={`mt-0.5 text-xs font-bold ${max <= 3 ? 'text-amber-700' : 'text-emerald-700'}`}>
                                             Disponível: {max} {unidade}

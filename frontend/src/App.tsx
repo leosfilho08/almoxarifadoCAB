@@ -9,7 +9,10 @@ import logo from './logo-cab.png';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const PublicLabelView = lazy(() => import('./pages/PublicLabelView'));
+const PublicStorageView = lazy(() => import('./pages/PublicStorageView'));
+const PublicStockView = lazy(() => import('./pages/PublicStockView'));
 const PublicPatrimonyView = lazy(() => import('./pages/PublicPatrimonyView'));
+const PublicPatrimonySearch = lazy(() => import('./pages/PublicPatrimonySearch'));
 const PublicRequestView = lazy(() => import('./pages/PublicRequestView'));
 const PublicReceiptView = lazy(() => import('./pages/PublicReceiptView'));
 
@@ -71,11 +74,35 @@ const App: React.FC = () => {
             </ThemeProvider>
         );
     }
+    // Rota pública: consulta de patrimônio por nome/categoria (/public/patrimonio) — sem login
+    if (window.location.pathname.replace(/\/+$/, '') === '/public/patrimonio') {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Abrindo a consulta..." />}><PublicPatrimonySearch /></Suspense>
+            </ThemeProvider>
+        );
+    }
     // Rota pública: QR Code da plaqueta de patrimônio (/public/patrimonio/:tombamento) — sem login
     if (window.location.pathname.startsWith('/public/patrimonio/')) {
         return (
             <ThemeProvider>
                 <Suspense fallback={<LoadingScreen text="Carregando bem patrimonial..." />}><PublicPatrimonyView /></Suspense>
+            </ThemeProvider>
+        );
+    }
+    // Rota pública: QR Code de armário/prateleira (/public/local/:id) — sem login
+    if (window.location.pathname.startsWith('/public/local/')) {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Abrindo o local..." />}><PublicStorageView /></Suspense>
+            </ThemeProvider>
+        );
+    }
+    // Rota pública: consulta do estoque (QR Code do formulário de pedido) — sem login
+    if (window.location.pathname.replace(/\/+$/, '') === '/public/estoque') {
+        return (
+            <ThemeProvider>
+                <Suspense fallback={<LoadingScreen text="Consultando o estoque..." />}><PublicStockView /></Suspense>
             </ThemeProvider>
         );
     }

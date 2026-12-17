@@ -73,3 +73,33 @@ describe('Lista de compras: agrupamento por fornecedor', () => {
         assert.strictEqual(agrupar([{ productId: 'p3', sugerido: 5, fornecedores: [] }]).length, 0);
     });
 });
+
+describe('Lista de compras: quem entra na lista (sem ruído)', () => {
+    const { classificarReposicao } = require('../utils/purchaseSuggestion');
+
+    test('mínimo próprio manda, mesmo sem consumo', () => {
+        const r = classificarReposicao({ disponivel: 3, reorderPoint: 5 });
+        assert.deepStrictEqual([r.precisa, r.motivo, r.minimo], [true, 'proprio', 5]);
+        assert.strictEqual(classificarReposicao({ disponivel: 6, reorderPoint: 5 }).precisa, false);
+    });
+    test('sem mínimo e sem consumo, não entra (o antigo "mínimo geral 20" lotava a lista)', () => {
+        const r = classificarReposicao({ disponivel: 4, consumoDiario: 0 });
+        assert.deepStrictEqual([r.precisa, r.motivo], [false, 'sem_movimento']);
+    });
+    test('sem mínimo, mas com consumo: mínimo automático = consumo diário × prazo', () => {
+        const r = classificarReposicao({ disponivel: 20, consumoDiario: 2, prazoDias: 15 });
+        assert.deepStrictEqual([r.minimo, r.precisa, r.motivo], [30, true, 'consumo']);
+        assert.strictEqual(classificarReposicao({ disponivel: 31, consumoDiario: 2, prazoDias: 15 }).precisa, false);
+    });
+    test('item de pouco consumo com bastante estoque não é sugerido', () => {
+        assert.strictEqual(classificarReposicao({ disponivel: 5, consumoDiario: 0.01, prazoDias: 15 }).precisa, false);
+    });
+    test('limite geral só vale quando alguém liga', () => {
+        const r = classificarReposicao({ disponivel: 4, consumoDiario: 0, limiteGeral: 10 });
+        assert.deepStrictEqual([r.precisa, r.motivo, r.minimo], [true, 'geral', 10]);
+    });
+    test('prazo maior pede reposição mais cedo', () => {
+        assert.strictEqual(classificarReposicao({ disponivel: 40, consumoDiario: 2, prazoDias: 15 }).precisa, false);
+        assert.strictEqual(classificarReposicao({ disponivel: 40, consumoDiario: 2, prazoDias: 30 }).precisa, true);
+    });
+});

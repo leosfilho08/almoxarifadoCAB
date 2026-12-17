@@ -12,7 +12,7 @@ const { perPack, isFractionable } = require('../utils/stock');
 const { registrarAuditoria } = require('../utils/audit');
 
 const POPULATE = [
-    { path: 'items.productId', select: 'name description unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
+    { path: 'items.productId', select: 'name description aliases unit quantity looseQuantity reservedUnits fractionUnit unitsPerPack price category barcode', populate: { path: 'category', select: 'name' } },
     { path: 'startedBy', select: 'name' },
     { path: 'closedBy', select: 'name' },
     { path: 'items.countedBy', select: 'name' },

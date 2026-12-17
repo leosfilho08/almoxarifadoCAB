@@ -44,13 +44,21 @@ api.use('/sectors', require('./routes/sectorRoutes'));
 api.use('/suppliers', require('./routes/supplierRoutes'));
 api.use('/orders', require('./routes/orderRoutes'));
 api.use('/productEntries', require('./routes/productEntryRoutes'));
+api.use('/purchase-orders', require('./routes/purchaseOrderRoutes'));
+api.use('/purchase-requests', require('./routes/purchaseRequestRoutes').router);
+api.use('/entry-drafts', require('./routes/entryDraftRoutes'));
 api.use('/admin', require('./routes/adminRoutes'));
 api.use('/public', require('./routes/publicRoutes'));
 api.use('/patrimony', require('./routes/patrimonyRoutes'));
 api.use('/patrimony-sectors', require('./routes/patrimonySectorRoutes'));
 api.use('/patrimony-locations', require('./routes/patrimonyLocationRoutes'));
+api.use('/storage-locations', require('./routes/storageLocationRoutes'));
+api.use('/client-errors', require('./routes/clientErrorRoutes'));
+api.use('/fiscal', require('./routes/fiscalRoutes'));
 api.use('/patrimony-responsibles', require('./routes/patrimonyResponsibleRoutes'));
 api.use('/patrimony-movements', require('./routes/patrimonyMovementRoutes'));
+api.use('/patrimony-maintenance', require('./routes/patrimonyMaintenanceRoutes'));
+api.use('/patrimony-inventories', require('./routes/patrimonyInventoryRoutes'));
 api.use('/reports', require('./routes/reportRoutes'));
 api.use('/stock-counts', require('./routes/stockCountRoutes'));
 api.use('/notifications', require('./routes/notificationRoutes'));
@@ -62,6 +70,11 @@ app.use('/api', api);
 const fotosProdutos = require('./utils/productPhotos');
 app.use(fotosProdutos.URL_BASE, express.static(fotosProdutos.PASTA, { maxAge: '30d', immutable: true, fallthrough: false }));
 
+// Instalação do certificado nos celulares (aberto de propósito, mesmo sem login: é só o certificado público)
+const certificados = require('./utils/certificados');
+app.get('/cab-ca.crt', certificados.baixarAutoridade);
+app.get('/instalar-certificado', certificados.paginaInstalacao);
+
 // ── Frontend (build de produção) ──────────────────────────────────────────────
 // Se existir a pasta frontend/dist, o próprio backend entrega o sistema:
 // basta acessar http://IP-DO-SERVIDOR:PORT
@@ -71,7 +84,11 @@ const hasFrontend = fs.existsSync(path.join(distDir, 'index.html'));
 if (hasFrontend) {
     // Arquivos com hash no nome podem ficar em cache por 1 ano
     app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '365d' }));
-    app.use(express.static(distDir, { maxAge: '1h', index: false }));
+    app.use(express.static(distDir, {
+        maxAge: '1h', index: false,
+        // O service worker nunca fica em cache: é por ele que as atualizações chegam aos aparelhos
+        setHeaders: (res, arquivo) => { if (/[\\/]sw\.js$/.test(arquivo)) res.setHeader('Cache-Control', 'no-cache'); },
+    }));
     // SPA: qualquer outra rota GET devolve o index.html (inclusive /public/label/:id dos QR Codes)
     app.get(/^\/(?!api\/).*/, (req, res) => {
         res.setHeader('Cache-Control', 'no-cache');
@@ -91,7 +108,8 @@ app.use(errorHandler);
     await normalizeLegacyData(); // completa campos ausentes em dados restaurados de backups antigos
     iniciarBackupAutomatico();   // backup diário verificado
     require('./utils/monthlyEmail').iniciarEnvioMensal();
-    require('./utils/reservationExpiry').iniciarExpiracaoDeReservas();   // libera reservas paradas (se configurado)   // resumo mensal para a direção (se configurado)
+    require('./utils/reservationExpiry').iniciarExpiracaoDeReservas();
+    require('./utils/notasFiscais').iniciarSincronizacaoFiscal();   // traz notas da Receita (se houver certificado)   // libera reservas paradas (se configurado)   // resumo mensal para a direção (se configurado)
     // Fotos citadas no cadastro que sumiram do disco voltam da cópia do backup
     // Fotos citadas que sumiram: primeiro do backup; depois, das pastas de versões antigas do programa
     fotosProdutos.recuperarDoBackup(require('./utils/autoBackup').PASTA)
@@ -131,6 +149,9 @@ app.use(errorHandler);
             // A porta antiga continua respondendo, mas manda para o endereço seguro
             const http = require('http');
             http.createServer((req, res) => {
+                // O celular ainda não confia no certificado: estas duas páginas precisam abrir em http://
+                if (req.url === '/instalar-certificado') return certificados.paginaInstalacao(req, res);
+                if (req.url === '/cab-ca.crt') return certificados.baixarAutoridade(req, res);
                 const host = String(req.headers.host || '').replace(/:\d+$/, '');
                 res.writeHead(301, { Location: `https://${host}${HTTPS_PORT === 443 ? '' : `:${HTTPS_PORT}`}${req.url}` });
                 res.end();

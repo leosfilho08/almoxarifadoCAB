@@ -1,4 +1,7 @@
 /** Conferência da importação de XML: vínculo de produtos, unidade sugerida e duplicados. */
+import { consumoVazio, marcarTodos, erroConsumo, consumoParaEnviar, qtdConsumo } from '../../lib/consumoDireto';
+import { ConsumoDiretoPanel, DestinoSelect } from '../../components/ConsumoDiretoPanel';
+import type { ConsumoDireto } from '../../types';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
@@ -27,6 +30,8 @@ import { QuickProductForm } from './QuickProductForm';
 import { BulkAddModal } from './BulkAddModal';
 import { ProductEntryForm } from './EntryForm';
 import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
+import { StorageLocationSelect } from '../../components/StorageLocationSelect';
+import { AliasEditor } from '../../components/AliasEditor';
 
 export interface InconsistencyReportModalProps {
     isOpen: boolean;
@@ -43,9 +48,12 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
     const [localItems, setLocalItems] = useState<any[]>([]);
     const [supplierData, setSupplierData] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const { sectors } = useData();
+    const [consumo, setConsumo] = useState<ConsumoDireto>(consumoVazio());
 
     useEffect(() => {
         if (importData) {
+            setConsumo(consumoVazio());
             setLocalItems(importData.items.map((item: any) => ({
                 ...item,
                 // Garantir que temos os campos necessários para correção
@@ -55,7 +63,10 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                 newProductFractionUnit: item.xmlData?.suggestedFractionUnit || '',
                 newProductUnitsPerPack: item.xmlData?.suggestedUnitsPerPack || 1,
                 useFraction: !!item.xmlData?.suggestedFractionUnit,
-                action: item.status === 'matched' ? 'use_existing' : 'create_new'
+                // apelidos: o servidor já sugeriu (dicionário, aprendidos, produtos parecidos); o administrador aceita ou digita
+                aliases: [] as string[],
+                action: item.status === 'matched' ? 'use_existing' : 'create_new',
+                destino: 'estoque' as 'estoque' | 'consumo'
             })));
             setSupplierData(importData.supplier);
         }
@@ -91,6 +102,8 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
     });
 
     const handleConfirm = async () => {
+        const faltaSetor = erroConsumo(localItems, consumo);
+        if (faltaSetor) { toast.error(faltaSetor); return; }
         setIsSaving(true);
         try {
             const finalData = {
@@ -99,7 +112,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                     id: supplierData.matchedId,
                     // novo: dados completos; reconhecido pelo nome: só o necessário para gravar o CNPJ e o nome fantasia
                     data: supplierData.status === 'new' ? supplierData.info
-                        : { cnpj: supplierData.info?.cnpj, tradeName: supplierData.info?.tradeName }
+                        : { cnpj: supplierData.info?.cnpj, tradeName: supplierData.info?.tradeName, address: supplierData.info?.address }
                 },
                 items: localItems.map(item => ({
                     productId: item.action === 'use_existing' ? item.selectedProductId : null,
@@ -109,10 +122,15 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                         unit: item.xmlData.unit,
                         fractionUnit: item.useFraction ? item.newProductFractionUnit : '',
                         unitsPerPack: item.useFraction ? item.newProductUnitsPerPack : 1,
+                        aliases: item.aliases || [],
                     } : null,
+                    addAliases: item.action === 'use_existing' ? (item.aliases || []) : undefined,
                     quantity: item.xmlData.quantity,
-                    price: item.xmlData.price
+                    price: item.xmlData.price,
+                    storageLocationId: item.destino === 'consumo' ? undefined : (item.storageLocationId || undefined),
+                    ...(item.destino === 'consumo' ? { destino: 'consumo' } : {}),
                 })),
+                ...(consumoParaEnviar(localItems, consumo) ? { consumo: consumoParaEnviar(localItems, consumo) } : {}),
                 notes: `Importação automática da NF #${importData.invoice.number}`
             };
             await onFinalize(finalData);
@@ -156,6 +174,10 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                     </div>
                 </div>
 
+                <ConsumoDiretoPanel total={localItems.length} quantos={qtdConsumo(localItems)} consumo={consumo} onChange={setConsumo}
+                    onMarcarTodos={(d) => setLocalItems(marcarTodos(localItems, d))} sectors={sectors}
+                    dataEntrada={String(importData.invoice.issueDate || '').slice(0, 10)} />
+
                 {/* Lista de Itens com Inconsistências */}
                 <div className="space-y-4">
                     <h3 className="font-bold text-gray-800 flex items-center gap-2">
@@ -165,22 +187,22 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                     <div className="border rounded-xl overflow-hidden divide-y">
                         {localItems.map((item, idx) => (
                             <div key={idx} className={`p-4 ${item.status === 'unmatched' ? 'bg-amber-50/30' : 'bg-white'}`}>
-                                <div className="flex flex-col lg:flex-row gap-4 items-start">
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-mono text-gray-400">#{item.xmlData.xmlCode}</span>
-                                            <h5 className="font-bold text-gray-900 truncate">{item.xmlData.name}</h5>
+                                <div className="flex flex-col gap-3">
+                                    <div className="min-w-0">
+                                        <div className="flex items-start gap-2">
+                                            <span className="mt-0.5 shrink-0 text-xs font-mono text-gray-400">#{item.xmlData.xmlCode}</span>
+                                            <h5 className="min-w-0 break-words text-[15px] font-bold leading-snug text-gray-900">{item.xmlData.name}</h5>
                                         </div>
-                                        <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                             <span>Qtd: <strong>{item.xmlData.quantity}</strong></span>
                                             <span>Preço: <strong>{item.xmlData.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></span>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                                    <div className="grid grid-cols-1 gap-3 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
                                         <div className="flex flex-col gap-1">
                                             <label className="text-[10px] font-bold text-gray-400 uppercase">Ação</label>
-                                            <div className="flex bg-gray-100 p-1 rounded-lg">
+                                            <div className="flex flex-nowrap whitespace-nowrap bg-gray-100 p-1 rounded-lg">
                                                 <button 
                                                     onClick={() => handleItemActionChange(idx, 'use_existing')}
                                                     className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${item.action === 'use_existing' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-500'}`}
@@ -197,7 +219,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                                         </div>
 
                                         {item.action === 'use_existing' ? (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
+                                            <div className="flex min-w-0 flex-col gap-1">
                                                 <label className="text-[10px] font-bold text-gray-400 uppercase">Selecionar Produto</label>
                                                 <SearchSelect
                                                     value={item.selectedProductId}
@@ -206,7 +228,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                                                         value: p.id,
                                                         label: p.name,
                                                         description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`,
-                                                        keywords: `${p.description || ''} ${p.barcode || ''}`,
+                                                        keywords: `${p.description || ''} ${(p.aliases || []).join(' ')} ${p.barcode || ''}`,
                                                     }))}
                                                     placeholder="Selecione um produto..."
                                                     searchPlaceholder="Buscar por nome, descrição ou código de barras..."
@@ -214,7 +236,7 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                                                 />
                                             </div>
                                         ) : (
-                                            <div className="flex flex-col gap-1 flex-1 sm:w-64">
+                                            <div className="flex min-w-0 flex-col gap-1">
                                                 <label className="text-[10px] font-bold text-gray-400 uppercase">Atribuir Categoria</label>
                                                 <SearchSelect
                                                     value={item.newProductCategory}
@@ -239,23 +261,39 @@ export const InconsistencyReportModal: React.FC<InconsistencyReportModalProps> =
                                                         </span>
                                                     </label>
                                                 )}
-                                                {item.xmlData?.name && (
-                                                    <div className="mt-2">
-                                                        <SimilarProductsWarning
-                                                            name={item.xmlData.name}
-                                                            products={allProducts}
-                                                            onUseExisting={(p) => {
-                                                                const novos = [...localItems];
-                                                                novos[idx].action = 'use_existing';
-                                                                novos[idx].selectedProductId = p.id;
-                                                                setLocalItems(novos);
-                                                            }}
-                                                        />
-                                                    </div>
-                                                )}
                                             </div>
                                         )}
                                     </div>
+                                    <div className="md:max-w-xl">
+                                        <AliasEditor compact
+                                            label={item.action === 'use_existing' ? 'Apelidos a acrescentar neste produto' : 'Apelidos do novo produto'}
+                                            name={item.action === 'use_existing' ? (allProducts.find((p) => p.id === item.selectedProductId)?.name || item.xmlData?.name || '') : (item.xmlData?.name || '')}
+                                            value={item.aliases || []}
+                                            sugestoes={(item.suggestedAliases || []).filter((s: any) => !(allProducts.find((p) => p.id === item.selectedProductId)?.aliases || []).some((a) => a.toLowerCase() === s.alias.toLowerCase()))}
+                                            onChange={(v) => { const novos = [...localItems]; novos[idx].aliases = v; setLocalItems(novos); }} />
+                                    </div>
+                                    <div>
+                                        <label className="text-[10px] font-bold text-gray-400 uppercase">Destino do item</label>
+                                        <div><DestinoSelect compact value={item.destino} onChange={(d) => { const novos = [...localItems]; novos[idx].destino = d; setLocalItems(novos); }} /></div>
+                                    </div>
+                                    {item.destino !== 'consumo' && <div className="md:max-w-sm">
+                                        <label className="text-[10px] font-bold text-gray-400 uppercase">Onde guardar (opcional)</label>
+                                        <StorageLocationSelect
+                                            value={item.storageLocationId ?? (item.action === 'use_existing' ? allProducts.find((p) => p.id === item.selectedProductId)?.storageLocation || '' : '')}
+                                            onChange={(id) => { const novos = [...localItems]; novos[idx].storageLocationId = id; setLocalItems(novos); }} />
+                                    </div>}
+                                    {item.action === 'create_new' && item.xmlData?.name && (
+                                        <SimilarProductsWarning
+                                            name={item.xmlData.name}
+                                            products={allProducts}
+                                            onUseExisting={(p) => {
+                                                const novos = [...localItems];
+                                                novos[idx].action = 'use_existing';
+                                                novos[idx].selectedProductId = p.id;
+                                                setLocalItems(novos);
+                                            }}
+                                        />
+                                    )}
                                 </div>
                             </div>
                         ))}

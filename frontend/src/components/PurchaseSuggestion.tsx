@@ -7,10 +7,13 @@ import { Badge } from './ui/Badge';
 import { EmptyState, Segmented, Spinner, StatCard, useDebounced } from './ui/Common';
 import { IconDownload, IconPrint, IconAlert, IconCart, IconBox, IconTruck, IconSearch, IconChevronDown } from './ui/Icons';
 import { Pagination, usePagination } from './ui/Pagination';
-import { getPurchaseSuggestion } from '../lib/api';
+import { getPurchaseSuggestion, createPurchaseOrder } from '../lib/api';
+import { useConfirm } from './ui/ConfirmProvider';
 import { brl, dateBR, normalize } from '../lib/format';
 import { printReport, downloadXLSX, htmlTable, escapeHtml } from '../lib/print';
 import { cn } from './ui/cn';
+import { RoteiroCompras } from './RoteiroCompras';
+import { SolicitacoesNaLista } from './SolicitacoesNaLista';
 
 type Visao = 'lista' | 'fornecedor';
 type Filtro = 'precisa' | 'todos' | 'marcados';
@@ -26,7 +29,8 @@ type Filtro = 'precisa' | 'todos' | 'marcados';
 export const PurchaseSuggestion: React.FC = () => {
     const [dias, setDias] = useState(30);
     const [janela, setJanela] = useState(90);
-    const [limite, setLimite] = useState(() => Number(localStorage.getItem('gap-low-stock')) || 20);
+    const [prazo, setPrazo] = useState(15);
+    const [limite, setLimite] = useState(0);   // opcional: 0 = só entra quem tem mínimo próprio ou consumo
     const [dados, setDados] = useState<any>(null);
     const [carregando, setCarregando] = useState(true);
     const [visao, setVisao] = useState<Visao>('lista');
@@ -37,11 +41,13 @@ export const PurchaseSuggestion: React.FC = () => {
     const [escolha, setEscolha] = useState<Record<string, string>>({});
     const [abertos, setAbertos] = useState<Set<string>>(new Set());
     const q = useDebounced(normalize(busca), 200);
+    const confirmar = useConfirm();
+    const [gerando, setGerando] = useState(false);
 
     const carregar = () => {
         setCarregando(true);
         // todos=1: traz o catálogo inteiro, para a busca encontrar qualquer produto
-        getPurchaseSuggestion({ dias, janela, limite, todos: true })
+        getPurchaseSuggestion({ dias, janela, limite, prazo, todos: true })
             .then((r: any) => {
                 setDados(r);
                 // nada vem marcado: com centenas de itens, quem compra escolhe o que entra
@@ -73,7 +79,7 @@ export const PurchaseSuggestion: React.FC = () => {
         if (filtro === 'precisa') base = base.filter((l: any) => l.precisaRepor || marcados.has(l.productId));
         else if (filtro === 'marcados') base = base.filter((l: any) => marcados.has(l.productId));
         if (!q) return base;
-        return base.filter((l: any) => normalize(`${l.name} ${l.category} ${l.description || ''} ${l.barcode || ''}`).includes(q));
+        return base.filter((l: any) => normalize(`${l.name} ${l.category} ${l.description || ''} ${(l.aliases || []).join(' ')} ${l.barcode || ''}`).includes(q));
     }, [dados, filtro, q, marcados]);
     const pg = usePagination(visiveis, 25, `${filtro}|${q}`);
 
@@ -118,6 +124,31 @@ export const PurchaseSuggestion: React.FC = () => {
             `Lista de compras — ${selecionadas.length} item(ns)`);
     };
 
+    /** Um rascunho de pedido de compra por fornecedor escolhido; itens sem fornecedor ficam para cotar. */
+    const gerarPedidos = async () => {
+        if (!selecionadas.length) { toast.error('Marque ao menos um item.'); return; }
+        const grupos = compraPorFornecedor.filter((g) => g.supplierId !== 'sem');
+        const semForn = compraPorFornecedor.find((g) => g.supplierId === 'sem');
+        if (!grupos.length) { toast.error('Nenhum item marcado tem fornecedor. Itens nunca comprados precisam de cotação antes.'); return; }
+        const ok = await confirmar({
+            title: 'Gerar pedidos de compra', confirmLabel: 'Gerar rascunhos', danger: false,
+            message: <>Serão criados <b>{grupos.length} rascunho(s)</b>, um por fornecedor: {grupos.map((g) => `${g.nome} (${g.itens.length})`).join(', ')}.
+                {semForn ? <> <b>{semForn.itens.length} item(ns) sem fornecedor</b> ficam de fora, para cotar.</> : null}</>,
+        });
+        if (!ok) return;
+        setGerando(true);
+        try {
+            for (const g of grupos) {
+                await createPurchaseOrder({
+                    supplierId: g.supplierId,
+                    items: g.itens.filter((l: any) => qtd(l) > 0).map((l: any) => ({ productId: l.productId, quantity: qtd(l), price: precoDe(l) })),
+                });
+            }
+            toast.success(`${grupos.length} rascunho(s) criado(s). Veja em Almoxarifado › Pedidos de compra.`);
+            setMarcados(new Set());
+        } catch (e: any) { toast.error(e.message); } finally { setGerando(false); }
+    };
+
     const imprimir = () => {
         if (!selecionadas.length) { toast.error('Marque ao menos um item.'); return; }
         if (visao === 'lista') {
@@ -131,7 +162,7 @@ export const PurchaseSuggestion: React.FC = () => {
             + htmlTable(['Produto', 'Unid.', 'Comprar', 'Último preço', 'Valor', 'Última compra'],
                 g.itens.map((l: any) => {
                     const f = (l.fornecedores || []).find((x: any) => x.supplierId === escolha[l.productId]);
-                    return [l.name, l.unit, qtd(l), f ? brl(f.ultimoPreco) : '—', brl(qtd(l) * precoDe(l)), f ? dateBR(f.ultimaCompra) : '—'];
+                    return [l.name, l.unit, qtd(l), f ? brl(f.ultimoPreco) : '—', brl(qtd(l) * precoDe(l)), f ? dateBR(f.ultimaCompra, { timeZone: 'UTC' }) : '—'];
                 }), { align: ['l', 'c', 'r', 'r', 'r', 'c'] })).join('');
         printReport('Compras por fornecedor', `${selecionadas.length} item(ns) em ${compraPorFornecedor.length} fornecedor(es) · total ${brl(totalSelecionado)}`,
             [], [], { before: blocos, landscape: false });
@@ -146,25 +177,32 @@ export const PurchaseSuggestion: React.FC = () => {
         <div className="space-y-5">
             <Card className="p-4 space-y-3">
                 <p className="text-sm text-gray-600">
-                    Produtos que chegaram ao <b>estoque mínimo</b>, e quanto comprar para alcançar o <b>estoque ideal</b> (definidos no cadastro de cada produto).
-                    Use a <b>busca</b> para incluir qualquer outro produto na compra, mesmo que ainda não tenha chegado ao mínimo.
+                    Entram na lista os produtos com <b>estoque mínimo cadastrado</b> que chegaram nele e os que <b>vão acabar antes da compra chegar</b> (consumo × prazo de reposição).
+                    Produto sem mínimo e sem consumo no período não entra{dados?.semMovimento ? ` (${dados.semMovimento} item(ns) assim ficam de fora)` : ''}.
+                    Use a <b>busca</b> para incluir qualquer outro produto na compra.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                    <Input label="Prazo de reposição (dias)" type="number" min="1" max="180" value={prazo} onChange={(e) => setPrazo(Number(e.target.value) || 15)}
+                        hint="Quanto a compra demora a chegar" />
                     <Input label="Cobrir quantos dias" type="number" min="1" max="365" value={dias} onChange={(e) => setDias(Number(e.target.value) || 30)}
                         hint="Só para itens sem estoque ideal" />
                     <Input label="Consumo dos últimos (dias)" type="number" min="7" max="365" value={janela} onChange={(e) => setJanela(Number(e.target.value) || 90)} />
-                    <Input label="Mínimo geral" type="number" min="0" value={limite} onChange={(e) => setLimite(Number(e.target.value) || 0)}
-                        hint="Para itens sem mínimo próprio" />
+                    <Input label="Mínimo geral (opcional)" type="number" min="0" value={limite} onChange={(e) => setLimite(Number(e.target.value) || 0)}
+                        hint="0 = desligado (recomendado)" />
                     <Button onClick={carregar} loading={carregando}>Calcular</Button>
                 </div>
             </Card>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <StatCard title="Itens marcados" value={`${selecionadas.length}`} description={`${dados.totalPrecisando} no estoque mínimo · ${dados.totalItens} no catálogo`} icon={<IconCart />} tone="amber" />
+                <StatCard title="Itens marcados" value={`${selecionadas.length}`} description={`${dados.totalPrecisando} a repor · ${dados.totalItens} no catálogo`} icon={<IconCart />} tone="amber" />
                 <StatCard title="Urgentes" value={dados.linhas.filter((l: any) => l.urgente).length} description="Zerados ou acabam em menos de 7 dias" icon={<IconAlert />} tone="rose" />
                 <StatCard title="Valor da compra" value={brl(totalSelecionado)} description={`${compraPorFornecedor.length} fornecedor(es)`} icon={<IconBox />} tone="emerald" />
             </div>
 
+            <SolicitacoesNaLista linhas={dados.linhas} marcados={marcados}
+                onIncluir={(productId, quantidade) => { setMarcados((p) => new Set(p).add(productId)); setQuantidades((q) => ({ ...q, [productId]: quantidade })); setFiltro('marcados'); }} />
+
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <Card>
                 <CardHeader title="O que comprar"
                     subtitle={dados.semFornecedor?.length ? `${dados.semFornecedor.length} item(ns) nunca foram comprados — precisam de cotação nova` : undefined}
@@ -172,6 +210,7 @@ export const PurchaseSuggestion: React.FC = () => {
                         <Segmented value={visao} onChange={setVisao} options={[{ value: 'lista', label: 'Lista' }, { value: 'fornecedor', label: 'Por fornecedor' }]} />
                         <Button size="sm" variant="outline" icon={<IconDownload className="h-4 w-4" />} onClick={exportarExcel}>Excel</Button>
                         <Button size="sm" variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={imprimir}>PDF</Button>
+                        <Button size="sm" icon={<IconCart className="h-4 w-4" />} loading={gerando} onClick={gerarPedidos}>Gerar pedidos de compra</Button>
                     </>} />
 
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3 border-b border-gray-100 p-4">
@@ -180,7 +219,7 @@ export const PurchaseSuggestion: React.FC = () => {
                     {visao === 'lista' && (
                         <>
                             <Segmented value={filtro} onChange={setFiltro} className="overflow-x-auto" options={[
-                                { value: 'precisa', label: `No mínimo (${dados.totalPrecisando})` },
+                                { value: 'precisa', label: `A repor (${dados.totalPrecisando})` },
                                 { value: 'todos', label: `Todos (${dados.totalItens})` },
                                 { value: 'marcados', label: `Marcados (${selecionadas.length})` },
                             ]} />
@@ -192,7 +231,7 @@ export const PurchaseSuggestion: React.FC = () => {
                 {visao === 'lista' ? (
                     !visiveis.length ? (
                         <EmptyState title={q ? 'Nenhum produto encontrado' : 'Nada para comprar agora'}
-                            description={q ? 'Tente outro termo, ou use o filtro "Todos".' : 'Nenhum produto chegou ao estoque mínimo. Use a busca para incluir algum assim mesmo.'} />
+                            description={q ? 'Tente outro termo, ou use o filtro "Todos".' : 'Nenhum produto precisa de reposição agora. Use a busca para incluir algum assim mesmo.'} />
                     ) : (
                         <>
                             <div className="overflow-x-auto">
@@ -215,7 +254,7 @@ export const PurchaseSuggestion: React.FC = () => {
                                                 <td>
                                                     <div className="flex items-center gap-2">
                                                         <div className="h-9 w-9 shrink-0 overflow-hidden rounded border border-gray-200 bg-white">{l.thumbUrl && <img src={l.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />}</div>
-                                                        <div className="min-w-0">
+                                                        <div className="min-w-[11rem]">
                                                             <p className="font-semibold text-gray-900 break-words">
                                                                 {l.name} {l.urgente && <Badge variant="danger">Urgente</Badge>}
                                                                 {!l.precisaRepor && <Badge variant="secondary">acima do mínimo</Badge>}
@@ -225,7 +264,7 @@ export const PurchaseSuggestion: React.FC = () => {
                                                     </div>
                                                 </td>
                                                 <td className="text-right whitespace-nowrap">{l.disponivel} <span className="text-xs text-gray-500">{l.unit}</span></td>
-                                                <td className="text-right">{l.estoqueMinimo}{!l.minimoProprio && <span className="block text-[10px] text-gray-400">geral</span>}</td>
+                                                <td className="text-right">{l.estoqueMinimo}{!l.minimoProprio && <span className="block text-[10px] text-gray-400">{l.motivo === 'consumo' ? 'automático' : l.motivo === 'geral' ? 'geral' : 'sem base'}</span>}</td>
                                                 <td className="text-right">{l.estoqueIdeal}{!l.idealProprio && <span className="block text-[10px] text-gray-400">calculado</span>}</td>
                                                 <td className="text-right whitespace-nowrap">{l.diasRestantes == null ? '—' : `${l.diasRestantes} d`}</td>
                                                 <td className="text-right">
@@ -301,13 +340,13 @@ export const PurchaseSuggestion: React.FC = () => {
                                                                     checked={marcado} onChange={() => { alternar(i.productId); setEscolha((e) => ({ ...e, [i.productId]: g.supplierId })); }} /></td>
                                                                 <td>
                                                                     <p className="font-semibold text-gray-900 break-words">
-                                                                        {i.nome} {i.precisaRepor && <Badge variant="warning">no mínimo</Badge>}
+                                                                        {i.nome} {i.precisaRepor && <Badge variant="warning">a repor</Badge>}
                                                                     </p>
                                                                     <p className="text-xs text-gray-500">{l?.category}</p>
                                                                 </td>
                                                                 <td className="text-right whitespace-nowrap">{i.disponivel} <span className="text-xs text-gray-500">{i.unidade}</span></td>
                                                                 <td className="text-right whitespace-nowrap">{i.quantidadeComprada} <span className="text-xs text-gray-500">em {i.compras} compra(s)</span></td>
-                                                                <td className="whitespace-nowrap text-sm">{dateBR(i.ultimaCompra)}</td>
+                                                                <td className="whitespace-nowrap text-sm">{dateBR(i.ultimaCompra, { timeZone: 'UTC' })}</td>
                                                                 <td className="text-right">{brl(i.preco)}</td>
                                                                 <td className="text-right">
                                                                     {marcado && l ? (
@@ -329,6 +368,11 @@ export const PurchaseSuggestion: React.FC = () => {
                     </div>
                 )}
             </Card>
+            <aside className="xl:sticky xl:top-20">
+                <RoteiroCompras origem={dados.origemCompras || ''} locais={dados.locais || {}}
+                    grupos={compraPorFornecedor.map((g) => ({ supplierId: g.supplierId, nome: g.nome, itens: g.itens.length, total: g.total }))} />
+            </aside>
+            </div>
         </div>
     );
 };

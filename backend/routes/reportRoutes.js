@@ -24,7 +24,8 @@ router.get('/accounting', async (req, res, next) => {
     try {
         res.json(await motor.inventarioContabil({ ...periodo(req), categoryId: categoria(req),
             mostrar: ['stock', 'zero', 'moved', 'all'].includes(req.query.show) ? req.query.show : 'stock',
-            detalhamento: req.query.breakdown === 'month' ? 'month' : 'period' }));
+            detalhamento: req.query.breakdown === 'month' ? 'month' : 'period',
+            notaFiscal: ['com', 'sem'].includes(req.query.invoice) ? req.query.invoice : 'all' }));
     } catch (e) { if (e.statusCode) return res.status(e.statusCode).json({ message: e.message }); next(e); }
 });
 router.get('/kardex', async (req, res, next) => {
@@ -76,12 +77,19 @@ router.put('/depreciation-rules', requirePermission(PERMISSIONS.PATRIMONY_WRITE)
 router.get('/purchase-suggestion', async (req, res, next) => {
     try {
         const { sugerirCompras } = require('../utils/purchaseSuggestion');
-        res.json(await sugerirCompras({
+        const [{ lerConfiguracoes }, Supplier] = [require('../utils/settings'), require('../models/Supplier')];
+        const [cfg, locais] = await Promise.all([lerConfiguracoes(), Supplier.find({}).select('name tradeName address latitude longitude phone').lean()]);
+        const r = await sugerirCompras({
             diasCobertura: Math.min(365, Math.max(1, Number(req.query.dias) || 30)),
             janelaDias: Math.min(365, Math.max(7, Number(req.query.janela) || 90)),
-            limiteGeral: Math.max(0, Number(req.query.limite) || 20),
+            limiteGeral: Math.max(0, Number(req.query.limite) || 0),
+            prazoDias: Math.min(180, Math.max(1, Number(req.query.prazo) || 15)),
             incluirTodos: req.query.todos === '1',
-        }));
+        });
+        // Roteiro de compras: de onde o comprador sai e onde fica cada loja
+        r.origemCompras = cfg.origemCompras;
+        r.locais = Object.fromEntries(locais.map((f) => [String(f._id), { address: f.address || '', latitude: f.latitude ?? null, longitude: f.longitude ?? null, phone: f.phone || '' }]));
+        res.json(r);
     } catch (e) { next(e); }
 });
 

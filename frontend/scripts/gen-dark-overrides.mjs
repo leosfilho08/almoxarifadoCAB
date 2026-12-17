@@ -66,6 +66,9 @@ for (const [token, m] of tokens) {
 const extra = [
     '.dark .hover\\:bg-white:hover{background-color:rgb(var(--gray-100))}',
     '.dark .bg-white\\/50,.dark .bg-white\\/60,.dark .bg-white\\/80,.dark .bg-white\\/90{background-color:rgb(var(--surface) / .92)}',
+    '.dark .\\!bg-white{background-color:rgb(var(--surface)) !important}',
+    '.dark .hover\\:\\!bg-slate-50:hover{background-color:rgb(var(--gray-100)) !important}',
+    '.dark .bg-white\\/70,.dark .bg-white\\/75,.dark .bg-white\\/95{background-color:rgb(var(--surface) / .85)}',
     '.dark .bg-white\\/5{background-color:rgb(255 255 255 / .04)}',
     '.dark .to-white{--tw-gradient-to:rgb(var(--surface)) var(--tw-gradient-to-position)}',
     '.dark .from-white{--tw-gradient-from:rgb(var(--surface)) var(--tw-gradient-from-position);--tw-gradient-to:transparent var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}',

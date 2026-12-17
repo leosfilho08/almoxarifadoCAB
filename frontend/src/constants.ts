@@ -36,4 +36,4 @@ export const UNITS_OF_MEASURE: string[] = [
 export const unidadesComAtual = (atual?: string) => (atual && !UNITS_OF_MEASURE.includes(atual) ? [atual, ...UNITS_OF_MEASURE] : UNITS_OF_MEASURE);
 
 // Sugestões de unidade fracionada (retirada parcial de uma embalagem)
-export const FRACTION_UNITS: string[] = ['Folha', 'Unidade', 'Metro', 'Litro', 'Mililitro', 'Grama', 'Rolo', 'Peça', 'Envelope', 'Saco'];
+export const FRACTION_UNITS: string[] = ['Unidade', 'Folha', 'Metro', 'Centímetro', 'Litro', 'Mililitro', 'Grama', 'Quilo', 'Peça', 'Par', 'Rolo', 'Envelope', 'Saco'];

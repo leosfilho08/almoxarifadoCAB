@@ -252,7 +252,8 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 
 ### Pedido por QR Code do setor (sem senha) — etapa 1 do novo fluxo
 Para que todos participem sem precisar de login:
-1. Em *Almoxarifado → Setores*, confira a faixa que mostra o endereço do QR (verde = acessível na rede; vermelha = ainda aponta para “localhost” e o cartaz não abriria no celular), clique em **Cartaz com QR** e imprima em A4; fixe o cartaz no setor. Cada setor tem o seu código próprio.
+1. Em *Almoxarifado → Setores*, confira a faixa que mostra o endereço do QR (verde = acessível na rede; vermelha = ainda aponta para “localhost” e o cartaz não abriria no celular), clique em **Cartaz com QR** e imprima: sai em **A5, com timbrado do colégio** e um aviso em vermelho com os dias de retirada (segundas e quintas-feiras); fixe o cartaz no setor. Cada setor tem o seu código próprio.
+   Para imprimir **todos de uma vez**, use **Imprimir todos os cartazes**: escolha os setores, as cópias e **1, 2 ou 4 por folha** (1 = A5; 2 = A4 deitada com dois A5; 4 = A4 em pé com cartazes reduzidos, com linha de corte). Setores sem código ficam de fora e são avisados na janela.
 2. Quem precisa de material aponta a câmera, escolhe os itens, escreve **nome e sobrenome** e envia — **sem senha e sem instalar nada** (funciona na rede do colégio).
 3. O pedido entra como **Pendente**, marcado como **“Via QR do setor”**, com nome e contato de quem pediu, e segue o fluxo normal de aprovação.
 4. Quem pediu recebe um **número de protocolo** na tela.
@@ -304,8 +305,18 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 * Pedido pelo QR e o seletor de produtos mostram só o **disponível** (físico − reservado).
 * Nos relatórios, a saída conta **na data da entrega**. Pedidos autorizados antes desta versão já tinham tido baixa na aprovação e foram marcados assim automaticamente (não são descontados de novo).
 
-### HTTPS (opcional)
-Com `HTTPS_CERT` e `HTTPS_KEY` no `backend/.env` (arquivos `.pem`), o sistema responde em `https://` na porta `HTTPS_PORT` (padrão 443), a porta antiga redireciona e os QR Codes novos passam a usar `https://`. Para a rede interna, a forma mais simples de gerar um certificado aceito pelos navegadores é o **mkcert** (instale a autoridade dele nos computadores e celulares da escola). Certificado autoassinado também funciona, mas mostra aviso no navegador.
+### HTTPS, câmera ao vivo e aplicativo no celular
+O navegador só deixa usar a **câmera ao vivo** (ler código de barras e QR Code) e **instalar o sistema como aplicativo** em endereço seguro (`https://`). Para ligar isso na rede da escola:
+
+1. No servidor, dê duplo clique em **GERAR-CERTIFICADO.bat** (Linux: `./gerar-certificado.sh`). Ele cria a *autoridade local do colégio* e o certificado do servidor com os IPs da rede, e liga o HTTPS no `gap.env` (porta **3443**). Se o IP do servidor mudar, rode de novo: a autoridade é reaproveitada e os celulares **não** precisam reinstalar nada. Para incluir outro endereço: `GERAR-CERTIFICADO.bat 192.168.1.50 almoxarifado`.
+2. Reinicie o sistema (INICIAR) e libere a porta 3443 no firewall se necessário (o DIAGNOSTICO-REDE ajuda).
+3. **Em cada celular/computador, uma única vez:** abra `http://IP-DO-SERVIDOR:4000/instalar-certificado` e siga o passo a passo (Android, iPhone, Windows). Sem isso o navegador mostra aviso de site não seguro.
+4. Abra sempre `https://IP-DO-SERVIDOR:3443`. A porta antiga passa a redirecionar para ela e os QR Codes novos já saem com o endereço seguro. Os QR Codes **já impressos** apontam para o endereço antigo, mas funcionam pelo redirecionamento.
+5. No celular, use **Adicionar à tela inicial** (Android: *Instalar aplicativo*) para abrir o GAP como aplicativo.
+
+**Onde a câmera funciona:** Produtos (ícone da câmera ao lado da busca: lê o código de barras e filtra), Inventário (botão **Câmera** ao lado do campo de código de barras) e Entradas, no cupom fiscal (botão **Câmera** lê o QR Code do cupom e preenche a chave). A leitura usa a do navegador quando existe e, quando não existe (iPhone), uma biblioteca de apoio carregada só na hora. Em endereço sem HTTPS, o botão mostra um aviso explicando o que fazer; **Foto do QR** e leitor USB continuam funcionando.
+
+Quem já usa certificado próprio (por exemplo do `mkcert`) pode continuar: basta `HTTPS_CERT`, `HTTPS_KEY` e `HTTPS_PORT` no `gap.env`.
 
 ### Verificação antes de atualizar
 `VERIFICAR.bat` (Windows) ou `./verificar.sh` (Linux) roda tudo: **76 testes do servidor**, checagem de tipos, **25 testes da interface** e a compilação. Só atualize o servidor se terminar com “Tudo certo”. No GitHub, o mesmo roda sozinho a cada envio (aba *Actions*), com aviso por e-mail se algo quebrar.
@@ -459,7 +470,7 @@ Botão em *Produtos*: lista todas as unidades em uso (com quantidade de produtos
 ### Fotos dos produtos
 No cadastro do produto: **Tirar foto** (câmera do celular), **Enviar arquivo**, **Buscar pelo código de barras** e **Excluir foto**.
 
-* **Regras:** JPG, PNG, WebP ou foto do celular; até **10 MB**; mínimo **300 × 300 px**. Fora disso, aparece a mensagem com o motivo.
+* **Regras:** JPG, PNG, WebP ou foto do celular; até **40 MB** (fotos grandes são reduzidas ao abrir, então não travam celulares simples); mínimo **300 × 300 px**. Fora disso, aparece a mensagem com o motivo.
 * **Preparo automático, no próprio navegador** (o envio fica leve mesmo em Wi-Fi fraco): gira conforme a posição do celular, deixa **quadrada sem cortar o produto** (fundo branco; ou *Aproximar*), gera **600 × 600 px** e miniatura de **200 × 200 px** em WebP (~50 KB) e **remove os dados ocultos** (localização, modelo do aparelho, data).
 * **Busca pelo código de barras:** consulta a base aberta **Open Food Facts** (boa para limpeza, copa e higiene) e, se houver `COSMOS_TOKEN` no `.env`, a base brasileira **Cosmos/Bluesoft** (cadastro gratuito). Só **sugere**: quem cadastra confere e confirma. Requer internet no servidor; o resto funciona sem.
 * **Onde aparece:** miniatura na lista de produtos (com o filtro *Só sem foto*), no pedido com login, no pedido pelo QR e na ficha aberta pela etiqueta.
@@ -504,6 +515,254 @@ Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora
 * Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
 * **Começar na etiqueta nº** reaproveita folhas já usadas; **Calibrar impressora** corrige deslocamentos (fica salvo); **Contorno para recorte** para imprimir em papel comum.
 * O tamanho da letra se ajusta sozinho ao espaço, sem cortar palavras.
+
+### Notas fiscais, mesclagem e retirada fracionada
+* **Produtos → filtro "Nota fiscal"**: *Com nota* / *Sem nota* mostra quais itens têm (ou não) nota fiscal de entrada vinculada; itens sem nota ganham o selo **SEM NOTA** e o Excel exportado traz a coluna "Notas fiscais".
+* **Relatórios → Inventário contábil → "Nota fiscal"**: *Todos*, *Somente com nota fiscal vinculada* ou *Somente sem nota*. O relatório ganha a coluna **Notas fiscais** com os números das notas que citam o item (todas, da mais recente para a mais antiga, no PDF e no Excel).
+* **Mesclar produtos semelhantes**: ao editar um produto, o aviso "Já existem produtos parecidos" tem o botão **Mesclar**. Você escolhe qual cadastro permanece; o estoque soma e **todas as notas fiscais, pedidos e contagens dos dois passam para o que fica**. O outro sai do catálogo. Só mescla itens com a mesma unidade e não funciona durante uma contagem de inventário aberta. Não pode ser desfeito.
+* **Retirada fracionada genérica**: vale para qualquer produto — folhas de um pacote, metros de um rolo, gramas de um quilo, unidades de uma caixa. Informe "1 [unidade] = N [subunidade]" (nome livre; botões de atalho e sugestão automática para Quilo, Litro, Metro, Resma, Caixa...).
+
+### Pedidos a entregar
+Na tela **Pedidos** a aba **A entregar** mostra os pedidos já autorizados e com estoque reservado, mas ainda sem recebimento confirmado (balcão, QR ou assinatura). Nela aparece a **lista de separação**: os produtos de todos esses pedidos somados (por unidade), com setores e botão **Imprimir lista de separação**. Dá para filtrar por setor e buscar. Pedidos antigos (baixa na aprovação, sem recibo digital) não entram, para não encher a lista.
+
+### Lista de compras sem ruído e pedidos de compra
+**Quem entra na lista de compras (Relatórios › Lista de compras):** produto com *estoque mínimo cadastrado* que chegou nele, ou produto que *vai acabar antes da compra chegar* (consumo diário × **prazo de reposição**, padrão 15 dias; o mínimo "automático" aparece marcado na coluna Mínimo). Produto sem mínimo e sem consumo no período **não entra** — antes, o "mínimo geral = 20" colocava mais de mil itens parados na lista. O campo "Mínimo geral (opcional)" continua existindo, desligado (0).
+
+**Pedidos de compra (Almoxarifado › Pedidos de compra):**
+1. Na lista de compras, marque os itens e clique em **Gerar pedidos de compra**: sai um *rascunho por fornecedor* (itens sem fornecedor ficam de fora, para cotar).
+2. Abra o rascunho, ajuste quantidade, preço e previsão de entrega, imprima o **PDF** para o fornecedor e use **Marcar como enviado**.
+3. Quando a nota chegar, lance-a em **Entradas** como sempre. No pedido, a seção **Pedido × nota fiscal** lista as notas do fornecedor que casam com o pedido: **Conciliar** compara item a item (pedido, chegou, diferença, preço combinado × preço na nota). O pedido vira *Parcial* ou *Recebido* sozinho; se vierem duas notas, elas somam. Produto que veio fora do pedido e preço diferente do combinado ficam destacados. **Desfazer** desliga a nota sem mexer no estoque.
+
+A conciliação **não altera o estoque** (o estoque entra pelo lançamento da nota); ela só confere. Permissão: a mesma de lançar notas (Administrador e Almoxarife).
+
+### Entrada manual: rascunhos e preenchimento rápido
+- **Rascunhos automáticos:** ao lançar uma nota manualmente, tudo o que for preenchido é guardado sozinho (cerca de 1,5 s após cada alteração, e na hora ao sair da tela). Voltar para a lista ou trocar de menu não perde nada: em **Entradas** aparece o cartão **Rascunhos** com *Continuar* e *Excluir*. Ao salvar a nota o rascunho some; se o salvamento falhar (ex.: número de nota repetido), o rascunho continua. Os rascunhos ficam no servidor, então dá para continuar de outro computador.
+- **Preço da última compra:** com o fornecedor escolhido, ao selecionar um produto o preço vem da última compra *dele* (com a data abaixo do campo).
+- **Adição em Lote por fornecedor:** o botão azul marca de uma vez os produtos que o fornecedor já vendeu, com quantidade e preço da última compra.
+- **Barra fixa:** itens, total e conferência com o total impresso no documento ficam sempre visíveis, junto do botão Salvar.
+- **Câmera** ao lado do leitor de código de barras (precisa do acesso seguro HTTPS no celular).
+
+### Patrimônio: plaqueta permanente, categorias com ícone e "Meus bens"
+- **A plaqueta não precisa mais ser trocada quando o bem muda de lugar.** O QR Code aponta para o *número de tombamento* (`/public/patrimonio/<tombamento>`), e a ficha pública busca setor, sala e responsável **atuais** a cada leitura. O que desatualizava era o texto "Local" impresso: agora a plaqueta traz só dados permanentes (tombamento, nome, categoria com ícone, QR) e a opção *Local* vem **desligada** (se ligar, o sistema avisa que ele desatualiza). Plaquetas já impressas com QR continuam valendo.
+- **Consulta pública por categoria** (sem login): `/public/patrimonio` mostra as categorias com ícone e um campo de busca por nome ou etiqueta; a ficha do bem tem o botão *Consultar outro bem* e a categoria leva à lista da categoria.
+- **Categoria com ícone:** vem da *Classificação contábil* da planilha (Informática, Móveis, Áudio e vídeo, Climatização, Instrumentos, Esporte, Acervo, Veículos, Máquinas, Imóveis…); classificação nova cai em *Outros* até ganhar regra (`frontend/src/lib/patrimonyCategory.ts`). O ícone aparece na plaqueta, na lista de bens, na ficha pública, em *Meus bens* e no seletor de etiquetas (que ganhou filtro por categoria: imprima "todos de informática" de uma vez).
+- **Meus bens (solicitante):** em *Administração › Usuários*, marque os **setores de patrimônio** pelos quais a pessoa responde. Ela passa a ver o menu *Meus bens* (inclusive pelo celular): bens do setor com busca e filtro por categoria, botão **Movimentar** (novo setor e/ou sala + motivo) e a aba **Pedidos** com a situação de cada um (pode cancelar o que ainda está pendente).
+- **Movimentação com autorização:** o pedido do solicitante fica *Pendente* até a gestão (Patrimônio › Movimentações) autorizar; ao autorizar, o bem muda de **setor e de sala** e a ficha pública do QR já mostra o novo local. Quem gerencia o patrimônio move direto. O servidor confere o setor do usuário, não aceita origem/status vindos do cliente, impede dois pedidos pendentes do mesmo bem e barra pedido velho (bem que já mudou de setor).
+
+### Patrimônio: histórico, foto, manutenção e inventário por sala
+
+**Ficha do bem** (Patrimônio → clicar no bem; "Meus bens" → *Histórico e defeitos*): foto, linha do tempo e chamados de manutenção em um só lugar.
+
+- **Histórico unificado.** Todo caminho grava na linha do tempo, com quem fez e quando: cadastro, edição, mudança de local/responsável/situação, movimentação aprovada, importação de planilha/CSV, manutenção, conferência de inventário, foto e baixa. O registro é só de acréscimo (não é editável). A consulta pública do QR mostra uma versão resumida, sem nomes de pessoas.
+- **Foto do bem.** "Tirar foto" (câmera do celular) ou "Enviar arquivo". A imagem é reduzida no navegador e vai para a mesma pasta de fotos dos produtos, portanto entra no backup e na restauração. Aparece na lista, em "Meus bens", na consulta pública e na busca pública.
+- **Manutenção** (Patrimônio → Manutenção). Qualquer responsável de setor pode *reportar defeito*; a gestão acompanha o chamado (Aberto → Em andamento → Aguardando peça → Concluído/Cancelado) com prestador, previsão e custo. Enquanto houver chamado aberto o bem fica com situação "Manutenção"; ao concluir, volta à situação anterior. Para concluir é obrigatório descrever a solução. Há KPIs (abertos, atrasados, custo no ano e total) e exportação CSV/PDF.
+- **Inventário por sala** (Patrimônio → Inventário por sala). Escolha a sala, e bipe/leia o QR de cada plaqueta (câmera em leitura contínua, leitor USB ou digitação). O sistema separa **encontrados, faltando, fora do lugar** (cadastrado em outra sala) e **desconhecidos** (etiqueta que não existe). Ao concluir, marque quais bens achados fora do lugar passam a constar na sala; os que faltam ficam registrados como *não localizados* no histórico e todos recebem a data da última conferência. A conferência concluída não pode ser alterada e gera CSV/PDF do resultado.
+
+Rotas novas: `GET /api/patrimony/:id/history`, `POST|DELETE /api/patrimony/:id/photo`, `/api/patrimony-maintenance`, `/api/patrimony-inventories`.
+
+### Importar a "Posição final" por CSV e fotos na ficha de setor
+
+**Importar CSV** (Patrimônio → Importar CSV; modelo em *Baixar modelo*). Colunas: `Ação; Tombamento; Nome; Descrição; Quantidade; Setor; Local; Responsável; Status; Data Aquisição; Valor Unitário; Classificação; Nota Fiscal`.
+
+- **INCLUIR**: cria o bem; se o tombamento já existe, atualiza só os dados cadastrais (nome, descrição, valor, data, nota, classificação). **Local, setor, responsável e situação continuam como estão no sistema**, então reimportar a planilha não desfaz movimentações nem baixas.
+- **ATUALIZAR**: como INCLUIR, mas força local, setor, responsável e situação pelo que está na planilha (para realocar em lote).
+- **EXCLUIR**: remove o bem do tombamento informado.
+- Colunas Local/Responsável/Status em branco nunca apagam o que já existe.
+
+O arquivo `importacao_patrimonio_posicao_final.csv` (1.415 bens da aba "LEVANTAMENTO 31 12 2025") foi gerado a partir da planilha *Posição final*. Bens sem etiqueta entram como `SE-0277`, `SE-0278` e `SE-0319`; bens sem data da nota usam a data de conferência; "n/a" na nota fiscal vira vazio. O arquivo `pendencias_importacao.csv` lista o que merece conferência.
+
+**Fichas de setor com foto.** Em *Patrimônio → Fichas de setor*, o bloco **Fotos dos bens** lista os bens do local escolhido: toque em *Tirar foto* (câmera do celular) ou *Arquivo*, e use *Mostrar só os que faltam* para ir direto aos pendentes. Com **Foto de cada bem na ficha** marcado, a ficha impressa ganha a coluna *Foto* (12 itens por folha em vez de 20). A foto do ambiente continua valendo só para a impressão atual.
+
+### Localização física: armários e prateleiras (com QR Code)
+
+Cada produto pode ter **um local de armazenamento** (ex.: "Armário 7", "Prateleira B"). Para hierarquias, use o próprio nome: "Armário 7 · Prateleira B".
+
+- **Onde informar:** na entrada de nota (manual, por XML ou produto novo rápido), no cadastro do produto e, a qualquer momento, em **Etiquetas → Armários e prateleiras**. Em qualquer seletor de local dá para **cadastrar um novo na hora**.
+- **Criar o armário já com os itens:** Etiquetas → Armários e prateleiras → *Novo armário ou prateleira*. Busque, filtre por categoria, marque os itens (ou "Marcar os N da lista") e salve. Itens que estavam em outro local são movidos e a tela avisa.
+- **QR Code:** o cartão imprime um QR que abre `/public/local/<id>` — página pública (sem login) com tudo que está guardado ali e o saldo atual. O QR aponta para o local, não para uma lista fixa: mudou o conteúdo, a etiqueta continua certa. A lista e o nº de itens *impressos* no cartão não acompanham mudanças (por isso "Listar itens na etiqueta" vem desmarcado).
+- **Etiqueta de produto:** a página pública do produto mostra "Guardado em ..." com link para o armário.
+- **Lista de produtos:** mostra o local, permite filtrar por local / "sem localização", busca pelo nome do local e exporta a coluna Local no CSV.
+- **Permissões:** criar/editar/excluir locais exige a mesma permissão de gerenciar produtos (Admin e Almoxarife). Excluir um local não apaga produtos: eles só ficam sem localização.
+- **Backup:** os locais entram no backup e na restauração. Nesta versão o backup passou a incluir também coleções que faltavam (eventos, manutenções e inventários de patrimônio, ordens de compra e rascunhos de entrada).
+
+### Formulário de pedido (folha para preencher à mão + QR de consulta de estoque)
+
+Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `/formulario-pedido`).
+
+- **Para quê:** imprimir uma folha de pedido de material para professores e setores preencherem à mão (solicitante, material, quantidade, unidade) e entregarem ao almoxarifado, que lança em **Novo pedido**.
+- **Setores:** marque um ou mais setores (o nome já sai impresso) ou **Em branco** (setor escrito à mão). "Cópias de cada setor" repete a folha. A última escolha fica salva no navegador.
+- **Tamanhos (A4):** 1 por folha (18 linhas), 2 por folha (meia folha, 7 linhas) e 4 por folha (quarto de folha, 6 linhas), com linha de corte opcional.
+- **QR Code:** abre a **consulta de estoque** (`/public/estoque`), somente leitura e sem senha — mostra os produtos com saldo, busca por nome, filtro por categoria, o armário/prateleira onde estão e a opção de incluir os sem estoque. O QR **não cria pedido**. O endereço do QR segue a mesma regra das Etiquetas (pode ser alterado ali mesmo na faixa verde).
+- **Aviso de retirada:** a folha traz o texto "Retirada dos materiais: apenas às segundas e quintas-feiras" (texto único em `frontend/src/lib/pickupDays.ts`, usado também no cartaz do setor).
+- **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
+- **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
+
+### Solicitações de compra e roteiro de compras (Google Maps / Waze)
+
+**Solicitar compra** (menu *Almoxarifado › Solicitações de compra*; para o solicitante, *Solicitar compra*): qualquer usuário que pode fazer pedidos pede um item que o estoque não tem.
+Enquanto digita o nome, o sistema confere o catálogo e, se houver algo parecido, mostra **foto, nome, descrição, categoria e saldo** de cada item. A pessoa escolhe:
+
+- **"É este item — pedir reposição"**: a solicitação fica ligada ao produto cadastrado;
+- **"Nenhum deles — é um item diferente"**: grava como item novo (o servidor também exige essa confirmação: sem ela devolve 409 `ITEM_EXISTENTE`).
+
+Solicitação de usuário comum entra *Pendente*; de almoxarife/aprovador/admin já entra *Aprovada*. Quem gerencia aprova, recusa (motivo obrigatório, o solicitante vê) ou marca *Comprada*. O solicitante só vê as próprias e pode cancelar enquanto estiver pendente. As aprovadas/pendentes aparecem no topo da **Lista de compras** (Relatórios): as de produto cadastrado entram na lista com um clique.
+
+**Endereço do fornecedor**: novo campo no cadastro (com *Buscar pelo CNPJ* e *Conferir no mapa*). Ao **importar o XML** da nota o endereço do emitente (`enderEmit`) vem junto: fornecedor novo já nasce com endereço; fornecedor existente só recebe se estiver sem (nunca sobrescreve o que foi digitado). Notas por NFC-e/cupom não trazem endereço: complete uma vez no cadastro ou no próprio roteiro.
+
+**Roteiro de compras** (ao lado da *Lista de compras*, para admin e almoxarife): cada fornecedor escolhido nos itens marcados vira uma parada.
+- Saída/volta no endereço do colégio (editável em *Backup e configurações › Rotina do almoxarifado › Ponto de saída das compras*).
+- **Abrir roteiro no Google Maps** (trajeto completo colégio → lojas → colégio; acima de 9 lojas divide em trechos encadeados) e **Waze** (o Waze aceita um destino por vez: botão "ir para a próxima loja" + "já passei aqui").
+- Loja sem endereço aparece em destaque com um campo para digitar; o endereço é gravado no cadastro do fornecedor.
+- Ordem ajustável com as setas; *Copiar roteiro (WhatsApp)* e *Ver mapa aqui* (mapa embutido sem chave de API).
+- Não há cálculo de distância sem internet: a ordem inicial é a da maior compra; se o endereço da loja for digitado como coordenadas (`-8.0631, -34.8827`), a ordem inicial usa a proximidade.
+
+Testes: `backend/tests/solicitacaoCompra.test.js` (a parte "banco real" roda com `GAP_TEST_MONGO=... npm test`), `frontend/src/__tests__/roteiro.test.ts`.
+
+### Compra rápida (material que já sai para um setor ou pessoa)
+Em **Almoxarifado → Entradas**, o botão **⚡ Compra rápida** abre o mesmo formulário de entrada, no modo rápido (dá para alternar entre *Nota fiscal / cupom* e *Compra rápida* no topo). É o "uso e consumo" sem a burocracia da nota:
+* **Para quem:** o **setor é obrigatório**; a **pessoa** (escolhida entre os usuários ou digitada), o **motivo** e a **data da baixa** são opcionais.
+* **Nota e fornecedor opcionais** (campo "Tem nota ou cupom?"). Sem número, o sistema cria **CR-AAAAMMDD-001, 002…**; sem fornecedor, usa **"Compra rápida (sem fornecedor)"**, criado sozinho na primeira vez.
+* **Estoque:** todos os itens são de consumo direto: o **saldo não muda**, mas a compra entra e sai no Kardex ("Compra rápida CR-…"), nos relatórios de saídas, no consumo por setor e no gasto/orçamento do setor. O último preço de compra do produto é atualizado.
+* Na lista de entradas aparece o selo **⚡ Compra rápida**. Continua valendo o rascunho automático, e o modo é guardado nele. Editar ou excluir funciona como nas demais entradas (excluir não mexe no estoque, porque nunca entrou).
+* Itens de compra rápida não podem ser trocados para "estoque" depois. Se a compra precisar entrar no estoque, lance como entrada de nota fiscal.
+
+### Procurar nota pelo valor (faixa de valor)
+Nas telas **Notas da Receita** e **Entradas (Notas fiscais)** há os campos **Valor a partir de** e **Valor até** (em R$), para achar uma nota quando não se sabe o fornecedor nem o número. Aceita `500`, `1.234,56` ou `R$ 800,00`; preencher só um dos dois vale como "no mínimo" ou "no máximo", e o limite exato entra. Combina com os demais filtros (empresa, CNPJ, datas...), e o resumo no topo mostra quantas notas e o total do que sobrou. Nas Entradas o valor comparado é o total da nota.
+
+### Relatórios mais assertivos (revisão)
+Revisão dos números entre telas. O que estava divergindo e foi corrigido:
+* **Uso e consumo no relatório *Saídas e reposições*:** a compra para consumo direto aparecia como *reposição de estoque* e não aparecia como saída. Agora ela **não conta como reposição** e entra nas **saídas do setor**, com a NF como documento (selo "Consumo direto"). O cartão de saídas informa "N pedido(s) + N NF de consumo direto".
+* **Indicadores (gasto por setor e orçamento mensal):** o consumo direto passou a contar no gasto do setor e do mês; antes o orçamento do setor ignorava essas compras.
+* **Início × Produtos:** o "Estoque avaliado" do Início usava o último preço × só as embalagens fechadas (R$ 517,50 no teste) e a tela Produtos usava custo médio × embalagens + avulsas (R$ 547,50). Os dois usam agora **a mesma regra** (custo médio ponderado, com avulsas), igual ao Inventário contábil. O alerta de estoque baixo do Início também considera as avulsas.
+* **Consumo por setor:** agora tem **prévia na tela** (barras por setor; clique para ver os produtos de maior valor de cada um). A coluna "Quantidade" do PDF/Excel somava unidades diferentes (caixas + pacotes + folhas), o que não significa nada; foi trocada por **"Produtos diferentes"**.
+
+### Pendências sugeridas (não alteradas)
+* `npm audit`: há pacotes com avisos (multer, nodemailer, body-parser, joi, mongodb e, no navegador, `xlsx`, que ainda não tem correção). Atualizar com `npm audit fix` em ambiente de teste antes de levar ao servidor.
+
+### Visual novo, imagens de produtos e cartões
+* **Visual:** fundo com degradês suaves da cor do colégio, cabeçalho e janelas em vidro com desfoque, cartões translúcidos com um brilho leve que acompanha o mouse, transição ao trocar de tela e entrada em cascata dos cartões. Funciona nos temas claro e escuro. Quem usa *reduzir movimento* no sistema operacional (ou imprime) fica sem animações.
+* **Produtos em cartões:** em *Produtos e estoque* há o botão **Cartões / Lista** (a escolha fica salva no navegador; o padrão é Cartões). Cada cartão mostra a foto, a situação (Sem estoque / Baixo / Em estoque), a barra de nível (estoque ideal cadastrado, ou 3× o ponto de reposição), o local e as ações. Sem foto, aparece o emoji do produto sobre um fundo na cor da categoria.
+* **Emoji provisório (sem foto):** produto sem foto mostra um emoji escolhido pelo nome (☕ café, 🧻 papel higiênico, ✏️ lápis, 🖍️ pincel atômico...) e, se o nome não ajudar, pela categoria; sem pista nenhuma, as iniciais. Funciona sem internet e some sozinho quando a foto real é enviada. As regras ficam em `frontend/src/lib/emojiProduto.ts` (lista simples, fácil de ampliar). Por decisão do colégio, a busca de imagens da internet (Openverse/Wikimedia) ficou **desligada**: o código continua no projeto (`ImagensProdutosModal.tsx` e `/api/products/photo-suggestion-name`), mas não há botão na tela.
+
+### Notas da Receita: filtros e organização
+* **Filtros:** empresa (sem acento/caixa), CNPJ (com ou sem pontuação), número da nota (ignora zeros à esquerda), período de emissão (com atalhos 7 dias, 30 dias, este mês, este ano) e ordenação (mais recentes/antigas, maior/menor valor, empresa). A lista mostra o total de notas e o valor do que está filtrado.
+* **Colar o DANFE:** ao colar a chave (ou o texto do DANFE, com espaços ou o link do QR Code) a lista passa a mostrar **só aquela nota, em destaque**; se ela ainda não estiver na lista, é buscada na Receita. O botão *Mostrar todas as notas* volta à lista.
+* **Organização:** as notas aparecem agrupadas por mês, com quantidade e valor de cada mês. Notas **emitidas pelo próprio colégio** (CNPJ do certificado) saem da fila de entrada e ficam numa aba própria. É possível selecionar várias notas e **ignorar/devolver à fila em lote**.
+
+### Entradas de "uso e consumo" (compra que já saiu)
+Para registrar compras de material que **já foi usado** e nunca chegou a ficar no almoxarifado: o item entra na nota e sai na hora, só para controle. O saldo do estoque **não muda**.
+
+* **Como marcar:** na entrada manual e na conferência de **XML, cupom (QR Code) e Notas da Receita**, cada item tem o seletor **Estoque / Uso e consumo**. O botão **Marcar todos como uso e consumo** aplica a todos de uma vez (uma nota pode misturar os dois destinos).
+* **Dados pedidos:** **setor que consumiu** (obrigatório), data do consumo (padrão: a data da nota; pode ser alterada), responsável e motivo (opcionais).
+* **Kardex:** o produto mostra a linha **ENTRADA** (fornecedor, NF) e logo depois a linha **CONSUMO DIRETO** (setor); o saldo continua igual.
+* **Relatórios:** o *Consumo por setor* soma o uso e consumo ao que os pedidos retiraram (coluna "Uso e consumo (notas)"), e o *Inventário contábil* conta a saída direta. As compras continuam nos relatórios de compras e de gasto por fornecedor, pois o dinheiro foi gasto.
+* **Lista de entradas:** selo **Uso e consumo** nas notas que têm esses itens e filtro "Só notas com itens de uso e consumo".
+* Editar a nota troca o destino do item e acerta o saldo (estoque → consumo tira, consumo → estoque soma). Excluir a nota desfaz só o que entrou no estoque. O rascunho guarda o destino e o setor.
+* O preço de compra continua atualizando o último preço do produto. Itens de consumo não recebem local de guarda.
+
+### Aplicativo cliente para Windows (servidor continua no Linux)
+Para os computadores de operação que **só usam** o GAP: o servidor e o banco de dados ficam no servidor Linux da escola e o Windows recebe apenas a janela do sistema. Tudo o que for cadastrado fica no servidor, igual para todos os aparelhos.
+
+* **Gerar:** `./instalador/gerar-instalador-cliente.sh` (precisa só do `makensis`; não baixa nada) → `GAP-CAB-Aplicativo-<data>.exe` (~200 KB).
+* **Instalar:** o assistente pergunta o **endereço do servidor** (exatamente como se abre no navegador, ex.: `https://IP-DO-SERVIDOR:3443`) e, opcionalmente, instala o **certificado do colégio** baixando `http://IP-DO-SERVIDOR:4000/cab-ca.crt` do próprio servidor. Cria o atalho **GAP - Almoxarifado** (janela própria do Edge/Chrome) na área de trabalho e no menu Iniciar.
+* **Trocar o servidor depois:** Iniciar → GAP CAB → *Trocar servidor* (ou rode o instalador de novo: ele já vem com o endereço anterior).
+* **Atualizações do sistema** são feitas só no servidor Linux; o aplicativo cliente não precisa ser reinstalado.
+* Não instala Node, MongoDB, serviço nem regra de firewall. Se o computador já tinha o instalador completo (`C:\GAP`), desinstale-o antes para não ficar com dois sistemas.
+* **Não testado em Windows real** (compilado e conferido no Linux): no primeiro computador, confira o atalho, o certificado e o login.
+
+### Instalador para Windows (.exe)
+
+Para instalar em um computador do colégio sem precisar instalar Node, `npm` ou mexer em arquivos: rode **`GAP-CAB-Instalador-AAAA.MM.DD.exe`** como administrador e siga "Avançar".
+
+**O que o instalador faz**
+1. Copia o sistema para `C:\GAP` (inclui o **Node.js 22**; não precisa instalar nada separado).
+2. Cria a pasta de dados **`C:\GAP-dados`** (fotos, backups, logs, configuração). Ela fica fora do programa e **nunca é apagada** por atualização ou desinstalação.
+3. Cria a configuração com um **segredo de login exclusivo** daquele computador.
+4. Verifica o **MongoDB**: se já existir o serviço, só usa; se não existir, instala o MongoDB Community como serviço (pelo `winget` ou baixando do site oficial). Precisa de internet nessa etapa.
+5. Libera a porta **4000** (e 3000) no firewall, apenas para redes **privadas e de domínio**.
+6. Registra a tarefa **"GAP CAB"**: o servidor liga **junto com o Windows**, antes de qualquer usuário entrar, e tenta de novo sozinho se parar.
+7. Cria atalhos na Área de Trabalho e no menu Iniciar (**GAP CAB**): Abrir, Iniciar, Parar, Fazer backup agora, Restaurar backup, Pasta de dados e Desinstalar.
+
+**Janela própria:** os atalhos **GAP - Almoxarifado** (Área de Trabalho e menu Iniciar) abrem o GAP como um **aplicativo do Windows**: janela sem barra de endereço nem abas, com ícone na barra de tarefas (usa o Microsoft Edge, que já vem no Windows, ou o Chrome; sem nenhum dos dois, abre no navegador padrão). Para fixar na barra de tarefas, abra o GAP e use *botão direito no ícone → Fixar na barra de tarefas*.
+
+**Primeiro acesso:** `http://localhost:4000`, usuário `admin`, senha `admin` (o sistema pede para trocar). Nos outros aparelhos use o IP do computador, ex. `http://192.168.1.10:4000`.
+
+**Restaurar o backup do MongoDB Compass:** menu Iniciar → **GAP CAB → Restaurar backup** (mesmo roteiro do `RESTAURAR-BACKUP.bat`, já usando o Node embutido).
+
+**Atualizar:** rode o instalador novo por cima. Configuração, banco e `C:\GAP-dados` são mantidos. **Desinstalar** remove só o programa; dados e MongoDB ficam.
+
+**Aviso do Windows:** o instalador não é assinado digitalmente, então o SmartScreen pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+**Gerar o instalador** (Linux, com internet): `sudo apt install nsis` e depois `./instalador/gerar-instalador.sh`. O script monta o pacote com as dependências de produção, a interface já compilada e o `node.exe`, e cria o `.exe` na raiz do projeto.
+
+**Roteiro de teste na primeira instalação** (a compilação foi validada, mas o `.exe` ainda não foi executado em um Windows real):
+- [ ] Instala sem erro e abre `http://localhost:4000`.
+- [ ] `services.msc` mostra o serviço **MongoDB** em execução; o Agendador de Tarefas mostra **GAP CAB**.
+- [ ] Reiniciar o computador: o GAP volta sozinho (aguarde cerca de 1 minuto).
+- [ ] Outro aparelho na rede abre `http://IP-DO-COMPUTADOR:4000`.
+- [ ] **Restaurar backup** com uma pasta do Compass funciona.
+- [ ] Se algo falhar: `C:\GAP-dados\logs\servico.log`.
+
+### Itens do cupom fiscal (NFC-e) pelo QR Code
+
+Em **Entradas → Itens pelo QR Code**: leia o QR Code do cupom (câmera, foto ou colando o link). O servidor tenta abrir a página pública da SEFAZ do cupom, lê os itens e abre a **mesma conferência da importação de XML** (fornecedor pelo CNPJ, produtos por nome/apelido, apelidos sugeridos, localização). Depois é só **Finalizar e Salvar Entrada**.
+
+**Como funciona e o que esperar**
+- Diferente da NF-e, o cupom **não tem XML disponível por certificado**. O que existe é a página de consulta pública que o QR Code abre; o GAP lê o texto dessa página (padrão "Qtde. / UN / Vl. Unit. / Vl. Total").
+- Se a SEFAZ pedir captcha ou login, ficar fora do ar ou usar outro layout, o sistema diz o motivo e oferece o caminho garantido: abrir o link no navegador, **Ctrl+A, Ctrl+C**, e **colar o texto** na mesma janela.
+- Só com a **chave** (sem o link do QR Code) não dá para abrir a página sem captcha; o sistema mostra o endereço da consulta e pede o texto colado.
+- O servidor só abre endereços `.gov.br` (no máximo 3 redirecionamentos, 15 s, 1,5 MB).
+- Os itens vêm **sem NCM e sem código de barras**; confira os produtos na tela seguinte. Se a SEFAZ mostrar o cupom como cancelado, aparece um aviso.
+- **Importante**: esta leitura foi testada com páginas simuladas no layout mais comum de consulta de NFC-e; não consegui abrir a consulta real da SEFAZ-PE daqui. Se a leitura direta falhar com um cupom real, o texto colado costuma funcionar; se também não reconhecer, envie o texto da página (sem dados pessoais) para ajustarmos o leitor.
+
+### Notas fiscais direto da Receita (certificado digital)
+
+Com o certificado digital A1 (e-CNPJ, arquivo `.pfx`/`.p12`) do colégio, o GAP consulta sozinho o **Ambiente Nacional da NF-e** (serviço *Distribuição DF-e*) e traz as notas emitidas contra o CNPJ da escola. Elas aparecem em **Almoxarifado → Notas da Receita**, com três ações: **Dar entrada** (abre a mesma conferência da importação de XML), **XML** (download do arquivo original) e **Espelho** (impressão para conferência/arquivo).
+
+**Como ligar**
+1. **Administração → Backup e configurações → Notas fiscais da Receita**: escolha o `.pfx`, digite a senha e clique em *Instalar*. O sistema confere a senha, a validade e se o certificado é de CNPJ (e-CPF é recusado).
+2. Confira **UF** (padrão PE) e **Ambiente**. Faça a primeira conexão em **Homologação** (teste da Receita) e, funcionando, mude para **Produção**. Ao trocar o ambiente a leitura recomeça do zero.
+3. Clique em **Buscar notas agora**. Daí em diante a busca é automática (no máximo a cada hora).
+
+**Como funciona**
+- A Receita entrega primeiro o *resumo* (emitente, valor, data). O **XML completo só é liberado depois da "ciência da operação"**. Com *Dar ciência da operação sozinho* ligado, o sistema registra essa ciência (evento 210210 assinado com o certificado) e baixa o XML. Desligando, a nota fica com o selo "XML a liberar" e o botão **Liberar XML** faz isso nota a nota.
+- A ciência é um registro legal em nome do CNPJ. A **manifestação conclusiva** (confirmar ou desconhecer a operação) tem prazo de 180 dias e continua sendo feita pela contabilidade/portal da NF-e; o GAP não faz isso.
+- Também dá para colar a **chave de acesso** (44 números) e buscar uma nota específica.
+- Notas canceladas pelo fornecedor ficam marcadas como *Cancelada*. Ao concluir a entrada (pela tela de Notas ou pelo cadastro manual com a mesma chave) a nota passa para *Lançada* e sai da fila.
+- Limites da Receita respeitados: sem notas novas o sistema espera 1 hora; erro 656 (consumo indevido) bloqueia novas consultas por 1 hora; busca por chave limitada a 18 por hora.
+
+**Segurança**: o `.pfx` fica em `<pasta de dados>/fiscal/` com permissão restrita ao usuário do servidor e a senha é guardada cifrada (AES-256-GCM, chave derivada do `JWT_SECRET`). **Se o `JWT_SECRET` mudar, instale o certificado de novo.** O certificado nunca entra no backup; as notas baixadas entram.
+
+**Limites a conhecer**
+- O **Espelho** não é o DANFE oficial (o layout oficial é fixo da Receita); ele é montado a partir do XML para conferir a compra. O documento válido é o XML.
+- Só chegam notas **emitidas contra o CNPJ do colégio** (compras faturadas no CNPJ). Nota emitida em outro CNPJ ou em CPF não aparece.
+- **Cupom fiscal (NFC-e) não passa por esse canal**: a Receita não distribui NFC-e por certificado do destinatário. Para cupom use o botão **Itens pelo QR Code** na tela de Entradas (veja a próxima seção).
+- Se a consulta falhar com "cadeia de certificados", ligue *Não conferir a identidade do servidor da Receita* em Configurações.
+- Os testes automáticos usam uma Receita **simulada**; a primeira conexão real deve ser feita por quem tem o certificado, preferencialmente em Homologação.
+
+### Apelidos e detalhes do material
+
+- **Apelidos** ("pano de chão" para "saco alvejado"): campo no cadastro do produto, na entrada manual e na revisão da nota XML. Entram na busca de **todas** as telas (Produtos, Novo pedido, pedido por QR, consulta de estoque, etiquetas, inventário, lista de compras). Se o nome do item da nota já for um apelido cadastrado, o XML reconhece o produto sozinho.
+- **Sugestões automáticas**, em três fontes: (1) dicionário embutido de materiais de escola (limpeza, papelaria, pedagógico), (2) dicionário **aprendido**: sempre que alguém salva um produto com apelidos, o sistema guarda e passa a sugerir para itens parecidos (mesmo em outra medida: "Rodo 40 cm" ensina "Rodo 60 cm"), (3) produtos parecidos que já têm apelido. O administrador aceita com um toque, desmarca ou digita o que quiser (Enter ou vírgula). Máximo de 12 por produto.
+- **Produtos já cadastrados**: em *Produtos* há o botão **Sugerir apelidos**, que lista os produtos sem apelido que já têm sugestão. Tudo vem marcado; desmarque o que não serve e aplique.
+- **Detalhes do material** (marca, tamanho, cor, para que serve, o que vem na embalagem): campo opcional no cadastro. O solicitante vê em **Ver detalhes** no Novo pedido, no pedido por QR do setor e na consulta de estoque, junto com "Também chamado de". Na tela do pedido por QR, que antes só mostrava o nome, agora aparece também a descrição.
+- O dicionário aprendido entra no backup e na restauração (coleção "Dicionário de apelidos").
+
+### Rotina do almoxarifado: dias de retirada, consulta de estoque, avisos e bens
+
+- **Dias de retirada configuráveis** (*Administração → Backup e configurações → Rotina do almoxarifado*): marque os dias da semana (padrão: segunda e quinta). O formulário de pedido, o cartaz do setor e a consulta pública passam a dizer, por exemplo, "apenas às segundas e quintas-feiras". Os cartazes já impressos **não mudam sozinhos**: imprima de novo depois de alterar.
+- **Consulta pública de estoque (QR do formulário)** mostra só **Disponível / Pouco / Sem estoque**, calculado sobre o saldo *real*: físico menos o que está reservado em pedidos autorizados. "Pouco" vale quando restar até o ponto de reposição do produto — ou, se o produto não tiver, até o limite geral configurado (padrão 20). Nenhuma quantidade exata é exposta. A página do armário (etiqueta de local) continua mostrando quantidades, por ser de uso interno.
+- **Aviso de pedido pendente**: quem aprova ou entrega recebe no sino (com balão na tela e o número no título da aba do navegador, ex.: "(2) GAP") cada pedido novo aguardando decisão. O sino não aparece em tela de celular; no celular vale o contador de *Pedidos* no menu.
+- **Solicitantes movimentam bens do próprio setor**: em *Meus bens*, quem é responsável por um setor move o bem de sala/setor na hora; o histórico e a auditoria registram quem moveu. Só vale para bens dos setores dele. O administrador pode desligar essa opção (então o pedido fica *Pendente* para a gestão do patrimônio autorizar).
+- **Foto no celular**: o envio agora tem tempo limite de 90 s, tenta de novo uma vez se a rede cair, tem plano B quando o celular não gera a imagem e mostra o motivo em linguagem simples. Toda falha é gravada no log do servidor (`backend/logs`, linhas `[cliente]`) com o modelo do aparelho, a etapa e o tamanho da foto — se o erro voltar, procure ali.
+
+### Restaurar o backup do MongoDB Compass com segurança
+
+1. Em *Backup e configurações → Restaurar backup*, selecione os arquivos `.json` exportados pelo Compass (um por coleção) e clique em **Verificar antes**. Nada é gravado: o sistema mostra quantos registros vieram por coleção e avisa sobre `_id` repetido, referências para registros que não existem, usuário sem senha, tombamento repetido, saldo negativo e **ausência de administrador ativo** (esse último bloqueia o modo "substituir").
+2. Escolha *Mesclar* (não apaga nada) ou *Substituir* (banco novo) e clique em **Restaurar**. Ao final aparece a **conferência final**: cada coleção do banco é comparada com o que o backup trazia.
+3. Pelo terminal é igual: `npm run restore -- <pasta> --check` só confere; `npm run restore -- <pasta> --replace --yes` restaura e confere no fim.
+
+Ensaio feito: um banco de teste foi exportado no formato do Compass (`gap.<coleção>.json`, Extended JSON), restaurado em um banco novo com `--replace` e o sistema subiu nele (login, produtos, pedidos, setores, consulta pública). O ensaio usou uma cópia gerada por nós — **não** o seu backup real; rode **Verificar antes** nele primeiro.
 
 ### Tema escuro
 Ícone de lua/sol no topo, ou *menu do usuário → Aparência* (Claro, Escuro, Sistema).

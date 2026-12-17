@@ -3,10 +3,14 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
-import { parseProductEntryXML } from '../lib/api';
+import { parseProductEntryXML, listEntryDrafts, getEntryDraft, deleteEntryDraft } from '../lib/api';
+import { useConfirm } from '../components/ui/ConfirmProvider';
+import { haQuanto } from '../lib/entryDraft';
 import { SupplierPicker } from '../components/SupplierPicker';
+import { parseValorBR, dentroDaFaixa } from '../lib/format';
 import toast from 'react-hot-toast';
 import { FiscalCouponBox } from '../components/FiscalCouponBox';
+import { CouponLookupModal } from '../components/CouponLookupModal';
 import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced } from '../components/ui/Common';
@@ -38,19 +42,29 @@ const ProductEntries: React.FC = () => {
     // Substituindo isModalOpen por viewMode
     const [viewMode, setViewMode] = useState<ViewMode>('list');
     const [editingEntry, setEditingEntry] = useState<ProductEntry | undefined>(undefined);
+    const [editingDraft, setEditingDraft] = useState<any>(undefined);
+    const [drafts, setDrafts] = useState<any[]>([]);
+    const confirmar = useConfirm();
+    const carregarRascunhos = () => listEntryDrafts().then(setDrafts).catch(() => setDrafts([]));
+    // Sempre que a lista é mostrada (inclusive ao voltar do formulário), confere os rascunhos
+    useEffect(() => { if (viewMode === 'list') carregarRascunhos(); }, [viewMode]); // eslint-disable-line react-hooks/exhaustive-deps
     const [deletingEntry, setDeletingEntry] = useState<ProductEntry | null>(null);
     const [expandedEntryId, setExpandedEntryId] = useState<string | null>(null);
 
     // Estados de Filtro
     const [searchTerm, setSearchTerm] = useState('');
+    const [valorMin, setValorMin] = useState('');
+    const [valorMax, setValorMax] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [filterSupplierId, setFilterSupplierId] = useState('');
+    const [somenteConsumo, setSomenteConsumo] = useState(false);   // só notas com itens de "uso e consumo"
 
     // Estados para Importação XML
     const [isImporting, setIsImporting] = useState(false);
     const [importData, setImportData] = useState<any>(null);
     const [showImportModal, setShowImportModal] = useState(false);
+    const [showCupom, setShowCupom] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Importação em lote: fila de arquivos revisados um depois do outro
@@ -122,11 +136,12 @@ const ProductEntries: React.FC = () => {
         } else { setLote(null); setImportData(null); }
     };
 
-    const handleSave = async (entryData: Omit<ProductEntry, 'id' | 'createdAt'> | ProductEntry) => {
+    const handleSave = async (entryData: Omit<ProductEntry, 'id' | 'createdAt'> | ProductEntry): Promise<boolean> => {
         if ('id' in entryData) {
             await updateProductEntry(entryData);
         } else {
-            const isDuplicate = productEntries.some(
+            // Compra rápida sem número de nota: o servidor numera (CR-...), não há o que comparar
+            const isDuplicate = !!entryData.invoiceNumber?.trim() && productEntries.some(
                 entry =>
                     entry.invoiceNumber.trim().toLowerCase() === entryData.invoiceNumber.trim().toLowerCase() &&
                     // FIX: Safely access the `id` property of the supplierId object.
@@ -135,22 +150,41 @@ const ProductEntries: React.FC = () => {
 
             if (isDuplicate) {
                 alert('Já existe uma nota fiscal com este número para o fornecedor selecionado.');
-                return; 
+                return false;   // não salvou: o rascunho continua guardado
             }
             await addProductEntry(entryData);
         }
         // Retorna para a lista após salvar
         setViewMode('list');
         setEditingEntry(undefined);
+        setEditingDraft(undefined);
+        return true;
     };
 
     const handleConfirmDelete = async (entryId: string) => {
         await deleteProductEntry(entryId);
     };
     
-    const openAddForm = () => {
+    const [novaRapida, setNovaRapida] = useState(false);
+    const openAddForm = (rapida = false) => {
+        setNovaRapida(rapida === true);
         setEditingEntry(undefined);
+        setEditingDraft(undefined);
         setViewMode('form');
+    };
+
+    /** Continua uma nota que ficou pela metade. Busca a versão mais nova (outra pessoa pode ter mexido). */
+    const continuarRascunho = async (id: string) => {
+        try {
+            const d = await getEntryDraft(id);
+            setEditingEntry(undefined); setEditingDraft(d); setViewMode('form');
+        } catch (e: any) { toast.error(e.message); carregarRascunhos(); }
+    };
+    const excluirRascunho = async (d: any) => {
+        const nome = d.invoiceNumber ? `NF ${d.invoiceNumber}` : 'este rascunho';
+        if (!(await confirmar({ title: 'Excluir rascunho', message: `Excluir ${nome}? O que foi preenchido será perdido.`, confirmLabel: 'Excluir' }))) return;
+        await deleteEntryDraft(d.id).catch((e: any) => toast.error(e.message));
+        carregarRascunhos();
     };
     
     const openEditForm = (entry: ProductEntry) => {
@@ -161,6 +195,7 @@ const ProductEntries: React.FC = () => {
     const closeForm = () => {
         setViewMode('list');
         setEditingEntry(undefined);
+        setEditingDraft(undefined);
     };
 
     const toggleExpandEntry = (entryId: string) => {
@@ -193,6 +228,7 @@ const ProductEntries: React.FC = () => {
 
     // A busca só é aplicada depois que a digitação pausa (não trava ao digitar)
     const debouncedSearch = useDebounced(searchTerm, 250);
+    const vMin = parseValorBR(valorMin); const vMax = parseValorBR(valorMax);
     const filteredEntries = useMemo(() => {
         const searchTerm = debouncedSearch;
         return sortedEntries.filter(entry => {
@@ -213,20 +249,27 @@ const ProductEntries: React.FC = () => {
             // Filtro de Fornecedor Específico
             const matchesSupplier = !filterSupplierId || entry.supplierId?.id === filterSupplierId;
             
-            return matchesSearch && matchesStartDate && matchesEndDate && matchesSupplier;
+            const matchesConsumo = !somenteConsumo || entry.items.some(i => i.destino === 'consumo');
+
+            const total = entry.totalValue !== undefined ? entry.totalValue : entry.items.reduce((acc, item) => acc + (item.quantity * item.price), 0);
+            const matchesValor = dentroDaFaixa(total, vMin, vMax);
+
+            return matchesSearch && matchesStartDate && matchesEndDate && matchesSupplier && matchesConsumo && matchesValor;
         });
-    }, [sortedEntries, debouncedSearch, startDate, endDate, filterSupplierId]);
+    }, [sortedEntries, debouncedSearch, startDate, endDate, filterSupplierId, somenteConsumo, vMin, vMax]);
     
     const clearFilters = () => {
         setSearchTerm('');
         setStartDate('');
         setEndDate('');
         setFilterSupplierId('');
+        setSomenteConsumo(false);
+        setValorMin(''); setValorMax('');
     };
 
     // Paginação: 20 notas por vez (a lista fica leve mesmo com centenas de registros)
     const [entriesPerPage, setEntriesPerPage] = usePerPage('entries', 20);
-    const pg = usePagination(filteredEntries, entriesPerPage, `${debouncedSearch}|${filterSupplierId}|${startDate}|${endDate}|${entriesPerPage}`);
+    const pg = usePagination(filteredEntries, entriesPerPage, `${debouncedSearch}|${filterSupplierId}|${startDate}|${endDate}|${somenteConsumo}|${valorMin}|${valorMax}|${entriesPerPage}`);
     const goToPage = (n: number) => { pg.setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
     // Renderização do Formulário em Modo Tela Cheia
@@ -240,15 +283,18 @@ const ProductEntries: React.FC = () => {
                     </Button>
                 </div>
                 <ProductEntryForm 
+                    key={editingDraft?.id || editingEntry?.id || 'nova'}
                     entry={editingEntry} 
+                    draft={editingDraft}
                     onSave={handleSave} 
                     onCancel={closeForm} 
+                    rapidaInicial={novaRapida}
                 />
             </div>
         );
     }
 
-    const hasActiveFilters = !!(searchTerm || filterSupplierId || startDate || endDate);
+    const hasActiveFilters = !!(searchTerm || filterSupplierId || startDate || endDate || somenteConsumo || valorMin || valorMax);
 
     // Renderização da Lista (Tabela)
     return (
@@ -259,9 +305,34 @@ const ProductEntries: React.FC = () => {
                 icon={<IconFile />}
                 subtitle={`${filteredEntries.length} ${filteredEntries.length === 1 ? 'registro' : 'registros'}${hasActiveFilters ? ' · com filtros ativos' : ''} — notas fiscais, cupons e importações de XML.`}
             />
+            {drafts.length > 0 && (
+                <Card className="border-l-4 border-l-amber-400" data-testid="rascunhos">
+                    <div className="border-b border-gray-100 px-4 py-3 sm:px-5">
+                        <p className="font-bold text-gray-900">Rascunhos ({drafts.length})</p>
+                        <p className="text-xs text-gray-500">Notas começadas e ainda não salvas. Continue de onde parou.</p>
+                    </div>
+                    <ul className="divide-y divide-gray-100">
+                        {drafts.map((d) => (
+                            <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-semibold text-gray-900 break-words">
+                                        {d.compraRapida ? '⚡ Compra rápida' : d.invoiceNumber ? `NF ${d.invoiceNumber}` : 'Nota sem número'} · {d.supplierId?.tradeName || d.supplierId?.name || (d.compraRapida ? 'sem fornecedor' : 'fornecedor não escolhido')}
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                        {d.items.length} item(ns){d.documentTotal != null ? ` · documento ${Number(d.documentTotal).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : ''}
+                                        {' · '}editado {haQuanto(d.updatedAt)}{d.updatedBy?.name ? ` por ${d.updatedBy.name}` : ''}
+                                    </p>
+                                </div>
+                                <Button onClick={() => continuarRascunho(d.id)}>Continuar</Button>
+                                <Button variant="outline" onClick={() => excluirRascunho(d)} aria-label={`Excluir rascunho ${d.invoiceNumber || ''}`}>Excluir</Button>
+                            </li>
+                        ))}
+                    </ul>
+                </Card>
+            )}
             <Card className="overflow-hidden">
                 <div className="px-4 py-3 sm:px-5 flex flex-col lg:flex-row justify-end items-stretch lg:items-center gap-3 border-b border-gray-100">
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 w-full lg:w-auto lg:flex">
                         <input
                             type="file"
                             ref={fileInputRef}
@@ -292,7 +363,26 @@ const ProductEntries: React.FC = () => {
                             </div>
                         </Button>
 
-                        <Button onClick={openAddForm} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
+                        <Button
+                            onClick={() => setShowCupom(true)}
+                            disabled={isImporting}
+                            data-testid="abrir-cupom"
+                            className="w-full lg:w-auto bg-sky-100 !text-sky-700 hover:bg-sky-200 border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95 shadow-sm"
+                        >
+                            <div className="flex flex-col items-center">
+                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Cupom fiscal (NFC-e)</span>
+                                <span className="text-sm font-black whitespace-nowrap">Itens pelo QR Code</span>
+                            </div>
+                        </Button>
+
+                        <Button onClick={() => openAddForm(true)} data-testid="btn-compra-rapida" className="w-full lg:w-auto bg-amber-500 text-white hover:bg-amber-600 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
+                            <div className="flex flex-col items-center">
+                                <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Já dá baixa no setor</span>
+                                <span className="text-sm font-black whitespace-nowrap">⚡ Compra rápida</span>
+                            </div>
+                        </Button>
+
+                        <Button onClick={() => openAddForm(false)} className="w-full lg:w-auto bg-primary-600 text-white hover:bg-primary-700 !text-white shadow-md border-0 rounded-xl sm:rounded-2xl px-3 py-2.5 sm:px-6 sm:py-4 transform transition-all active:scale-95">
                             <div className="flex flex-col items-center">
                                 <span className="hidden sm:block text-[10px] font-black opacity-70 uppercase tracking-tighter">Registrar nova</span>
                                 <span className="text-sm font-black whitespace-nowrap">+ Entrada manual</span>
@@ -309,7 +399,7 @@ const ProductEntries: React.FC = () => {
                             Filtros
                             {hasActiveFilters && (
                                 <span className="bg-primary-100 text-primary-700 text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
-                                    {[searchTerm, filterSupplierId, startDate, endDate].filter(Boolean).length} ativo(s)
+                                    {[searchTerm, filterSupplierId, startDate, endDate, valorMin, valorMax].filter(Boolean).length} ativo(s)
                                 </span>
                             )}
                         </div>
@@ -344,7 +434,13 @@ const ProductEntries: React.FC = () => {
                             onChange={e => setEndDate(e.target.value)}
                             className="bg-white"
                         />
+                        <Input label="Valor a partir de (R$)" value={valorMin} onChange={e => setValorMin(e.target.value)} placeholder="Ex.: 500" inputMode="decimal" className="bg-white" data-testid="e-vmin" />
+                        <Input label="Valor até (R$)" value={valorMax} onChange={e => setValorMax(e.target.value)} placeholder="Ex.: 800,00" inputMode="decimal" className="bg-white" data-testid="e-vmax" />
                     </div>
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-600">
+                        <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={somenteConsumo} onChange={e => setSomenteConsumo(e.target.checked)} />
+                        Só notas com itens de uso e consumo
+                    </label>
                 </div>
             </Card>
             
@@ -395,6 +491,8 @@ const ProductEntries: React.FC = () => {
                                             <td className="px-4 py-4">
                                                 <span className="inline-flex items-center gap-1.5">
                                                     <span className="text-sm font-bold text-gray-900">#{entry.invoiceNumber}</span>
+                                                    {entry.compraRapida && <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white" data-testid="selo-compra-rapida">⚡ Compra rápida</span>}
+                                                    {!entry.compraRapida && entry.items.some(i => i.destino === 'consumo') && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800" data-testid="selo-consumo-nota">Uso e consumo</span>}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4">
@@ -517,7 +615,9 @@ const ProductEntries: React.FC = () => {
                                 <div className="flex justify-between items-start gap-3">
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="font-bold text-base text-gray-900">NF #{entry.invoiceNumber}</span>
+                                            <span className="font-bold text-base text-gray-900">{entry.compraRapida ? '' : 'NF '}#{entry.invoiceNumber}</span>
+                                            {entry.compraRapida && <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500 text-white" data-testid="selo-compra-rapida">⚡ Compra rápida</span>}
+                                            {!entry.compraRapida && entry.items.some(i => i.destino === 'consumo') && <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800" data-testid="selo-consumo-nota">Uso e consumo</span>}
                                             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                                                 displayTotal >= 1000 ? 'bg-emerald-100 text-emerald-700' :
                                                 displayTotal >= 100 ? 'bg-blue-100 text-primary-700' : 'bg-gray-100 text-gray-600'
@@ -609,6 +709,12 @@ const ProductEntries: React.FC = () => {
                 entry={deletingEntry}
                 onClose={() => setDeletingEntry(null)}
                 onConfirm={handleConfirmDelete}
+            />
+
+            <CouponLookupModal
+                isOpen={showCupom}
+                onClose={() => setShowCupom(false)}
+                onFound={(data) => { setShowCupom(false); setLote(null); setFila([]); setImportData(data); setShowImportModal(true); }}
             />
 
             <InconsistencyReportModal

@@ -22,8 +22,17 @@ import { Select } from '../../components/ui/Select';
 import { UNITS_OF_MEASURE } from '../../constants';
 import { PageHeader } from '../../components/ui/Common';
 import { montarItensParaSalvar } from '../../lib/entryItems';
-import { ultimaNotaDoFornecedor, itensParaRepetir } from '../../lib/lastSupplierEntry';
-import { IconFile } from '../../components/ui/Icons';
+import { CompraRapidaPanel } from '../../components/CompraRapidaPanel';
+import { consumoVazio, marcarTodos, erroConsumo, consumoParaEnviar, qtdConsumo } from '../../lib/consumoDireto';
+import { ConsumoDiretoPanel } from '../../components/ConsumoDiretoPanel';
+import type { ConsumoDireto } from '../../types';
+import { ultimaNotaDoFornecedor, itensParaRepetir, produtosDoFornecedor } from '../../lib/lastSupplierEntry';
+import { saveEntryDraft, deleteEntryDraft } from '../../lib/api';
+import { paraRascunho, semConteudo, itensDoRascunho, conferirTotal, EstadoNota } from '../../lib/entryDraft';
+import { useConfirm } from '../../components/ui/ConfirmProvider';
+import { CameraScanner } from '../../components/CameraScanner';
+import { IconFile, IconCamera } from '../../components/ui/Icons';
+import { StorageLocationSelect, useStorageName } from '../../components/StorageLocationSelect';
 
 import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
 import { PaginatedEntryItemsTable } from './EntryItemsTable';
@@ -34,18 +43,27 @@ import { InconsistencyReportModal } from './XmlImportReview';
 
 export const ProductEntryForm: React.FC<{
     entry?: ProductEntry;
-    onSave: (entry: any) => Promise<void>;
+    /** Rascunho a continuar (nota nova começada antes e não concluída). */
+    draft?: any;
+    /** Devolve false quando a nota NÃO foi salva (ex.: número repetido): o rascunho então é mantido. */
+    onSave: (entry: any) => Promise<boolean | void>;
     onCancel: () => void;
-}> = ({ entry, onSave, onCancel }) => {
+    /** Abre já no modo "Compra rápida" (nota nova). */
+    rapidaInicial?: boolean;
+}> = ({ entry, draft, onSave, onCancel, rapidaInicial }) => {
+    const confirmar = useConfirm();
     const { user } = useAuth();
-    const { suppliers, products, categories, addProduct, users, productEntries } = useData();
+    const { suppliers, products, categories, addProduct, users, productEntries, sectors } = useData();
     const [invoiceNumber, setInvoiceNumber] = useState('');
     const [supplierId, setSupplierId] = useState('');
     const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0]);
     const [notes, setNotes] = useState('');
     const [items, setItems] = useState<ProductEntryItem[]>([]);
     const [discount, setDiscount] = useState(0);
+    const [consumo, setConsumo] = useState<ConsumoDireto>(consumoVazio());   // "uso e consumo": quem consumiu os itens marcados
     const [isSaving, setIsSaving] = useState(false);
+    // Compra rápida: já sai para um setor/pessoa; nota e fornecedor opcionais
+    const [rapida, setRapida] = useState<boolean>(!!(entry as any)?.compraRapida || !!draft?.compraRapida || !!rapidaInicial);
     // Documento fiscal de origem (cupom/NF-e lidos pela chave de acesso)
     const [accessKey, setAccessKey] = useState('');
     const [documentType, setDocumentType] = useState<'NF-e' | 'NFC-e' | 'Cupom' | 'Manual'>('Manual');
@@ -53,6 +71,8 @@ export const ProductEntryForm: React.FC<{
     const [barcode, setBarcode] = useState('');
     const [currentItemUnitType, setCurrentItemUnitType] = useState<'pack' | 'fraction'>('pack');
     const [cnpjParaCadastrar, setCnpjParaCadastrar] = useState('');   // CNPJ do cupom sem fornecedor cadastrado
+    const [camera, setCamera] = useState(false);
+    const [dicaPreco, setDicaPreco] = useState('');
     
     // Controle de "Páginas" do formulário
     const [showNewProductForm, setShowNewProductForm] = useState(false);
@@ -74,6 +94,7 @@ export const ProductEntryForm: React.FC<{
             setNotes(entry.notes || '');
             setItems(entry.items);
             setDiscount(entry.discount || 0);
+            setConsumo(entry.consumo ? { sectorId: String(entry.consumo.sectorId?.id || entry.consumo.sectorId || ''), responsavel: entry.consumo.responsavel || '', motivo: entry.consumo.motivo || '', data: entry.consumo.data ? new Date(entry.consumo.data).toISOString().split('T')[0] : '' } : consumoVazio());
             setAccessKey((entry as any).accessKey || '');
             setDocumentType((entry as any).documentType || 'Manual');
             setDocumentTotal((entry as any).totalValue ?? '');
@@ -84,6 +105,7 @@ export const ProductEntryForm: React.FC<{
             setNotes('');
             setItems([]);
             setDiscount(0);
+            setConsumo(consumoVazio());
             setAccessKey('');
             setDocumentType('Manual');
             setDocumentTotal('');
@@ -91,8 +113,90 @@ export const ProductEntryForm: React.FC<{
     }, [entry]);
 
     const [currentItemId, setCurrentItemId] = useState('');
+    const [currentItemLocation, setCurrentItemLocation] = useState('');   // onde o item será guardado (opcional)
     const [currentItemQuantity, setCurrentItemQuantity] = useState(1);
     const [currentItemPrice, setCurrentItemPrice] = useState(0);
+
+    // ── Rascunho: o que já foi preenchido fica guardado no servidor, sozinho ───────────────
+    const draftIdRef = useRef<string | undefined>(draft?.id);
+    const bloqueioRef = useRef(false);                 // true quando a nota foi salva/descartada: não grava mais rascunho
+    const filaRef = useRef<Promise<unknown>>(Promise.resolve());
+    const ultimoGravado = useRef('');
+    const [rascunhoInfo, setRascunhoInfo] = useState<{ estado: 'salvando' | 'salvo' | 'erro'; em?: Date } | null>(draft ? { estado: 'salvo', em: new Date(draft.updatedAt) } : null);
+
+    // Retomar um rascunho: preenche o formulário (roda depois do efeito que limpa os campos)
+    useEffect(() => {
+        if (!draft || entry) return;
+        const { itens, perdidos } = itensDoRascunho(draft, products);
+        const idForn = draft.supplierId?.id || draft.supplierId || '';
+        setInvoiceNumber(draft.invoiceNumber || ''); setSupplierId(idForn);
+        setIssueDate(draft.issueDate || new Date().toISOString().split('T')[0]);
+        setNotes(draft.notes || ''); setDiscount(draft.discount || 0);
+        setAccessKey(draft.accessKey || ''); setDocumentType(draft.documentType || 'Manual');
+        setDocumentTotal(draft.documentTotal ?? ''); setItems(itens); setRapida(!!draft.compraRapida);
+        if (draft.consumo) setConsumo({ sectorId: String(draft.consumo.sectorId?.id || draft.consumo.sectorId || ''), responsavel: draft.consumo.responsavel || '', motivo: draft.consumo.motivo || '', data: draft.consumo.data || '' });
+        ultimoGravado.current = JSON.stringify(paraRascunho({ invoiceNumber: draft.invoiceNumber || '', supplierId: idForn, issueDate: draft.issueDate || '', notes: draft.notes || '', discount: draft.discount || 0, documentTotal: draft.documentTotal ?? '', accessKey: draft.accessKey || '', documentType: draft.documentType || 'Manual', items: itens } as EstadoNota));
+        if (perdidos) toast(`${perdidos} produto(s) do rascunho não existem mais ou foram desativados e ficaram de fora.`, { icon: '⚠️', duration: 7000 });
+    }, [draft?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const estadoNota: EstadoNota = { invoiceNumber, supplierId, issueDate, notes, discount, documentTotal, accessKey, documentType, items: items as any, consumo, compraRapida: rapida };
+    // Compra rápida: todo item é de consumo direto (sem escolha item a item)
+    useEffect(() => { if (rapida && items.some((i: any) => i.destino !== 'consumo')) setItems((a) => a.map((i: any) => ({ ...i, destino: 'consumo' })) as any); }, [rapida, items]);
+    const pessoas = useMemo(() => Array.from(new Set((users || []).map((u: any) => u.name).filter(Boolean))).sort((a: any, b: any) => a.localeCompare(b, 'pt-BR')) as string[], [users]);
+    const estadoRef = useRef(estadoNota); estadoRef.current = estadoNota;
+    const chaveDoEstado = JSON.stringify(paraRascunho(estadoNota));
+
+    /** Grava (em fila: nunca duas gravações ao mesmo tempo, para não criar rascunho repetido). */
+    const gravarRascunho = (keepalive = false) => {
+        if (entry) return Promise.resolve();     // editar nota já salva não gera rascunho
+        filaRef.current = filaRef.current.then(async () => {
+            if (bloqueioRef.current) return;
+            const agora = estadoRef.current; const payload = paraRascunho(agora); const json = JSON.stringify(payload);
+            if (json === ultimoGravado.current) return;
+            try {
+                if (semConteudo(agora)) {            // esvaziou o formulário: o rascunho some
+                    if (draftIdRef.current) { await deleteEntryDraft(draftIdRef.current, keepalive); draftIdRef.current = undefined; setRascunhoInfo(null); }
+                    ultimoGravado.current = json; return;
+                }
+                setRascunhoInfo((r) => ({ estado: 'salvando', em: r?.em }));
+                const r = await saveEntryDraft(draftIdRef.current, payload, keepalive);
+                if (r?.id) draftIdRef.current = r.id;
+                ultimoGravado.current = json;
+                setRascunhoInfo({ estado: 'salvo', em: new Date() });
+            } catch (e: any) {
+                if (e?.status === 404) { draftIdRef.current = undefined; ultimoGravado.current = ''; }   // foi excluído em outro lugar: recria na próxima
+                setRascunhoInfo({ estado: 'erro' });
+            }
+        }).catch(() => undefined);
+        return filaRef.current;
+    };
+    // 1,5 s depois da última alteração
+    useEffect(() => {
+        if (entry) return;
+        const t = window.setTimeout(() => { gravarRascunho(); }, 1500);
+        return () => window.clearTimeout(t);
+    }, [chaveDoEstado]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Saiu da tela (voltar, trocar de menu) ou fechou a aba: grava na hora o que faltava
+    useEffect(() => {
+        const aoSair = () => { gravarRascunho(true); };
+        window.addEventListener('pagehide', aoSair);
+        return () => { window.removeEventListener('pagehide', aoSair); aoSair(); };
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const descartarRascunho = async () => {
+        if (!(await confirmar({ title: 'Descartar rascunho', message: 'Apagar tudo o que foi preenchido nesta nota? Não dá para desfazer.', confirmLabel: 'Descartar' }))) return;
+        bloqueioRef.current = true;
+        if (draftIdRef.current) await deleteEntryDraft(draftIdRef.current).catch(() => undefined);
+        toast.success('Rascunho descartado.');
+        onCancel();
+    };
+    const cancelar = () => {
+        if (!entry && !semConteudo(estadoRef.current)) toast.success('Nota guardada em Rascunhos — continue quando quiser.');
+        onCancel();
+    };
+
+    // Histórico do fornecedor escolhido: preço da última compra, para preencher sozinho
+    const historicoFornecedor = useMemo(() => (supplierId ? produtosDoFornecedor(productEntries || [], supplierId, entry?.id) : new Map()), [productEntries, supplierId, entry?.id]);
 
     const availableProducts = useMemo(() => {
         const itemIds = new Set(
@@ -108,7 +212,7 @@ export const ProductEntryForm: React.FC<{
         label: p.name,
         description: `${p.category?.name || 'Sem categoria'} · estoque ${p.quantity} ${p.unit}`,
         meta: p.price ? `últ. ${Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : undefined,
-        keywords: `${p.description} ${p.barcode || ''}`,
+        keywords: `${p.description} ${(p.aliases || []).join(' ')} ${p.barcode || ''}`,
     })), [availableProducts]);
 
     // Calcular totais
@@ -126,11 +230,17 @@ export const ProductEntryForm: React.FC<{
         return Math.max(0, subtotal - discount);
     }, [subtotal, discount]);
 
+    const conferencia = conferirTotal(totalValue, documentTotal);
+
     const handleProductSelect = (productId: string) => {
         setCurrentItemId(productId);
         const product = products.find(p => p.id === productId);
-        setCurrentItemPrice(product?.price || 0);
-        setCurrentItemUnitType('pack');
+        setCurrentItemLocation(product?.storageLocation || '');   // já vem o local atual do produto; dá para trocar
+        const anterior = historicoFornecedor.get(productId);
+        // Com fornecedor escolhido, o preço vem da última compra DELE (é o mais provável); senão, o custo do cadastro
+        setCurrentItemPrice(anterior?.price ?? product?.price ?? 0);
+        setCurrentItemUnitType(anterior?.unitType === 'fraction' && product && isFractionable(product) ? 'fraction' : 'pack');
+        setDicaPreco(anterior ? `Última compra deste fornecedor: ${Number(anterior.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })} em ${new Date(anterior.date).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : '');
         // Depois de escolher o produto, o próximo passo é a quantidade
         // (espera o SearchSelect devolver o foco para ele mesmo, e então assume)
         if (productId) window.setTimeout(() => focar(quantityRef.current), 40);
@@ -150,18 +260,34 @@ export const ProductEntryForm: React.FC<{
         };
     }, [produtoAtual, currentItemQuantity, currentItemPrice, currentItemUnitType]);
 
+    /** Código de barras (digitado, bipado ou lido pela câmera) → seleciona o produto. */
+    const buscarPorCodigo = async (codigo: string) => {
+        const code = (codigo || '').trim();
+        if (!code) return;
+        try {
+            const prod = await findProductByBarcode(code);
+            handleProductSelect(prod.id);
+            setBarcode('');
+            toast.success(`${prod.name} selecionado — informe a quantidade.`);
+        } catch (err: any) {
+            toast.error(err.message || 'Produto não encontrado pelo código de barras.');
+        }
+    };
+
     const handleAddItem = () => {
         if (!currentItemId) { toast.error('Escolha o produto antes de adicionar.'); productSelectRef.current?.focus(); return; }
         if (!currentItemQuantity || currentItemQuantity <= 0) { toast.error('Informe uma quantidade maior que zero.'); focar(quantityRef.current); return; }
         const product = products.find(p => p.id === currentItemId);
         if (product) {
-            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType }]);
+            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType, ...(currentItemLocation ? { storageLocationId: currentItemLocation } : {}) }]);
         }
         // Reset campos
         setCurrentItemId('');
+        setCurrentItemLocation('');
         setCurrentItemQuantity(1);
         setCurrentItemPrice(0);
         setCurrentItemUnitType('pack');
+        setDicaPreco('');
         
         // Retorna o foco para o select de produtos para digitação rápida do próximo item
         if (productSelectRef.current) {
@@ -208,6 +334,9 @@ export const ProductEntryForm: React.FC<{
         quantity: number;
         fractionUnit?: string;
         unitsPerPack?: number;
+        storageLocation?: string;
+        aliases?: string[];
+        details?: string;
     }) => {
         const newProduct = await addProduct({ 
             name: productData.name,
@@ -217,6 +346,9 @@ export const ProductEntryForm: React.FC<{
             price: productData.price,
             fractionUnit: (productData as any).fractionUnit || '',
             unitsPerPack: (productData as any).unitsPerPack || 1,
+            storageLocation: productData.storageLocation || '',
+            aliases: productData.aliases || [],
+            details: productData.details || '',
             quantity: 0, // Novo produto começa com estoque zero; entra pela nota fiscal
         });
         if (newProduct) {
@@ -225,7 +357,8 @@ export const ProductEntryForm: React.FC<{
                 // A quantidade aqui é a que será ADICIONADA nesta entrada.
                 quantity: productData.quantity, 
                 // O preço aqui é o preço de CUSTO nesta entrada.
-                price: productData.price || 0 
+                price: productData.price || 0,
+                ...(productData.storageLocation ? { storageLocationId: productData.storageLocation } : {}),
             }]);
         }
     };
@@ -238,13 +371,16 @@ export const ProductEntryForm: React.FC<{
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!invoiceNumber || !supplierId || !issueDate || items.length === 0) {
-            alert('Preencha todos os campos obrigatórios e adicione pelo menos um item.');
+        if ((!rapida && (!invoiceNumber || !supplierId)) || !issueDate || items.length === 0) {
+            alert(rapida ? 'Informe a data e adicione pelo menos um item.' : 'Preencha todos os campos obrigatórios e adicione pelo menos um item.');
             return;
         }
+        const itensFinais = rapida ? items.map((i: any) => ({ ...i, destino: 'consumo' })) : items;
+        const faltaSetor = rapida && !consumo.sectorId ? 'Escolha o setor que recebeu o material.' : erroConsumo(itensFinais as any, consumo);
+        if (faltaSetor) { toast.error(faltaSetor); return; }
         setIsSaving(true);
         try {
-            const itemsWithIds = montarItensParaSalvar(items);
+            const itemsWithIds = montarItensParaSalvar(itensFinais as any);
 
             const baseData = { 
                 invoiceNumber, 
@@ -256,13 +392,19 @@ export const ProductEntryForm: React.FC<{
                 totalValue,
                 accessKey,
                 documentType,
+                consumo: consumoParaEnviar(itensFinais as any, consumo) ?? null,
+                ...(rapida ? { compraRapida: true } : {}),
             };
             
             const entryData = entry 
                 ? { ...entry, ...baseData, registeredByUserId: entry.registeredByUserId?.id || user!.id, supplierId: supplierId }
                 : { ...baseData, registeredByUserId: user!.id };
 
-            await onSave(entryData);
+            bloqueioRef.current = true;                      // enquanto salva, o rascunho não pode ser regravado
+            let salvou: boolean | void;
+            try { salvou = await onSave(entryData); } catch (e) { bloqueioRef.current = false; throw e; }
+            if (salvou === false) bloqueioRef.current = false;   // não salvou (ex.: número repetido): o rascunho continua valendo
+            else if (!entry && draftIdRef.current) { await deleteEntryDraft(draftIdRef.current).catch(() => undefined); draftIdRef.current = undefined; }
         } finally {
             setIsSaving(false);
         }
@@ -302,11 +444,30 @@ export const ProductEntryForm: React.FC<{
         <div className="space-y-5 animate-fade-in">
             {/* Cabeçalho no padrão das demais telas */}
             <PageHeader
-                title={entry ? 'Editar entrada' : 'Nova entrada'}
-                subtitle={entry ? 'Modificando o registro de uma nota fiscal existente.' : 'Registre a nota fiscal ou o cupom e adicione os itens ao estoque.'}
+                title={entry ? (rapida ? 'Editar compra rápida' : 'Editar entrada') : (rapida ? 'Compra rápida' : 'Nova entrada')}
+                subtitle={rapida ? 'Material comprado que já sai para um setor ou pessoa: nota e fornecedor são opcionais.' : entry ? 'Modificando o registro de uma nota fiscal existente.' : 'Registre a nota fiscal ou o cupom e adicione os itens ao estoque.'}
                 icon={<IconFile />}
             />
-            <Card>
+            {!entry && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs" data-testid="status-rascunho">
+                    <span className={rascunhoInfo?.estado === 'erro' ? 'font-bold text-rose-700' : 'font-semibold text-gray-600'}>
+                        {rascunhoInfo?.estado === 'salvando' ? 'Salvando rascunho…'
+                            : rascunhoInfo?.estado === 'erro' ? 'Não foi possível salvar o rascunho agora (confira a rede). Vou tentar de novo ao alterar algo.'
+                            : rascunhoInfo?.estado === 'salvo' ? `✔ Rascunho salvo automaticamente${rascunhoInfo.em ? ` às ${rascunhoInfo.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}`
+                            : 'Tudo o que você preencher fica salvo automaticamente em Rascunhos — pode sair e continuar depois.'}
+                    </span>
+                    {rascunhoInfo && rascunhoInfo.estado !== 'erro' && <button type="button" onClick={descartarRascunho} className="font-bold text-rose-600 hover:underline">Descartar rascunho</button>}
+                </div>
+            )}
+            {!entry && (
+                <div className="inline-flex overflow-hidden rounded-xl border border-gray-300 bg-white text-sm font-bold shadow-sm" role="group" aria-label="Tipo de lançamento" data-testid="modo-lancamento">
+                    {([[false, 'Nota fiscal / cupom'], [true, '⚡ Compra rápida']] as const).map(([v, rot]) => (
+                        <button key={String(v)} type="button" aria-pressed={rapida === v} onClick={() => setRapida(v)} data-testid={v ? 'modo-rapida' : 'modo-nota'}
+                            className={`px-4 py-2 transition-colors ${rapida === v ? (v ? 'bg-amber-500 text-white' : 'bg-primary-600 text-white') : 'text-gray-600 hover:bg-gray-100'}`}>{rot}</button>
+                    ))}
+                </div>
+            )}
+            <Card className="!overflow-visible">
             <form onSubmit={handleSubmit} className="p-4 sm:p-6 lg:p-8">
                 {/* Indicador de Progresso Visual no Topo */}
                 <div className="hidden sm:flex justify-between items-center mb-10 px-2 max-w-2xl mx-auto relative">
@@ -331,7 +492,7 @@ export const ProductEntryForm: React.FC<{
                     </div>
                 </div>
 
-                <div className="mb-6">
+                {!rapida && <div className="mb-6">
 <FiscalCouponBox
                         disabled={isSaving}
                         accessKey={accessKey}
@@ -345,18 +506,33 @@ export const ProductEntryForm: React.FC<{
                         }}
                         onClear={() => { setAccessKey(''); setDocumentType('Manual'); }}
                     />
-                </div>
+                </div>}
 
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
                     {/* Coluna 1: Dados da Nota (Step 1) */}
                     <div className="xl:col-span-4 space-y-6">
                         <div className="flex items-center space-x-3 mb-2">
                              <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-800 flex items-center justify-center font-bold shadow-inner">1</div>
-                             <h3 className="text-lg font-bold text-gray-800">Dados da Nota Fiscal</h3>
+                             <h3 className="text-lg font-bold text-gray-800">{rapida ? 'Dados da compra' : 'Dados da Nota Fiscal'}</h3>
                         </div>
                         
                         <div className="space-y-5 bg-gray-50/50 p-6 rounded-xl border border-gray-100 shadow-sm">
 
+                            {rapida ? (
+                                <>
+                                    <Input label="Data da compra" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
+                                    <CompraRapidaPanel consumo={consumo} onChange={setConsumo} sectors={sectors} pessoas={pessoas} dataCompra={issueDate} disabled={isSaving} />
+                                    <details className="rounded-xl border border-gray-200 bg-white p-3" open={!!(invoiceNumber || supplierId)} data-testid="cr-nota-opcional">
+                                        <summary className="cursor-pointer text-sm font-bold text-gray-700">Tem nota ou cupom? (opcional)</summary>
+                                        <div className="mt-3 space-y-4">
+                                            <Input label="Número da nota / cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} disabled={isSaving} placeholder="Em branco: o sistema cria (CR-...)" />
+                                            <SupplierPicker value={supplierId} onChange={setSupplierId} disabled={isSaving} allowCreate optional
+                                                createForCnpj={cnpjParaCadastrar} onCreateHandled={() => setCnpjParaCadastrar('')} />
+                                            <p className="text-xs text-gray-500">Sem fornecedor, a compra fica em "Compra rápida (sem fornecedor)".</p>
+                                        </div>
+                                    </details>
+                                </>
+                            ) : (<>
                             <Input label="Número da Nota Fiscal / Cupom" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} required disabled={isSaving} placeholder="Ex: 123456" />
                             <Input label="Data de Emissão" type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} required disabled={isSaving} />
                             <SupplierPicker value={supplierId} onChange={setSupplierId} required disabled={isSaving} allowCreate
@@ -381,15 +557,13 @@ export const ProductEntryForm: React.FC<{
                                     </div>
                                 );
                             })()}
+                            </>)}
                             <div>
                                 <Input label="Total impresso no documento (conferência)" type="number" step="0.01" min="0" value={documentTotal}
                                     onChange={e => setDocumentTotal(e.target.value === '' ? '' : Number(e.target.value))} disabled={isSaving} placeholder="Opcional — ex.: 128,40" />
-                                {documentTotal !== '' && items.length > 0 && (() => {
-                                    const diff = Math.round((totalValue - Number(documentTotal)) * 100) / 100;
-                                    return Math.abs(diff) < 0.01
-                                        ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-700">✔ Confere com os itens lançados</p>
-                                        : <p className="mt-1 text-xs font-bold text-amber-700">Diferença de {Math.abs(diff).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} {diff > 0 ? '(itens acima do documento)' : '(faltam itens ou valores)'}</p>;
-                                })()}
+                                {items.length > 0 && conferencia && (conferencia.confere
+                                    ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-emerald-700">✔ Confere com os itens lançados</p>
+                                    : <p className="mt-1 text-xs font-bold text-amber-700">Diferença de {Math.abs(conferencia.diferenca).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} {conferencia.acimaDoDocumento ? '(itens acima do documento)' : '(faltam itens ou valores)'}</p>)}
                             </div>
                             <Input label="Observações (Opcional)" value={notes} onChange={e => setNotes(e.target.value)} disabled={isSaving} placeholder="Informações adicionais..." />
                             {accessKey && <p className="break-all rounded-lg bg-gray-50 px-3 py-2 text-[11px] text-gray-500">Chave {documentType}: <span className="font-mono">{accessKey}</span></p>}
@@ -435,26 +609,15 @@ export const ProductEntryForm: React.FC<{
                                         ref={barcodeRef}
                                         value={barcode}
                                         onChange={e => setBarcode(e.target.value)}
-                                        onKeyDown={async e => {
-                                            if (e.key !== 'Enter') return;
-                                            e.preventDefault();
-                                            const code = barcode.trim();
-                                            if (!code) return;
-                                            try {
-                                                const prod = await findProductByBarcode(code);
-                                                handleProductSelect(prod.id);
-                                                setBarcode('');
-                                                toast.success(`${prod.name} selecionado — informe a quantidade.`);
-                                            } catch (err: any) {
-                                                toast.error(err.message || 'Produto não encontrado pelo código de barras.');
-                                            }
-                                        }}
+                                        onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); buscarPorCodigo(barcode); }}
                                         placeholder="Leitor de código de barras: bipe aqui (ou digite o EAN e tecle Enter)"
                                         className="field font-mono text-sm"
                                         inputMode="numeric"
                                         aria-label="Código de barras"
                                         disabled={isSaving}
                                     />
+                                    <Button type="button" variant="outline" icon={<IconCamera className="h-4 w-4" />} onClick={() => setCamera(true)} disabled={isSaving} aria-label="Ler código de barras com a câmera">Câmera</Button>
+                                    <CameraScanner open={camera} onClose={() => setCamera(false)} alvo="barras" title="Ler código de barras do produto" onResult={buscarPorCodigo} />
                                 </div>
                                 <div className="grid grid-cols-2 md:flex md:flex-row md:items-end gap-3 md:gap-4">
                                     <div className="col-span-2 md:flex-grow md:w-full min-w-0">
@@ -511,6 +674,7 @@ export const ProductEntryForm: React.FC<{
                                             onKeyDown={handleKeyDown}
                                             className="!mb-0 bg-white border-gray-200 focus:ring-primary-500 shadow-sm h-11 text-right font-semibold" 
                                         />
+                                        {dicaPreco && <p className="mt-1 text-[10px] font-semibold leading-tight text-sky-700" data-testid="dica-preco">{dicaPreco}</p>}
                                     </div>
                                     <Button 
                                         type="button" 
@@ -523,6 +687,12 @@ export const ProductEntryForm: React.FC<{
                                         Adicionar Item
                                     </Button>
                                 </div>
+                                {currentItemId && (
+                                    <div className="mt-3 md:max-w-md" data-testid="local-do-item">
+                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Onde guardar (armário / prateleira)</label>
+                                        <StorageLocationSelect value={currentItemLocation} onChange={setCurrentItemLocation} />
+                                    </div>
+                                )}
                                 <p className="mt-2 hidden md:block text-[11px] text-gray-500">
                                     <b>Só pelo teclado:</b> digite o nome do produto e tecle <kbd className="rounded border border-gray-300 bg-white px-1">Enter</kbd> →
                                     quantidade <kbd className="rounded border border-gray-300 bg-white px-1">Enter</kbd> →
@@ -548,6 +718,7 @@ export const ProductEntryForm: React.FC<{
                                     items={items} 
                                     onRemove={handleRemoveItem} 
                                     onEdit={(indice, dados) => setItems(items.map((it, i) => (i === indice ? { ...it, ...dados } : it)))}
+                                    onDestino={rapida ? undefined : (indice, destino) => setItems(items.map((it, i) => (i === indice ? { ...it, destino } : it)))}
                                     itemsPerPage={10}
                                 />
                                 {items.length === 0 && (
@@ -563,6 +734,12 @@ export const ProductEntryForm: React.FC<{
                                 )}
                             </div>
                         </div>
+
+                        {/* Uso e consumo: itens que entram e já saem (só controle) */}
+                        {!rapida && <div className="px-5 pb-4">
+                            <ConsumoDiretoPanel total={items.length} quantos={qtdConsumo(items as any)} consumo={consumo} onChange={setConsumo}
+                                onMarcarTodos={(d) => setItems(marcarTodos(items as any, d) as any)} sectors={sectors} dataEntrada={issueDate} />
+                        </div>}
 
                         {/* Resumo Financeiro */}
                         <div className="border-t border-gray-100 bg-gray-50 rounded-b-xl p-5">
@@ -605,9 +782,19 @@ export const ProductEntryForm: React.FC<{
                     </div>
                 </div>
                 
-                <div className="flex justify-end space-x-4 mt-10 pt-6 border-t border-gray-100">
-                    <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving} className="px-8 py-3 text-sm font-bold shadow-sm rounded-xl !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0">Cancelar</Button>
-                    <Button type="submit" disabled={isSaving} className="px-10 py-3 text-base font-extrabold shadow-md rounded-xl active:scale-95 transition-transform">{isSaving ? 'Salvando...' : 'Confirmar e Salvar Entrada'}</Button>
+                {/* Barra fixa: com muitos itens, total, conferência e botão Salvar ficam sempre à vista */}
+                <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 -mb-4 sm:-mb-6 lg:-mb-8 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(0,0,0,0.25)] backdrop-blur sm:px-6 lg:px-8" data-testid="barra-fixa">
+                    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+                        <span className="text-gray-500"><b className="text-gray-900">{items.length}</b> item(ns)</span>
+                        <span className="text-gray-500">Total <b className="text-lg font-black text-gray-900">{totalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>
+                        {conferencia && items.length > 0 && (conferencia.confere
+                            ? <span className="text-xs font-bold text-emerald-700">✔ confere com o documento</span>
+                            : <span className="text-xs font-bold text-amber-700">{conferencia.acimaDoDocumento ? 'sobram' : 'faltam'} {Math.abs(conferencia.diferenca).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} para o documento ({Number(documentTotal).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})</span>)}
+                    </div>
+                    <div className="flex gap-3">
+                    <Button type="button" variant="secondary" onClick={cancelar} disabled={isSaving} className="px-8 py-3 text-sm font-bold shadow-sm rounded-xl !bg-slate-100 !text-slate-600 hover:!bg-slate-200 border-0">{entry ? 'Cancelar' : 'Sair (guardar rascunho)'}</Button>
+                    <Button type="submit" disabled={isSaving} className="px-10 py-3 text-base font-extrabold shadow-md rounded-xl active:scale-95 transition-transform">{isSaving ? 'Salvando...' : rapida ? 'Confirmar compra rápida' : 'Confirmar e Salvar Entrada'}</Button>
+                    </div>
                 </div>
             </form>
             </Card>
@@ -616,6 +803,8 @@ export const ProductEntryForm: React.FC<{
                 onClose={() => setIsBulkAddModalOpen(false)}
                 availableProducts={availableProducts}
                 onAddItems={handleBulkAddItems}
+                historicoFornecedor={historicoFornecedor}
+                nomeFornecedor={suppliers.find((f: Supplier) => f.id === supplierId)?.name}
             />
         </div>
     );

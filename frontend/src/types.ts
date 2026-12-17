@@ -13,6 +13,8 @@ export interface User {
     username: string;
     password?: string;
     role: Role;
+    /** Setores de patrimônio sob responsabilidade do usuário ("Meus bens") */
+    patrimonySectors?: string[];
 }
 
 export interface Product {
@@ -29,7 +31,7 @@ export interface Product {
     /** Estoque ideal: quanto se quer ter depois da compra; vazio = calcula pelo consumo */
     idealStock?: number | null;
     /** Foto do produto (600×600) e miniatura (200×200) */
-    photo?: { url?: string; thumbUrl?: string; source?: string; sizeKB?: number; updatedAt?: string };
+    photo?: { url?: string; thumbUrl?: string; source?: string; credit?: string; sizeKB?: number; updatedAt?: string };
     /** Reservado para pedidos autorizados não retirados (unidades básicas) */
     reservedUnits?: number;
     /** Código de barras (EAN/GTIN) — permite lançar com leitor */
@@ -40,6 +42,21 @@ export interface Product {
     unitsPerPack?: number;
     /** Frações avulsas de embalagens já abertas */
     looseQuantity?: number;
+    /** Onde o item fica guardado (id do armário/prateleira) */
+    storageLocation?: string | null;
+    /** Como o material é chamado no dia a dia (ex.: "pano de chão" para "saco alvejado"); entram na busca */
+    aliases?: string[];
+    /** Detalhes para quem pede: marca, tamanho, cor, para que serve */
+    details?: string;
+}
+
+/** Armário, prateleira, gaveta... do almoxarifado. O QR Code da etiqueta aponta para ele. */
+export interface StorageLocation {
+    id: string;
+    name: string;
+    kind: 'Armário' | 'Prateleira' | 'Gaveta' | 'Estante' | 'Caixa' | 'Outro';
+    note?: string;
+    itemCount?: number;
 }
 
 export interface Sector {
@@ -55,6 +72,9 @@ export interface Supplier {
     contactPerson: string;
     phone: string;
     email: string;
+    address?: string;      // endereço em uma linha (vem do XML ou do CNPJ) — usado no roteiro de compras
+    latitude?: number | null;
+    longitude?: number | null;
     isActive?: boolean;
 }
 
@@ -135,6 +155,19 @@ export interface ProductEntryItem {
     price: number;
     /** 'fraction' = comprado na unidade menor (ex.: gramas de um produto cuja unidade é Quilo) */
     unitType?: UnitType;
+    /** Onde o item foi guardado ao dar entrada */
+    storageLocationId?: string;
+    /** 'consumo' = "uso e consumo": compra que entra e já sai (só controle, não altera o saldo) */
+    destino?: 'estoque' | 'consumo';
+}
+
+/** Quem consumiu os itens de "uso e consumo" de uma entrada */
+export interface ConsumoDireto {
+    sectorId: string;
+    responsavel?: string;
+    motivo?: string;
+    /** data do consumo (AAAA-MM-DD); vazio = data da entrada */
+    data?: string;
 }
 
 export interface ProductEntry {
@@ -148,6 +181,10 @@ export interface ProductEntry {
     totalValue?: number;
     documentType?: 'NF-e' | 'NFC-e' | 'Cupom' | 'Manual';
     accessKey?: string;
+    /** Preenchido quando algum item é de "uso e consumo" (sectorId vem populado na leitura) */
+    consumo?: { sectorId: any; responsavel?: string; motivo?: string; data?: string };
+    /** Compra rápida: lançada já com baixa para um setor (nota e fornecedor opcionais) */
+    compraRapida?: boolean;
     createdAt: Date;
     registeredByUserId?: User; // Será populado
 }
@@ -203,6 +240,8 @@ export interface Patrimony {
     classification?: string;
     invoiceNumber?: string;
     notes?: string;
+    photo?: { url?: string; thumbUrl?: string };
+    lastCheckedAt?: string | Date;
     isActive?: boolean;
     createdAt?: string;
     updatedAt?: string;
@@ -213,6 +252,8 @@ export interface PatrimonyMovement {
     patrimonyId: string | Patrimony;
     originSector: string | PatrimonySector;
     destinationSector: string | PatrimonySector;
+    originLocation?: string | PatrimonyLocation;
+    destinationLocation?: string | PatrimonyLocation;
     quantity: number;
     requestedBy: string | User;
     authorizedBy?: string | User;

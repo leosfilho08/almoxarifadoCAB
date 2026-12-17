@@ -28,8 +28,8 @@ const PatrimonyMovements: React.FC = () => {
         try {
             await updatePatrimonyMovement(id, status);
             toast.success(status === MovementStatus.Authorized ? 'Movimentação autorizada!' : 'Movimentação negada!');
-        } catch (error) {
-            toast.error('Erro ao processar ação.');
+        } catch (error: any) {
+            toast.error(error?.message || 'Erro ao processar ação.');
         }
     };
 
@@ -109,12 +109,14 @@ const PatrimonyMovements: React.FC = () => {
                                             <p className="font-semibold text-slate-700">
                                                 {typeof m.originSector === 'object' ? (m.originSector as any).name : patrimonySectors.find(s => s.id === (m.originSector as any))?.name || '---'}
                                             </p>
+                                            {m.originLocation && typeof m.originLocation === 'object' && <p className="text-xs text-slate-500">{(m.originLocation as any).name}</p>}
                                         </div>
                                         <div>
                                             <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">Destino</p>
                                             <p className="font-semibold text-indigo-600">
                                                 {typeof m.destinationSector === 'object' ? (m.destinationSector as any).name : patrimonySectors.find(s => s.id === (m.destinationSector as any))?.name || '---'}
                                             </p>
+                                            {m.destinationLocation && typeof m.destinationLocation === 'object' && <p className="text-xs text-indigo-500">{(m.destinationLocation as any).name}</p>}
                                         </div>
                                     </div>
 

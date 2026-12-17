@@ -27,17 +27,23 @@ import { BulkAddModal } from './BulkAddModal';
 import { ProductEntryForm } from './EntryForm';
 import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
 import { InconsistencyReportModal } from './XmlImportReview';
+import { useStorageName } from '../../components/StorageLocationSelect';
+import { DestinoSelect } from '../../components/ConsumoDiretoPanel';
 
 export const PaginatedEntryItemsTable: React.FC<{
     items: ProductEntryItem[];
     onRemove?: (productId: string) => void;
-    onEdit?: (index: number, dados: { quantity: number; price: number }) => void;
+    onEdit?: (index: number, dados: { quantity: number; price: number; storageLocationId?: string }) => void;
+    /** Troca o destino do item (estoque ou uso e consumo). Sem esta função o seletor não aparece. */
+    onDestino?: (index: number, destino: 'estoque' | 'consumo') => void;
     readOnly?: boolean;
     itemsPerPage?: number;
-}> = ({ items, onRemove, onEdit, readOnly = false, itemsPerPage = 5 }) => {
+}> = ({ items, onRemove, onEdit, onDestino, readOnly = false, itemsPerPage = 5 }) => {
     const [currentPage, setCurrentPage] = useState(1);
     const [editando, setEditando] = useState<number | null>(null);
-    const [rascunho, setRascunho] = useState({ quantity: 0, price: 0 });
+    const [rascunho, setRascunho] = useState<{ quantity: number; price: number; storageLocationId: string }>({ quantity: 0, price: 0, storageLocationId: '' });
+    const { storageLocations } = useData();
+    const nomeLocal = useStorageName();
     
     // Reseta para a página 1 se a lista de itens mudar drasticamente
     useEffect(() => {
@@ -71,7 +77,23 @@ export const PaginatedEntryItemsTable: React.FC<{
                             <tr key={`${item.productId?.id || 'unknown'}-${idx}`} className={`transition-colors ${
                                 idx % 2 === 0 ? 'bg-white hover:bg-blue-50/30' : 'bg-gray-50/60 hover:bg-blue-50/30'
                             }`}>
-                                <td className="px-4 py-2 text-sm text-gray-900">{getProductName(item.productId)}</td>
+                                <td className="px-4 py-2 text-sm text-gray-900">
+                                    {getProductName(item.productId)}
+                                    {editando === startIndex + idx ? (
+                                        <select className="field !mt-1 !w-full !py-1 text-xs" aria-label="Onde guardar" value={rascunho.storageLocationId}
+                                            onChange={e => setRascunho({ ...rascunho, storageLocationId: e.target.value })}>
+                                            <option value="">Sem localização</option>
+                                            {storageLocations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                                        </select>
+                                    ) : item.destino === 'consumo' ? null : (item.storageLocationId || item.productId?.storageLocation) ? (
+                                        <span className="mt-0.5 block text-[11px] font-semibold text-primary-700" data-testid="local-no-item">📍 {nomeLocal(item.storageLocationId || item.productId?.storageLocation)}</span>
+                                    ) : null}
+                                    {!readOnly && onDestino ? (
+                                        <div><DestinoSelect value={item.destino} onChange={(d) => onDestino(startIndex + idx, d)} /></div>
+                                    ) : item.destino === 'consumo' ? (
+                                        <span data-testid="selo-consumo" className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">Uso e consumo</span>
+                                    ) : null}
+                                </td>
                                 <td className="px-4 py-2 text-sm text-gray-500 text-right whitespace-nowrap">
                                     {editando === startIndex + idx ? (
                                         <input type="number" min="1" className="field !w-20 !py-1 text-right" value={rascunho.quantity}
@@ -103,13 +125,13 @@ export const PaginatedEntryItemsTable: React.FC<{
                                     <td className="px-4 py-2 text-center">
                                         {onEdit && (editando === startIndex + idx ? (
                                             <>
-                                                <button type="button" onClick={() => { onEdit(startIndex + idx, rascunho); setEditando(null); }}
+                                                <button type="button" onClick={() => { onEdit(startIndex + idx, { quantity: rascunho.quantity, price: rascunho.price, ...(rascunho.storageLocationId ? { storageLocationId: rascunho.storageLocationId } : {}) }); setEditando(null); }}
                                                     className="mr-2 text-emerald-600 hover:text-emerald-800 font-bold text-xs">Salvar</button>
                                                 <button type="button" onClick={() => setEditando(null)} className="mr-2 text-gray-400 hover:text-gray-600 text-xs">Cancelar</button>
                                             </>
                                         ) : (
                                             <button type="button" aria-label={`Editar ${getProductName(item.productId)}`}
-                                                onClick={() => { setEditando(startIndex + idx); setRascunho({ quantity: item.quantity, price: item.price }); }}
+                                                onClick={() => { setEditando(startIndex + idx); setRascunho({ quantity: item.quantity, price: item.price, storageLocationId: item.storageLocationId || item.productId?.storageLocation || '' }); }}
                                                 className="mr-2 text-primary-600 hover:text-primary-800 text-xs font-bold">Editar</button>
                                         ))}
                                         <button type="button" onClick={() => onRemove(item.productId.id)} className="text-red-500 hover:text-red-700 transition-colors">

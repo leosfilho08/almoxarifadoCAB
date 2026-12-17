@@ -7,7 +7,10 @@ import toast from 'react-hot-toast';
 import { qrDataUrl } from '../lib/qr';
 import { useQrBaseUrl } from '../lib/publicUrl';
 import { regenerateSectorToken } from '../lib/api';
-import { printHtml, escapeHtml } from '../lib/print';
+import { printHtml, absoluteLogo } from '../lib/print';
+import { PerSheet, SHEET_OPTIONS, posterSheetsCss, renderPosterSheets, renderSectorPoster } from '../lib/sectorPoster';
+import { Segmented } from '../components/ui/Common';
+import { useRetiradaTexto } from '../lib/pickupDays';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { useConfirm } from '../components/ui/ConfirmProvider';
@@ -116,9 +119,10 @@ const Sectors: React.FC = () => {
     const confirm = useConfirm();
     const { sectors, addSector, updateSector, deleteSector, refresh } = useData();
     const qrBase = useQrBaseUrl();
+    const pickupText = useRetiradaTexto();
     const [gerando, setGerando] = useState('');
 
-    /** Cartaz A4 com o QR Code para o funcionário pedir material sem senha. */
+    /** Cartaz A5 com timbrado e o QR Code para o funcionário pedir material sem senha. */
     const imprimirCartaz = async (sector: any) => {
         const token = (sector as any).requestToken;
         if (!token) { toast.error('Este setor ainda não tem código. Clique em "Novo código".'); return; }
@@ -126,21 +130,42 @@ const Sectors: React.FC = () => {
         const qr = await qrDataUrl(url, 900);
         printHtml({
             title: `Pedido de material — ${sector.name}`,
-            bodyHtml: `<div style="text-align:center;font-family:Arial,Helvetica,sans-serif;padding:8mm">
-                <div style="font-size:13pt;font-weight:bold;letter-spacing:.15em;text-transform:uppercase;color:#9a3412">Colégio Americano Batista</div>
-                <div style="font-size:30pt;font-weight:900;line-height:1.05;margin:6mm 0 2mm">Precisa de material?</div>
-                <div style="font-size:15pt;color:#333;margin-bottom:6mm">Aponte a câmera do celular para o código abaixo</div>
-                <img src="${qr}" style="width:110mm;height:110mm"/>
-                <div style="font-size:22pt;font-weight:900;margin-top:4mm">Setor: ${escapeHtml(sector.name)}</div>
-                <ol style="display:inline-block;text-align:left;font-size:13pt;line-height:1.6;margin-top:6mm">
-                    <li>Escaneie o código — não precisa de senha</li>
-                    <li>Escolha os materiais e a quantidade</li>
-                    <li>Escreva seu nome e envie</li>
-                </ol>
-                <div style="font-size:11pt;color:#555;margin-top:6mm">Você recebe um número de protocolo. O almoxarifado avisa quando o pedido estiver liberado.</div>
-                <div style="font-size:9pt;color:#888;margin-top:4mm">${escapeHtml(url)}</div>
-            </div>`,
+            extraCss: posterSheetsCss(1),
+            bodyHtml: renderPosterSheets([renderSectorPoster({ sectorName: sector.name, qr, url, logoUrl: absoluteLogo(), pickupText })], 1).html,
         });
+    };
+
+    // ---- Imprimir os cartazes de vários setores de uma vez ----
+    const [loteAberto, setLoteAberto] = useState(false);
+    const [loteSel, setLoteSel] = useState<string[]>([]);
+    const [porFolha, setPorFolha] = useState<PerSheet>(() => (Number(localStorage.getItem('gap-cartaz-por-folha')) as PerSheet) || 4);
+    const [copias, setCopias] = useState(1);
+    const [imprimindo, setImprimindo] = useState(false);
+    const comCodigo = (sectors as any[]).filter((s) => s.requestToken).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const semCodigo = (sectors as any[]).filter((s) => !s.requestToken);
+    const abrirLote = () => { setLoteSel(comCodigo.map((s) => s.id)); setLoteAberto(true); };
+    const escolhidos = comCodigo.filter((s) => loteSel.includes(s.id));
+    const totalCartazes = escolhidos.length * Math.max(1, copias);
+    const totalFolhas = Math.ceil(totalCartazes / porFolha);
+
+    const imprimirLote = async () => {
+        if (!escolhidos.length) { toast.error('Escolha ao menos um setor.'); return; }
+        if (qrBase.isLocal && !(await confirm({ title: 'Endereço só funciona neste computador', message: `Os QR Codes vão apontar para ${qrBase.base}, que só funciona neste computador.\nCelulares não conseguirão abrir.`, confirmLabel: 'Imprimir mesmo assim' }))) return;
+        setImprimindo(true);
+        try {
+            const logoUrl = absoluteLogo();
+            const posters: string[] = [];
+            for (const s of escolhidos) {
+                const url = `${qrBase.base}/solicitar/${s.requestToken}`;
+                const qr = await qrDataUrl(url, 600);
+                const html = renderSectorPoster({ sectorName: s.name, qr, url, logoUrl, pickupText });
+                for (let i = 0; i < Math.max(1, copias); i++) posters.push(html);
+            }
+            localStorage.setItem('gap-cartaz-por-folha', String(porFolha));
+            printHtml({ title: 'Cartazes de pedido de material', extraCss: posterSheetsCss(porFolha), bodyHtml: renderPosterSheets(posters, porFolha).html });
+            setLoteAberto(false);
+        } catch (e: any) { toast.error(e.message || 'Não foi possível gerar os cartazes.'); }
+        finally { setImprimindo(false); }
     };
 
     const novoCodigo = async (sector: any) => {
@@ -189,7 +214,10 @@ const Sectors: React.FC = () => {
                     <h1 className="text-2xl font-bold text-gray-800">Setores</h1>
                     <p className="text-sm text-gray-500">Imprima o cartaz com QR e fixe no setor: o funcionário pede material pelo celular, sem senha.</p>
                 </div>
-                <Button onClick={openAddModal}>Novo Setor</Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={abrirLote} disabled={!comCodigo.length} data-testid="cartazes-lote">Imprimir todos os cartazes</Button>
+                    <Button onClick={openAddModal}>Novo Setor</Button>
+                </div>
             </div>
 
             <div className={`rounded-2xl border px-4 py-3 text-sm ${qrBase.isLocal ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
@@ -218,6 +246,36 @@ const Sectors: React.FC = () => {
                     ))}
                 </ul>
             </Card>
+
+            <Modal isOpen={loteAberto} onClose={() => setLoteAberto(false)} title="Imprimir cartazes dos setores" subtitle="Escolha os setores e quantos cartazes cabem em cada folha" size="md"
+                footer={<div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm text-gray-600" data-testid="lote-resumo">{totalCartazes} cartaz(es) · {totalFolhas} folha(s)</span>
+                    <div className="flex gap-2"><Button variant="secondary" onClick={() => setLoteAberto(false)}>Cancelar</Button>
+                        <Button onClick={imprimirLote} loading={imprimindo} disabled={!escolhidos.length} data-testid="lote-imprimir">Imprimir</Button></div>
+                </div>}>
+                <div className="space-y-4">
+                    <div>
+                        <p className="field-label">Cartazes por folha</p>
+                        <Segmented value={String(porFolha)} onChange={(v) => setPorFolha(Number(v) as PerSheet)} options={SHEET_OPTIONS.map((o) => ({ value: String(o.value), label: <span data-testid={`por-folha-${o.value}`}>{o.label}</span> }))} />
+                        <p className="mt-1.5 text-xs text-gray-500">{SHEET_OPTIONS.find((o) => o.value === porFolha)?.hint}</p>
+                    </div>
+                    <Input label="Cópias de cada setor" type="number" min={1} max={20} value={copias} onChange={(e) => setCopias(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
+                    <div>
+                        <div className="mb-1.5 flex items-center justify-between">
+                            <p className="field-label !mb-0">Setores ({escolhidos.length} de {comCodigo.length})</p>
+                            <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setLoteSel(comCodigo.map((s) => s.id))}>Todos</Button><Button size="sm" variant="ghost" onClick={() => setLoteSel([])}>Limpar</Button></div>
+                        </div>
+                        <ul className="max-h-60 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-200" data-testid="lote-setores">
+                            {comCodigo.map((s) => (
+                                <li key={s.id}><label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-gray-50">
+                                    <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={loteSel.includes(s.id)} onChange={() => setLoteSel((p) => p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id])} />
+                                    <span className="text-sm font-medium text-gray-800">{s.name}</span></label></li>
+                            ))}
+                        </ul>
+                        {semCodigo.length > 0 && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Sem código, não entram: {semCodigo.map((s: any) => s.name).join(', ')}. Use “Novo código” em cada um.</p>}
+                    </div>
+                </div>
+            </Modal>
 
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingSector ? 'Editar Setor' : 'Adicionar Setor'}>
                 <SectorForm sector={editingSector} onSave={handleSave} onCancel={() => setIsModalOpen(false)} />

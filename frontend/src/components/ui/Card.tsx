@@ -4,7 +4,7 @@ import { cn } from './cn';
 type CardProps = React.HTMLAttributes<HTMLDivElement> & { children: React.ReactNode };
 
 export const Card: React.FC<CardProps> = ({ children, className, ...props }) => (
-    <div className={cn('bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden', className)} {...props}>{children}</div>
+    <div className={cn('surface-glass spotlight rounded-2xl overflow-hidden', className)} {...props}>{children}</div>
 );
 
 export const CardHeader: React.FC<{ title: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode; className?: string }> = ({ title, subtitle, actions, className }) => (

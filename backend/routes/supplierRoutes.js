@@ -1,4 +1,5 @@
 const express = require('express');
+const Joi = require('joi');
 const supplierController = require('../controllers/genericController')(require('../models/Supplier'));
 const { authenticateToken, requirePermission } = require('../middleware/auth');
 const { PERMISSIONS } = require('../config/permissions');
@@ -35,6 +36,24 @@ const ProductEntry = require('../models/ProductEntry');
 
 router.post('/', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(supplierSchema), supplierController.create);
 router.put('/:id', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(supplierSchema), supplierController.update);
+
+/** PATCH /suppliers/:id/location — grava só o endereço/coordenadas (usado direto no roteiro de compras). */
+router.patch('/:id/location', requirePermission(PERMISSIONS.SUPPLIER_WRITE), validate(Joi.object({
+    address: Joi.string().allow('').max(300).required(),
+    latitude: Joi.number().min(-90).max(90).allow(null).optional(),
+    longitude: Joi.number().min(-180).max(180).allow(null).optional(),
+})), async (req, res, next) => {
+    try {
+        const Supplier = require('../models/Supplier');
+        const set = { address: req.body.address.trim() };
+        if ('latitude' in req.body) set.latitude = req.body.latitude;
+        if ('longitude' in req.body) set.longitude = req.body.longitude;
+        const doc = await Supplier.findByIdAndUpdate(req.params.id, { $set: set }, { new: true }).lean();
+        if (!doc) return res.status(404).json({ message: 'Fornecedor não encontrado.' });
+        require('../utils/audit').registrarAuditoria(req, { acao: 'alterar', entidade: 'fornecedor', entidadeId: doc._id, descricao: `Endereço de ${doc.tradeName || doc.name}: ${set.address || '(removido)'}` });
+        res.json(require('../utils/toClient')(doc));
+    } catch (error) { next(error); }
+});
 
 router.delete('/:id', requirePermission(PERMISSIONS.SUPPLIER_WRITE), async (req, res, next) => {
     try {

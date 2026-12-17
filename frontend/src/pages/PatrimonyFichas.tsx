@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
 import { PatrimonyStatus, Patrimony } from '../types';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -8,19 +9,53 @@ import { PageHeader, Segmented, EmptyState, useDebounced } from '../components/u
 import { IconFile, IconPrint, IconSearch, IconUpload, IconMapPin } from '../components/ui/Icons';
 import { brl, normalize, refId, refName } from '../lib/format';
 import { buildFichaHtml, printFichas, FICHA_PREVIEW_CSS, FichaGroup } from '../lib/ficha';
+import { prepararFoto } from '../lib/photo';
+import { uploadAssetPhoto } from '../lib/api';
+import { AssetDetailModal } from '../components/AssetDetailModal';
 
 type GroupBy = 'location' | 'sector';
 const GERENTE_KEY = 'gap-ficha-gerente';
 const RESP_KEY = 'gap-ficha-responsaveis';
 
+/** Uma linha da lista de bens do local, com foto e botões para tirar/enviar a foto ali mesmo. */
+const LinhaFoto: React.FC<{ bem: Patrimony; onAbrir: () => void; onSalva: () => void }> = ({ bem, onAbrir, onSalva }) => {
+    const camera = React.useRef<HTMLInputElement>(null);
+    const arquivo = React.useRef<HTMLInputElement>(null);
+    const [ocupado, setOcupado] = useState(false);
+    const enviar = async (f: File, origem: 'manual' | 'camera') => {
+        setOcupado(true);
+        try { const p = await prepararFoto(f, 'inteiro'); await uploadAssetPhoto(bem.id, p.foto, p.miniatura, origem); toast.success(`Foto do bem ${bem.tagNumber} salva.`); onSalva(); }
+        catch (e: any) { toast.error(e.amigavel ? e.message : (e.message || 'Não foi possível usar esta imagem.')); }
+        finally { setOcupado(false); }
+    };
+    const tem = !!bem.photo?.thumbUrl;
+    return (
+        <li className="flex items-center gap-3 px-3 py-2" data-testid="linha-foto-bem">
+            <button type="button" onClick={onAbrir} title="Abrir a ficha do bem" className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-[10px] text-gray-400">
+                {tem ? <img src={bem.photo!.thumbUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : 'sem foto'}
+            </button>
+            <div className="min-w-0 flex-1"><p className="font-mono text-xs font-black text-gray-900">#{bem.tagNumber}</p><p className="truncate text-sm text-gray-700">{bem.name}</p></div>
+            <div className="flex shrink-0 gap-1.5">
+                <Button type="button" size="sm" variant={tem ? 'ghost' : 'outline'} loading={ocupado} onClick={() => camera.current?.click()}>{tem ? 'Trocar' : 'Tirar foto'}</Button>
+                {!tem && <Button type="button" size="sm" variant="ghost" disabled={ocupado} onClick={() => arquivo.current?.click()}>Arquivo</Button>}
+            </div>
+            <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviar(f, 'camera'); }} />
+            <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviar(f, 'manual'); }} />
+        </li>
+    );
+};
+
 const PatrimonyFichas: React.FC = () => {
-    const { patrimonies } = useData();
+    const { patrimonies, refresh } = useData();
     const [groupBy, setGroupBy] = useState<GroupBy>('location');
     const [search, setSearch] = useState('');
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [current, setCurrent] = useState<string>('');
     const [includeDischarged, setIncludeDischarged] = useState(false);
     const [showValue, setShowValue] = useState(false);
+    const [showFoto, setShowFoto] = useState(true);       // coluna de foto de cada bem na ficha
+    const [soSemFoto, setSoSemFoto] = useState(false);
+    const [fichaBem, setFichaBem] = useState<Patrimony | null>(null);
     const [gerente, setGerente] = useState(() => localStorage.getItem(GERENTE_KEY) || '');
     const [responsaveis, setResponsaveis] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(RESP_KEY) || '{}'); } catch { return {}; } });
     const [fotos, setFotos] = useState<Record<string, string>>({});
@@ -72,7 +107,7 @@ const PatrimonyFichas: React.FC = () => {
             itens: [...g.itens]
                 .sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true }))
                 .flatMap((p) => Array.from({ length: Math.max(1, p.quantity || 1) }, () => ({
-                    etiqueta: p.tagNumber, descricao: p.description || p.name, notaFiscal: p.invoiceNumber || '', classificacao: p.classification || '', valor: Number(p.value) || 0,
+                    etiqueta: p.tagNumber, descricao: p.description || p.name, notaFiscal: p.invoiceNumber || '', classificacao: p.classification || '', valor: Number(p.value) || 0, foto: p.photo?.thumbUrl,
                 }))),
         };
     };
@@ -80,13 +115,13 @@ const PatrimonyFichas: React.FC = () => {
     const currentGroup = groups.find((g) => g.key === current);
     const preview = useMemo(() => {
         const f = current ? toFicha(current) : null;
-        return f ? buildFichaHtml(f, { gerente, mostrarValor: showValue }) : '';
+        return f ? buildFichaHtml(f, { gerente, mostrarValor: showValue, mostrarFoto: showFoto }) : '';
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [current, groups, gerente, responsaveis, fotos, showValue]);
+    }, [current, groups, gerente, responsaveis, fotos, showValue, showFoto]);
 
     const print = (keys: string[]) => {
         const list = keys.map(toFicha).filter(Boolean) as FichaGroup[];
-        if (list.length) printFichas(list, { gerente, mostrarValor: showValue });
+        if (list.length) printFichas(list, { gerente, mostrarValor: showValue, mostrarFoto: showFoto });
     };
 
     const onFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -146,15 +181,34 @@ const PatrimonyFichas: React.FC = () => {
                                 <Input label="Gerente Administrativa Financeira" value={gerente} onChange={(e) => setGerente(e.target.value)} placeholder="Nome (fica salvo para as próximas fichas)" />
                                 <div className="flex flex-wrap items-center gap-3 md:col-span-2">
                                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-                                        <IconUpload className="h-4 w-4" /> {fotos[respKey] ? 'Trocar foto do ambiente' : 'Inserir foto do ambiente'}
+                                        <IconUpload className="h-4 w-4" /> {fotos[respKey] ? 'Trocar foto do ambiente' : 'Inserir foto do ambiente (só nesta impressão)'}
                                         <input type="file" accept="image/*" className="hidden" onChange={onFoto} disabled={!current} />
                                     </label>
                                     {fotos[respKey] && <button className="text-xs font-semibold text-red-600" onClick={() => { const f = { ...fotos }; delete f[respKey]; setFotos(f); }}>Remover foto</button>}
                                     <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" className="accent-primary-600" checked={includeDischarged} onChange={(e) => setIncludeDischarged(e.target.checked)} /> Incluir bens baixados</label>
                                     <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" className="accent-primary-600" checked={showValue} onChange={(e) => setShowValue(e.target.checked)} /> Mostrar valor por item</label>
+                                    <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" className="accent-primary-600" checked={showFoto} onChange={(e) => setShowFoto(e.target.checked)} data-testid="mostrar-foto-bens" /> Foto de cada bem na ficha</label>
                                 </div>
                             </div>
                         </Card>
+
+                        {currentGroup && (() => {
+                            const comFoto = currentGroup.itens.filter((p) => p.photo?.thumbUrl).length;
+                            const lista = [...currentGroup.itens].filter((p) => !soSemFoto || !p.photo?.thumbUrl).sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true }));
+                            return (
+                                <Card data-testid="fotos-dos-bens">
+                                    <CardHeader title="Fotos dos bens" subtitle={`${comFoto} de ${currentGroup.itens.length} com foto · aparecem na ficha impressa`} />
+                                    <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-2 text-sm">
+                                        <label className="flex items-center gap-2 text-gray-700"><input type="checkbox" className="accent-primary-600" checked={soSemFoto} onChange={(e) => setSoSemFoto(e.target.checked)} /> Mostrar só os que faltam</label>
+                                        <span className="hidden text-xs text-gray-500 sm:inline">Toque em “Tirar foto” para abrir a câmera do celular.</span>
+                                    </div>
+                                    <ul className="max-h-[50vh] divide-y divide-gray-100 overflow-y-auto">
+                                        {lista.length === 0 ? <li className="px-5 py-6 text-center text-sm text-gray-500">Todos os bens deste local já têm foto.</li>
+                                            : lista.map((p) => <LinhaFoto key={p.id} bem={p} onAbrir={() => setFichaBem(p)} onSalva={() => refresh(['patrimonies'])} />)}
+                                    </ul>
+                                </Card>
+                            );
+                        })()}
 
                         <Card className="p-3 sm:p-5 bg-gray-100">
                             <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500"><IconMapPin className="h-4 w-4" /> Pré-visualização (papel A4)</p>
@@ -168,6 +222,7 @@ const PatrimonyFichas: React.FC = () => {
                     </div>
                 </div>
             )}
+            <AssetDetailModal bem={fichaBem ? (patrimonies.find((x) => x.id === fichaBem.id) || fichaBem) : null} gestao onClose={() => setFichaBem(null)} onChanged={() => refresh(['patrimonies'])} />
         </div>
     );
 };

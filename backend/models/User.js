@@ -9,6 +9,8 @@ const userSchema = new mongoose.Schema({
     phone: { type: String, trim: true, default: '' },
     password: { type: String, required: true, select: false }, // `select: false` impede que a senha seja retornada em queries
     mustChangePassword: { type: Boolean, default: false },   // obriga a troca no próximo login
+    // Setores de patrimônio sob responsabilidade do usuário ("Meus bens"): ele vê e pede movimentação dos bens deles
+    patrimonySectors: [{ type: mongoose.Schema.Types.ObjectId, ref: 'PatrimonySector' }],
     role: { type: String, enum: require('../config/permissions').ROLES, default: 'Operador' },
 });
 

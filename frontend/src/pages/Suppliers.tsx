@@ -2,10 +2,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced } from '../components/ui/Common';
-import { IconSearch } from '../components/ui/Icons';
+import { IconSearch, IconMapPin } from '../components/ui/Icons';
 import { normalize } from '../lib/format';
 import { useData } from '../context/DataContext';
 import type { Supplier } from '../types';
+import toast from 'react-hot-toast';
+import { lookupCnpj } from '../lib/api';
+import { linkGoogleMapsLugar } from '../lib/roteiro';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -35,6 +38,8 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
     const [contactPerson, setContactPerson] = useState(supplier?.contactPerson || '');
     const [phone, setPhone] = useState(supplier?.phone || '');
     const [email, setEmail] = useState(supplier?.email || '');
+    const [address, setAddress] = useState(supplier?.address || '');
+    const [buscando, setBuscando] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -42,11 +47,25 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
         setIsSaving(true);
         try {
             const supplierData = { name,
-            tradeName, cnpj, contactPerson, phone, email };
+            tradeName, cnpj, contactPerson, phone, email, address: address.trim() };
             await onSave(supplier ? { ...supplier, ...supplierData } : supplierData);
         } finally {
             setIsSaving(false);
         }
+    };
+
+    /** Puxa o endereço (e o que estiver faltando) da base pública do CNPJ. */
+    const buscarEndereco = async () => {
+        const digitos = cnpj.replace(/\D/g, '');
+        if (digitos.length !== 14) { toast.error('Digite o CNPJ completo (14 números) para buscar o endereço.'); return; }
+        setBuscando(true);
+        try {
+            const r: any = await lookupCnpj(digitos);
+            if (!r.found || !r.address) { toast.error(r.message || 'A consulta não trouxe o endereço. Digite manualmente.'); return; }
+            setAddress(r.address);
+            if (!tradeName && r.tradeName) setTradeName(r.tradeName);
+            toast.success('Endereço preenchido — confira antes de salvar.');
+        } catch (e: any) { toast.error(e.message || 'Consulta indisponível.'); } finally { setBuscando(false); }
     };
 
     return (
@@ -93,6 +112,23 @@ const SupplierForm: React.FC<{ supplier?: Supplier; onSave: (supplier: Omit<Supp
                         placeholder="Nome do representante"
                         icon={<IconUser />}
                     />
+                    <div className="md:col-span-2" data-testid="campo-endereco">
+                        <Input
+                            label="Endereço da loja"
+                            value={address}
+                            onChange={e => setAddress(e.target.value)}
+                            disabled={isSaving}
+                            placeholder="Rua, número, bairro, cidade - UF"
+                            hint="Usado no roteiro de compras (Google Maps / Waze). Vem sozinho ao importar o XML da nota."
+                            icon={<IconMapPin />}
+                        />
+                        <div className="mt-1.5 flex flex-wrap gap-3 text-xs font-semibold">
+                            <button type="button" onClick={buscarEndereco} disabled={buscando || isSaving} className="text-primary-700 hover:underline disabled:opacity-50">
+                                {buscando ? 'Buscando...' : 'Buscar pelo CNPJ'}
+                            </button>
+                            {address.trim() && <a href={linkGoogleMapsLugar(address)} target="_blank" rel="noreferrer" className="text-primary-700 hover:underline">Conferir no mapa</a>}
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -239,7 +275,7 @@ const Suppliers: React.FC = () => {
     const sortedSuppliers = useMemo(() => {
         const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
         return suppliers.filter((s) => s.isActive !== false).map((s) => ({
-            s, text: normalize(`${s.name} ${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.contactPerson} ${s.phone} ${s.email}`),
+            s, text: normalize(`${s.name} ${s.cnpj || ''} ${(s.cnpj || '').replace(/\D/g, '')} ${s.contactPerson} ${s.phone} ${s.email} ${s.address || ''}`),
         })).sort((a, b) => collator.compare(a.s.name, b.s.name));
     }, [suppliers]);
     const filteredSuppliers = useMemo(() => sortedSuppliers.filter((x) => !q || q.split(/\s+/).every((w) => x.text.includes(w))).map((x) => x.s), [sortedSuppliers, q]);
@@ -306,6 +342,9 @@ const Suppliers: React.FC = () => {
                                         <div className="text-sm font-bold text-gray-800 truncate" title={supplier.name}>{supplier.tradeName || supplier.name}</div>
                                         {supplier.tradeName && <div className="text-xs text-gray-500 truncate" title={supplier.name}>{supplier.name}</div>}
                                         <div className="text-[10px] text-gray-400 font-mono mt-0.5">{supplier.cnpj || 'CNPJ não informado'}</div>
+                                        {supplier.address
+                                            ? <div className="text-xs text-gray-500 mt-1 line-clamp-2" title={supplier.address}>📍 {supplier.address}</div>
+                                            : <div className="text-[11px] text-amber-600 mt-1">sem endereço (edite ou importe uma nota)</div>}
                                     </td>
                                     <td className="px-4 py-4">
                                         <div className="text-sm text-gray-600 font-medium">{supplier.contactPerson}</div>
@@ -352,6 +391,7 @@ const Suppliers: React.FC = () => {
                                 <h3 className="font-bold text-gray-900 break-words">{supplier.tradeName || supplier.name}</h3>
                                 {supplier.tradeName && <p className="text-xs text-gray-500 break-words">{supplier.name}</p>}
                                 <p className="text-[10px] text-gray-400 font-mono">{supplier.cnpj || 'Sem CNPJ'}</p>
+                                {supplier.address ? <p className="mt-1 text-xs text-gray-500 break-words">📍 {supplier.address}</p> : <p className="mt-1 text-[11px] text-amber-600">sem endereço</p>}
                             </div>
                             <div className="flex gap-1">
                                 <button onClick={() => openEditModal(supplier)} className="p-2 bg-gray-50 rounded-lg text-primary-600"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg></button>

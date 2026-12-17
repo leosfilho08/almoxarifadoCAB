@@ -8,7 +8,8 @@ import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Badge } from '../components/ui/Badge';
 import { PageHeader, EmptyState, StatCard, Segmented, Spinner, useDebounced } from '../components/ui/Common';
-import { IconCheck, IconPlus, IconSearch, IconAlert, IconPrint, IconDownload, IconBox, IconX } from '../components/ui/Icons';
+import { IconCheck, IconPlus, IconSearch, IconAlert, IconPrint, IconDownload, IconBox, IconX, IconCamera } from '../components/ui/Icons';
+import { CameraScanner } from '../components/CameraScanner';
 import { cn } from '../components/ui/cn';
 import { brl, dateTimeBR, normalize, num, round2 } from '../lib/format';
 import { isFractionable, perPack } from '../lib/units';
@@ -48,6 +49,7 @@ const Inventory: React.FC = () => {
     const [cega, setCega] = useState(false);   // padrão: conferência com o saldo à vista
     const [escopo, setEscopo] = useState<string[]>([]);
     const [busca, setBusca] = useState('');
+    const [camera, setCamera] = useState(false);
     const [filtro, setFiltro] = useState<Filtro>('todos');
     const [mostrarSaldo, setMostrarSaldo] = useState(true);
     const [ultimaSync, setUltimaSync] = useState<string>(new Date().toISOString());
@@ -119,7 +121,7 @@ const Inventory: React.FC = () => {
             if (filtro === 'divergentes' && (!contado || dif === 0)) return false;
             if (filtro === 'ok' && (!contado || dif !== 0)) return false;
             if (!q) return true;
-            return normalize(`${i.productId?.name} ${i.productId?.barcode || ''}`).includes(q);
+            return normalize(`${i.productId?.name} ${(i.productId?.aliases || []).join(' ')} ${i.productId?.barcode || ''}`).includes(q);
         });
     }, [atual, filtro, q]);
 
@@ -245,8 +247,10 @@ const Inventory: React.FC = () => {
                         {atual.status === 'Em contagem' && (
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
                                 <Input containerClassName="lg:col-span-5" placeholder="Buscar produto..." value={busca} onChange={(e) => setBusca(e.target.value)} icon={<IconSearch />} />
-                                <input ref={codigoRef} className="field lg:col-span-4 font-mono" placeholder="Bipe o código de barras" inputMode="numeric"
+                                <input ref={codigoRef} className="field lg:col-span-3 font-mono" placeholder="Bipe o código de barras" inputMode="numeric"
                                     onKeyDown={(e) => { if (e.key === 'Enter') { porCodigo((e.target as HTMLInputElement).value); (e.target as HTMLInputElement).value = ''; } }} aria-label="Código de barras" />
+                                <Button variant="outline" className="lg:col-span-1" icon={<IconCamera className="h-4 w-4" />} onClick={() => setCamera(true)} aria-label="Ler código de barras com a câmera">Câmera</Button>
+                                <CameraScanner open={camera} onClose={() => setCamera(false)} alvo="barras" title="Contagem: ler código de barras" onResult={porCodigo} />
                                 <label className="lg:col-span-12 flex items-center gap-2 text-sm text-gray-700">
                                     <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={mostrarSaldo} onChange={(e) => setMostrarSaldo(e.target.checked)} disabled={atual.blind} />
                                     Mostrar o saldo do sistema ao lado de cada item {atual.blind && <span className="text-xs text-gray-500">(indisponível: esta contagem foi aberta como cega)</span>}

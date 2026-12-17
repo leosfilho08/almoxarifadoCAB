@@ -23,6 +23,7 @@ import { IconRefresh } from '../components/ui/Icons';
 import { brl, dateTimeBR, shortId, normalize } from '../lib/format';
 import { describeItem, unitPrice, toPackQty } from '../lib/units';
 import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
+import { pendenteDeEntrega, consolidarPendentes, diasAguardando } from '../lib/pendingDelivery';
 
 const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : 'danger');
 const keyOf = (i: { productId: string; unitType?: UnitType }) => `${i.productId}|${i.unitType || 'pack'}`;
@@ -229,7 +230,8 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const podeDevolver = hasPermission(user as any, PERMISSIONS.ORDER_RETURN as any);
     const podeExcluir = hasPermission(user as any, PERMISSIONS.ORDER_DELETE as any);
     const isAdmin = podeVerTodos;
-    const [status, setStatus] = useState<'all' | OrderStatus>(isAdmin ? OrderStatus.Pending : 'all');
+    const [status, setStatus] = useState<'all' | 'entrega' | OrderStatus>(isAdmin ? OrderStatus.Pending : 'all');
+    const [listaAberta, setListaAberta] = useState(true);
     const [search, setSearch] = useState('');
     const [sector, setSector] = useState('all');
     const [editing, setEditing] = useState<{ order: Order; adding: boolean } | null>(null);
@@ -247,18 +249,31 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const counts = useMemo(() => ({
         all: mine.length,
         [OrderStatus.Pending]: mine.filter((o) => o.status === OrderStatus.Pending).length,
+        entrega: mine.filter(pendenteDeEntrega).length,
         [OrderStatus.Authorized]: mine.filter((o) => o.status === OrderStatus.Authorized).length,
         [OrderStatus.Denied]: mine.filter((o) => o.status === OrderStatus.Denied).length,
     }), [mine]);
 
     const filtered = useMemo(() => {
-        const list = mine.filter((o) => (status === 'all' || o.status === status) && (sector === 'all' || o.sectorId?.id === sector)
+        const list = mine.filter((o) => (status === 'all' || (status === 'entrega' ? pendenteDeEntrega(o) : o.status === status)) && (sector === 'all' || o.sectorId?.id === sector)
             && (!q || normalize(`${shortId(o.id)} ${o.sectorId?.name} ${o.createdBy?.name} ${o.comments} ${o.items.map((i) => i.productId?.name).join(' ')}`).includes(q)));
         // Pendentes: mais antigos primeiro (fila); demais: mais recentes primeiro
-        return status === OrderStatus.Pending ? [...list].reverse() : list;
+        return status === OrderStatus.Pending || status === 'entrega' ? [...list].reverse() : list;
     }, [mine, status, sector, q]);
 
     const pg = usePagination(filtered, 10, `${status}|${sector}|${q}`);
+    // Lista de separação: tudo o que ainda precisa sair do almoxarifado, somado por produto
+    const separacao = useMemo(() => (status === 'entrega' ? consolidarPendentes(filtered) : []), [status, filtered]);
+    const imprimirSeparacao = () => printHtml({
+        title: 'Lista de separação — pedidos a entregar',
+        bodyHtml: `${reportHeader('Lista de separação', `${filtered.length} pedido(s) aguardando entrega · ${separacao.length} produto(s)${sector !== 'all' ? ` · setor: ${sectors.find((x) => x.id === sector)?.name || ''}` : ''}`)}
+          ${htmlTable(['Produto', 'Quantidade a separar', 'Pedidos', 'Setores', 'Espera (dias)'],
+            separacao.map((l) => [l.produto, l.quantidade, l.pedidos, l.setores.join(', '), l.maisAntigoDias]), { align: ['l', 'r', 'c', 'l', 'c'] })}
+          <h2>Pedidos</h2>
+          ${htmlTable(['Pedido', 'Setor', 'Solicitante', 'Autorizado em', 'Espera (dias)', 'Itens'],
+            filtered.map((o) => [`#${shortId(o.id)}`, o.sectorId?.name || '-', o.createdBy?.name || (o as any).requesterName || '-', o.authorizedAt ? dateTimeBR(o.authorizedAt) : '-', diasAguardando(o),
+              o.items.map((i) => `${i.productId?.name || 'Produto removido'} (${describeItem(i.productId, i.quantity, (i.unitType || 'pack') as UnitType)})`).join('; ')]), { align: ['l', 'l', 'l', 'l', 'c', 'l'] })}`,
+    });
 
     const deny = async () => {
         if (!denying) return;
@@ -277,6 +292,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                     <Segmented value={status} onChange={setStatus} className="overflow-x-auto"
                         options={[
                             { value: OrderStatus.Pending, label: <>Pendentes <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Pending]}</span></> },
+                            { value: 'entrega', label: <>A entregar <span className="ml-1 text-xs opacity-70">{counts.entrega}</span></> },
                             { value: OrderStatus.Authorized, label: <>Autorizados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Authorized]}</span></> },
                             { value: OrderStatus.Denied, label: <>Negados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Denied]}</span></> },
                             { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-70">{counts.all}</span></> },
@@ -291,8 +307,39 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                 </div>
             </Card>
 
+            {status === 'entrega' && separacao.length > 0 && (
+                <Card className="mb-5 border-l-4 border-l-sky-400">
+                    <div className="flex flex-wrap items-center gap-3 p-4">
+                        <div className="min-w-0 flex-1">
+                            <p className="font-bold text-gray-900">Para separar e entregar: {separacao.length} produto(s) em {filtered.length} pedido(s)</p>
+                            <p className="text-xs text-gray-500">Material já autorizado e reservado, ainda sem recebimento confirmado. Os pedidos mais antigos aparecem primeiro.</p>
+                        </div>
+                        <Button size="sm" variant="outline" onClick={() => setListaAberta((v) => !v)}>{listaAberta ? 'Ocultar lista' : 'Ver lista de produtos'}</Button>
+                        <Button size="sm" variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={imprimirSeparacao}>Imprimir lista de separação</Button>
+                    </div>
+                    {listaAberta && (
+                        <div className="overflow-x-auto border-t border-gray-100">
+                            <table className="table-base !table-fixed !w-full min-w-[640px]">
+                                <colgroup><col /><col className="w-44" /><col className="w-24" /><col className="w-64" /></colgroup>
+                                <thead><tr><th>Produto</th><th className="text-right">Quantidade</th><th className="text-center">Pedidos</th><th>Setores</th></tr></thead>
+                                <tbody>
+                                    {separacao.map((l) => (
+                                        <tr key={l.chave}>
+                                            <td className="font-medium text-gray-900"><span className="line-clamp-2 break-words">{l.produto}</span></td>
+                                            <td className="text-right font-bold">{l.quantidade}</td>
+                                            <td className="text-center">{l.pedidos}</td>
+                                            <td className="text-xs text-gray-600"><span className="line-clamp-2">{l.setores.join(', ')}</span></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </Card>
+            )}
+
             {pg.pageItems.length === 0 ? (
-                <Card><EmptyState title="Nenhum pedido encontrado" description="Ajuste os filtros ou a busca." /></Card>
+                <Card><EmptyState title={status === 'entrega' ? 'Nada aguardando entrega' : 'Nenhum pedido encontrado'} description={status === 'entrega' ? 'Todo material autorizado já foi recebido.' : 'Ajuste os filtros ou a busca.'} /></Card>
             ) : (
                 <div className="space-y-4">
                     {pg.pageItems.map((order) => {

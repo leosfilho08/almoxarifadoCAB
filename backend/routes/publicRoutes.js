@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const Order = require('../models/Order');
 const Patrimony = require('../models/Patrimony');
 const PatrimonyMovement = require('../models/PatrimonyMovement');
+const StorageLocation = require('../models/StorageLocation');
 
 const router = express.Router();
 const { getPublicUrl, listLanAddresses } = require('../utils/network');
@@ -76,8 +77,15 @@ router.get('/patrimony/:tag', async (req, res, next) => {
             .sort({ createdAt: -1 }).limit(5)
             .populate('originSector', 'name').populate('destinationSector', 'name').lean();
 
+        // Linha do tempo pública: só o que interessa a quem lê a plaqueta (onde esteve, situação, conferência) — sem nomes de pessoas, custos ou defeitos
+        const PatrimonyEvent = require('../models/PatrimonyEvent');
+        const eventos = await PatrimonyEvent.find({ patrimonyId: bem._id, type: { $in: ['cadastro', 'localizacao', 'movimentacao', 'situacao', 'baixa', 'inventario'] } })
+            .sort({ createdAt: -1 }).limit(8).lean();
+
         res.json({
+            history: eventos.map((e) => ({ type: e.type, description: String(e.description).split(' — motivo:')[0], at: e.createdAt })),
             patrimony: {
+                photoUrl: bem.photo?.url || '',
                 id: String(bem._id),
                 tagNumber: bem.tagNumber,
                 name: bem.name,
@@ -120,6 +128,7 @@ router.get('/label/:productId', async (req, res, next) => {
             return res.status(404).json({ message: 'Etiqueta inválida.' });
         }
         const product = await Product.findById(productId).populate('category', 'name');
+        const localDoProduto = product && product.storageLocation ? await StorageLocation.findById(product.storageLocation).select('name kind').lean() : null;
         
         if (!product) {
             return res.status(404).json({ message: 'Produto não encontrado.' });
@@ -153,6 +162,8 @@ router.get('/label/:productId', async (req, res, next) => {
                 id: product._id,
                 name: product.name,
                 description: product.description,
+                details: product.details || '',
+                aliases: product.aliases || [],
                 categoryName: product.category ? product.category.name : 'Sem Categoria',
                 price: product.price,
                 unit: product.unit,
@@ -164,6 +175,7 @@ router.get('/label/:productId', async (req, res, next) => {
                 totalInFractions: require('../utils/stock').totalUnits(product),
                 inStock: (product.quantity || 0) > 0 || (product.looseQuantity || 0) > 0,
                 photoUrl: product.photo?.url || '',
+                storageLocation: localDoProduto ? { id: String(localDoProduto._id), name: localDoProduto.name, kind: localDoProduto.kind } : null,
             },
             order: orderInfo
         });
@@ -174,57 +186,99 @@ router.get('/label/:productId', async (req, res, next) => {
 });
 
 /**
- * GET /public/patrimony/:key — dados PÚBLICOS de um bem patrimonial (QR Code da plaqueta).
- * :key pode ser o ID do bem ou o número da etiqueta (tombamento).
- * Não expõe valor, e-mail ou telefone: a página abre sem login para qualquer aparelho da rede.
+ * GET /public/storage/:id — conteúdo de um armário/prateleira (QR Code da etiqueta do local).
+ * O QR guarda só o id do local; o que aparece é sempre o que está cadastrado agora.
+ * Sem login e sem valores financeiros.
  */
-router.get('/patrimony/:key', async (req, res, next) => {
+router.get('/storage/:id', async (req, res, next) => {
     try {
-        const Patrimony = require('../models/Patrimony');
-        const PatrimonyMovement = require('../models/PatrimonyMovement');
-        const key = String(req.params.key || '').trim();
-        const populate = [
-            { path: 'sector', select: 'name' },
-            { path: 'location', select: 'name' },
-            { path: 'responsible', select: 'name' },
-        ];
-        let bem = null;
-        if (/^[a-f0-9]{24}$/i.test(key)) bem = await Patrimony.findById(key).populate(populate).lean();
-        if (!bem) bem = await Patrimony.findOne({ tagNumber: key }).populate(populate).lean();
-        if (!bem) return res.status(404).json({ message: 'Bem patrimonial não encontrado. A etiqueta pode ter sido substituída.' });
-
-        const movimentos = await PatrimonyMovement.find({ patrimonyId: bem._id, status: 'Autorizado' })
-            .sort({ createdAt: -1 }).limit(5)
-            .populate([{ path: 'originSector', select: 'name' }, { path: 'destinationSector', select: 'name' }])
-            .lean();
-
+        const { id } = req.params;
+        if (!/^[a-f0-9]{24}$/i.test(id)) return res.status(404).json({ message: 'Etiqueta inválida.' });
+        const local = await StorageLocation.findById(id).lean();
+        if (!local) return res.status(404).json({ message: 'Local não encontrado. A etiqueta pode ser de um local que foi excluído.' });
+        const itens = await Product.find({ storageLocation: local._id, isActive: { $ne: false } })
+            .sort({ name: 1 }).populate('category', 'name').lean();
+        const stock = require('../utils/stock');
         res.json({
-            patrimony: {
-                id: String(bem._id),
-                tagNumber: bem.tagNumber,
-                name: bem.name,
-                description: bem.description && bem.description !== bem.name ? bem.description : '',
-                status: bem.status,
-                quantity: bem.quantity || 1,
-                classification: bem.classification || '',
-                invoiceNumber: bem.invoiceNumber || '',
-                acquisitionDate: bem.acquisitionDate || null,
-                sectorName: bem.sector ? bem.sector.name : '',
-                locationName: bem.location ? bem.location.name : '',
-                responsibleName: bem.responsible ? bem.responsible.name : '',
-                notes: bem.status === 'Baixado' ? (bem.notes || '') : '',
-                updatedAt: bem.updatedAt || null,
-            },
-            movements: movimentos.map((m) => ({
-                date: m.createdAt,
-                from: m.originSector ? m.originSector.name : '',
-                to: m.destinationSector ? m.destinationSector.name : '',
-                reason: m.reason || '',
+            location: { id: String(local._id), name: local.name, kind: local.kind, note: local.note || '', updatedAt: local.updatedAt },
+            items: itens.map((p) => ({
+                id: String(p._id), name: p.name, description: p.description, details: p.details || '', aliases: p.aliases || [], categoryName: p.category?.name || 'Sem categoria',
+                unit: p.unit, quantity: p.quantity || 0, looseQuantity: p.looseQuantity || 0, fractionUnit: p.fractionUnit || '',
+                inStock: (p.quantity || 0) > 0 || (p.looseQuantity || 0) > 0, thumbUrl: p.photo?.thumbUrl || '',
             })),
         });
-    } catch (error) {
-        next(error);
-    }
+    } catch (error) { next(error); }
+});
+
+/** GET /public/info — dados que o formulário, o cartaz e as páginas públicas mostram (dias de retirada). */
+router.get('/info', async (req, res, next) => {
+    try { const c = await require('../utils/settings').lerConfiguracoes(); res.json({ retiradaDias: c.retiradaDias }); } catch (e) { next(e); }
+});
+
+/**
+ * GET /public/stock — consulta pública do que há em estoque (QR Code do formulário de pedido).
+ * Só leitura, sem login, sem valores financeiros e SEM quantidades: mostra Disponível / Pouco / Sem estoque.
+ * O saldo considera o que já está reservado para pedidos autorizados (físico − reservado), então não promete
+ * material que já tem destino. A busca e o filtro de categoria são feitos no aparelho (uma carga só).
+ */
+router.get('/stock', async (req, res, next) => {
+    try {
+        const { lerConfiguracoes } = require('../utils/settings');
+        const { disponivel } = require('../utils/reservation');
+        const { perPack } = require('../utils/stock');
+        const geral = (await lerConfiguracoes()).estoqueBaixoGeral;
+        const itens = await Product.find({ isActive: { $ne: false } })
+            .sort({ name: 1 }).limit(5000).populate('category', 'name').lean();
+        const locais = new Map((await StorageLocation.find({}).select('name').lean()).map((l) => [String(l._id), l.name]));
+        const items = itens.map((p) => {
+            const livre = disponivel(p) / (perPack(p) || 1);        // em embalagens, como a tela de Produtos
+            const status = livre <= 0 ? 'out' : livre <= (p.reorderPoint ?? geral - 1) ? 'low' : 'ok';
+            return {
+                id: String(p._id), name: p.name, description: p.description, details: p.details || '', aliases: p.aliases || [],
+                categoryId: p.category?._id ? String(p.category._id) : '', categoryName: p.category?.name || 'Sem categoria',
+                unit: p.unit, status, inStock: status !== 'out', thumbUrl: p.photo?.thumbUrl || '',
+                location: p.storageLocation ? locais.get(String(p.storageLocation)) || '' : '',
+            };
+        });
+        res.json({ updatedAt: new Date().toISOString(), total: items.length, inStock: items.filter((i) => i.inStock).length, items });
+    } catch (error) { next(error); }
+});
+
+/**
+ * GET /public/patrimony-search?q=&categoria= — consulta pública de bens (sem login, sem valores).
+ * Sem filtro devolve só as categorias (com contagem); com busca (2+ letras) ou categoria devolve até 40 bens.
+ * Serve de "porta de entrada" da plaqueta: mesmo sem o tombamento certo, a pessoa acha o bem pelo nome.
+ */
+router.get('/patrimony-search', async (req, res, next) => {
+    try {
+        const q = String(req.query.q || '').trim().slice(0, 60);
+        const categoria = String(req.query.categoria || '').trim().slice(0, 80);
+        const ativos = { isActive: { $ne: false } };
+        // contagem feita em JS (poucos milhares de bens): evita operadores de agregação e funciona em qualquer MongoDB
+        const todos = await Patrimony.find({ ...ativos, status: { $ne: 'Baixado' } }).select('classification').lean();
+        const contagem = new Map();
+        for (const b of todos) contagem.set(b.classification || '', (contagem.get(b.classification || '') || 0) + 1);
+        const cats = [...contagem.entries()].map(([_id, total]) => ({ _id, total })).sort((x, y) => y.total - x.total);
+        const categorias = cats.map((c) => ({ name: c._id || 'Sem categoria', raw: c._id || '', total: c.total }));
+
+        let resultados = [];
+        if (q.length >= 2 || req.query.categoria !== undefined) {
+            const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const filtro = { ...ativos };
+            if (req.query.categoria !== undefined) filtro.classification = categoria === '' ? { $in: ['', null] } : categoria;
+            if (q.length >= 2) {
+                const rx = new RegExp(esc(q), 'i');
+                filtro.$or = [{ tagNumber: rx }, { name: rx }, { description: rx }];
+            }
+            const bens = await Patrimony.find(filtro).sort({ tagNumber: 1 }).limit(40)
+                .populate('sector', 'name').populate('location', 'name').lean();
+            resultados = bens.map((b) => ({
+                tagNumber: b.tagNumber, name: b.name, classification: b.classification || '', status: b.status, thumbUrl: b.photo?.thumbUrl || '',
+                sectorName: b.sector?.name || '', locationName: b.location?.name || '',
+            }));
+        }
+        res.json({ categorias, resultados, limite: 40 });
+    } catch (error) { next(error); }
 });
 
 module.exports = router;

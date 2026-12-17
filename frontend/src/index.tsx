@@ -11,3 +11,8 @@ ReactDOM.createRoot(rootElement).render(
         <App />
     </React.StrictMode>
 );
+
+// Aplicativo instalável: o navegador só aceita service worker em endereço seguro (https ou localhost)
+if ('serviceWorker' in navigator && window.isSecureContext && import.meta.env.PROD) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* sem service worker o sistema funciona igual */ }); });
+}

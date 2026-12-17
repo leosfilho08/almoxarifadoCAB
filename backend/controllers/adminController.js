@@ -1,4 +1,4 @@
-const { parseBackupFiles, restoreCollections, exportAll, toEJSONString, COLLECTIONS } = require('../utils/backupRestore');
+const { parseBackupFiles, restoreCollections, exportAll, toEJSONString, COLLECTIONS, analisarBackup, verificarRestauracao } = require('../utils/backupRestore');
 const { importPlanilha } = require('../utils/planilhaImport');
 const { normalizeLegacyData } = require('../config/migrations');
 const mongoose = require('mongoose');
@@ -28,10 +28,21 @@ const restoreData = async (req, res, next) => {
         const { collections, ignored } = parseBackupFiles(files);
         const summary = await restoreCollections(collections, { mode });
         await normalizeLegacyData(); // completa campos que não existiam em versões anteriores
-        res.json({ message: 'Restauração concluída.', mode, summary, ignored });
+        const verificacao = await verificarRestauracao(collections, mode);
+        res.json({ message: 'Restauração concluída.', mode, summary, ignored, verificacao });
     } catch (error) {
         next(error);
     }
+};
+
+/** POST /admin/restore/check — confere o backup SEM gravar nada (para decidir antes de restaurar). */
+const checkRestore = async (req, res, next) => {
+    try {
+        const files = (req.files || []).map((f) => ({ name: f.originalname, buffer: f.buffer }));
+        if (!files.length) return res.status(400).json({ message: 'Nenhum arquivo enviado.' });
+        const { collections, ignored } = parseBackupFiles(files);
+        res.json({ ...(await analisarBackup(collections)), ignored });
+    } catch (error) { next(error); }
 };
 
 /** POST /admin/import — compatibilidade com a tela antiga (JSON no corpo, substitui tudo). */
@@ -75,4 +86,4 @@ const importPlanilhaHandler = async (req, res, next) => {
     }
 };
 
-module.exports = { exportData, importData, restoreData, dbStatus, importPlanilha: importPlanilhaHandler };
+module.exports = { exportData, importData, restoreData, checkRestore, dbStatus, importPlanilha: importPlanilhaHandler };

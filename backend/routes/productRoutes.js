@@ -81,11 +81,54 @@ router.post('/units-merge', requirePermission(PERMISSIONS.PRODUCT_WRITE), async 
     } catch (e) { next(e); }
 });
 
+// Apelidos: sugestões para um ou vários nomes (entrada manual e importação de XML)
+const apelidos = require('../utils/aliases');
+router.post('/alias-suggestions', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const nomes = (Array.isArray(req.body?.names) ? req.body.names : []).map((n) => String(n || '').slice(0, 200)).slice(0, 300);
+        const ja = Array.isArray(req.body?.current) ? req.body.current : [];
+        const ctx = await apelidos.carregarContexto();
+        res.json(nomes.map((name) => ({ name, suggestions: apelidos.sugerir(name, ctx, ja) })));
+    } catch (e) { next(e); }
+});
+// Revisão do catálogo: produtos SEM apelido que já têm sugestão
+router.get('/alias-review', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const ctx = await apelidos.carregarContexto();
+        const produtos = await Product.find({ isActive: { $ne: false }, $or: [{ aliases: { $exists: false } }, { aliases: { $size: 0 } }] })
+            .select('name description category').populate('category', 'name').sort({ name: 1 }).lean();
+        const lista = [];
+        for (const p of produtos) {
+            const suggestions = apelidos.sugerir(p.name, ctx);
+            if (suggestions.length) lista.push({ id: String(p._id), name: p.name, description: p.description, category: p.category?.name || '', suggestions });
+        }
+        res.json({ totalSemApelido: produtos.length, items: lista });
+    } catch (e) { next(e); }
+});
+router.post('/aliases-apply', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
+    try {
+        const itens = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 500);
+        let atualizados = 0;
+        for (const it of itens) {
+            if (!/^[a-f0-9]{24}$/i.test(String(it?.id || ''))) continue;
+            const p = await Product.findById(it.id).select('name aliases');
+            if (!p) continue;
+            const novos = apelidos.limparApelidos([...(p.aliases || []), ...(Array.isArray(it.aliases) ? it.aliases : [])], p.name);
+            if (novos.length === (p.aliases || []).length) continue;
+            p.aliases = novos; await p.save(); atualizados++;
+            apelidos.aprender(p.name, novos);
+        }
+        registrarAuditoria(req, { acao: 'editar', entidade: 'produto', descricao: `Aplicou apelidos sugeridos em ${atualizados} produto(s)` });
+        res.json({ atualizados });
+    } catch (e) { next(e); }
+});
+
 // Fotos dos produtos
 const multer = require('multer');
 const fotos = require('../controllers/productPhotoController');
 const uploadFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 2 } });
 router.get('/photo-suggestion', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.suggest);
+router.get('/photo-suggestion-name', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.suggestByName);
 router.get('/photo-proxy', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.proxy);
 router.post('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), uploadFoto.fields([{ name: 'photo', maxCount: 1 }, { name: 'thumb', maxCount: 1 }]), fotos.upload);
 router.delete('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.remove);
@@ -116,8 +159,18 @@ const nomeUnico = async (req, res, next) => {
     } catch (e) { next(e); }
 };
 
-router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), nomeUnico, productController.create);
-router.put('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), validate(productSchema), nomeUnico, productController.update);
+// Local de armazenamento vazio = tirar a localização (o Mongoose não converte '' em ObjectId)
+// Apelidos digitados: limpa a lista e, se o produto foi salvo, guarda no dicionário aprendido
+const tratarApelidos = (req, res, next) => {
+    if (req.body && 'aliases' in req.body) req.body.aliases = apelidos.limparApelidos(req.body.aliases, req.body.name);
+    const { name, aliases } = req.body || {};
+    if (Array.isArray(aliases) && aliases.length) res.on('finish', () => { if (res.statusCode < 300) apelidos.aprender(name, aliases); });
+    next();
+};
+const limparLocal = (req, res, next) => { if (req.body && req.body.storageLocation === '') req.body.storageLocation = null; next(); };
+
+router.post('/', requirePermission(PERMISSIONS.PRODUCT_WRITE), limparLocal, tratarApelidos, validate(productSchema), nomeUnico, productController.create);
+router.put('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), limparLocal, tratarApelidos, validate(productSchema), nomeUnico, productController.update);
 
 router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, res, next) => {
     try {

@@ -17,6 +17,9 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
     const [role, setRole] = useState(user?.role || Role.Operator);
     const [email, setEmail] = useState((user as any)?.email || '');
     const [phone, setPhone] = useState((user as any)?.phone || '');
+    const { patrimonySectors } = useData();
+    const [meusSetores, setMeusSetores] = useState<string[]>(((user as any)?.patrimonySectors || []).map((s: any) => String(s?.id || s?._id || s)));
+    const [filtroSetor, setFiltroSetor] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -28,7 +31,7 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
         
         setIsSaving(true);
         try {
-            const baseData = { name, username, role, email: email.trim(), phone: phone.trim() };
+            const baseData = { name, username, role, email: email.trim(), phone: phone.trim(), patrimonySectors: meusSetores };
             const userData = user ? { ...user, ...baseData } : { ...baseData, password };
             await onSave(userData);
         } finally {
@@ -54,6 +57,22 @@ const UserForm: React.FC<{ user?: User; onSave: (data: Omit<User, 'id'> | User) 
                     <option key={valor} value={valor}>{info.label} — {info.description}</option>
                 ))}
             </Select>
+            <fieldset className="rounded-xl border border-gray-200 p-3" data-testid="setores-patrimonio">
+                <legend className="px-1 text-sm font-bold text-gray-700">Setores de patrimônio sob responsabilidade <span className="font-normal text-gray-500">(opcional)</span></legend>
+                <p className="mb-2 text-xs text-gray-500">O usuário passa a ver os bens desses setores em <b>Meus bens</b> e pode pedir a movimentação deles.</p>
+                {patrimonySectors.length > 8 && <input value={filtroSetor} onChange={(e) => setFiltroSetor(e.target.value)} placeholder="Filtrar setores..." className="field mb-2 w-full" />}
+                <div className="max-h-44 space-y-1 overflow-y-auto">
+                    {patrimonySectors.filter((s) => !filtroSetor || s.name.toLowerCase().includes(filtroSetor.toLowerCase())).map((s) => (
+                        <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-gray-50">
+                            <input type="checkbox" className="accent-primary-600" checked={meusSetores.includes(s.id)} disabled={isSaving}
+                                onChange={(e) => setMeusSetores((m) => e.target.checked ? [...m, s.id] : m.filter((x) => x !== s.id))} />
+                            {s.name}
+                        </label>
+                    ))}
+                    {patrimonySectors.length === 0 && <p className="text-xs text-gray-500">Nenhum setor de patrimônio cadastrado ainda.</p>}
+                </div>
+                {meusSetores.length > 0 && <p className="mt-2 text-xs font-semibold text-primary-700">{meusSetores.length} setor(es) selecionado(s)</p>}
+            </fieldset>
             <div className="flex justify-end space-x-2 pt-4">
                 <Button type="button" variant="secondary" onClick={onCancel} disabled={isSaving}>Cancelar</Button>
                 <Button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar'}</Button>
