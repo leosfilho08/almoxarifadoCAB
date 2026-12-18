@@ -597,6 +597,10 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Pedidos ligados ao produto (Histórico do produto)
+
+Em **Produtos › ícone do relógio (Histórico)** o produto agora tem abas: **Entradas**, **Pedidos de material** (setor, solicitante, protocolo, quantidade, devolução e situação: Pendente → Autorizado → Entregue → Recebido, ou Negado), **Pedidos de compra** (número, fornecedor, quanto foi pedido e quanto já chegou, preço) e **Solicitações** (número, urgência, setor, quem pediu). Cada aba mostra os 100 mais recentes e avisa quando há mais. As abas só aparecem para quem tem permissão: pedidos de material exigem ver pedidos de todos os setores; compras e solicitações exigem permissão de lançar entradas. Rota: `GET /api/products/:id/linked-orders`.
+
 ### Pedido pelo QR Code: tema, layout de PC e link do setor
 
 - **Almoxarifado › Setores:** cada setor mostra o caminho do código (`/solicitar/…`) e ganhou **Copiar link** (funciona também em `http`) e **Abrir** (abre o formulário do setor em outra aba, como o funcionário vê).

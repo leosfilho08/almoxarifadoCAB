@@ -29,6 +29,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
+import { ProductHistoryModal } from '../components/ProductHistoryModal';
 import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
@@ -458,110 +459,6 @@ const DeleteConfirmationModal: React.FC<{
         </Modal>
     );
 };
-
-const ProductHistoryModal: React.FC<{
-    product: Product | undefined;
-    isOpen: boolean;
-    onClose: () => void;
-    productEntries: ProductEntry[];
-    suppliers: Supplier[];
-    onViewKardex?: (productId: string) => void;
-}> = ({ product, isOpen, onClose, productEntries, suppliers, onViewKardex }) => {
-    
-    const history = useMemo(() => {
-        if (!product || !productEntries) return [];
-        
-        return productEntries
-            .filter(entry => entry.items && entry.items.some(item => item.productId?.id === product.id))
-            .map(entry => {
-                const item = entry.items.find(i => i.productId?.id === product.id);
-                
-                // Safely handle supplierId which might be populated or just an ID
-                const supplierIdValue = typeof entry.supplierId === 'object' ? entry.supplierId?.id : entry.supplierId;
-                const supplierName = suppliers.find(s => s.id === supplierIdValue)?.name || 'Desconhecido';
-                
-                return {
-                    id: entry.id,
-                    date: new Date(entry.issueDate),
-                    invoiceNumber: entry.invoiceNumber,
-                    supplierName,
-                    quantity: item?.quantity || 0,
-                    price: item?.price || 0,
-                };
-            })
-            .sort((a, b) => b.date.getTime() - a.date.getTime());
-    }, [product, productEntries, suppliers]);
-
-    if (!product) return null;
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`Histórico: ${product.name}`}
-            subtitle="Esta lista mostra só as compras (entradas). Para ver também saídas, devoluções e o saldo ao longo do tempo, abra o Kardex completo."
-            footer={onViewKardex && (
-                <div className="flex justify-end">
-                    <Button icon={<IconChart className="h-4 w-4" />} onClick={() => { onViewKardex(product.id); onClose(); }}>Ver Kardex completo</Button>
-                </div>
-            )}>
-            <div className="space-y-6">
-                <div className="flex items-center gap-4 bg-slate-50/80 p-4 rounded-2xl border border-slate-100">
-                    <div className="h-10 w-10 bg-blue-100 rounded-xl flex items-center justify-center text-primary-600">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
-                    </div>
-                    <div>
-                        <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">Resumo de Movimentação</p>
-                        <p className="text-slate-800 font-medium">Este produto possui <span className="text-primary-600 font-bold">{history.length}</span> entradas registradas.</p>
-                    </div>
-                </div>
-
-                {history.length > 0 ? (
-                    <div className="overflow-hidden rounded-2xl border border-slate-100 shadow-sm max-h-[50vh] overflow-y-auto custom-scrollbar">
-                        <table className="min-w-full divide-y divide-slate-100">
-                            <thead className="bg-slate-50 sticky top-0 z-10">
-                                <tr>
-                                    <th className="px-4 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Data</th>
-                                    <th className="px-4 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Nº Nota</th>
-                                    <th className="px-4 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Fornecedor</th>
-                                    <th className="px-4 py-3 text-right text-xs font-bold text-slate-400 uppercase tracking-widest">Qtd.</th>
-                                    <th className="px-4 py-3 text-right text-xs font-bold text-slate-400 uppercase tracking-widest">Preço Unit.</th>
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white divide-y divide-slate-50">
-                                {history.map((record) => (
-                                    <tr key={record.id} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-4 py-3 text-sm text-slate-600 font-medium whitespace-nowrap">
-                                            {record.date.toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm font-bold text-primary-600 whitespace-nowrap">
-                                            #{record.invoiceNumber}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm text-slate-500 truncate max-w-[150px]" title={record.supplierName}>
-                                            {record.supplierName}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm text-slate-900 font-bold text-right">
-                                            {record.quantity}
-                                        </td>
-                                        <td className="px-4 py-3 text-sm text-primary-600 font-bold text-right">
-                                            {record.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <div className="text-center py-10 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-                        <p className="text-slate-400 font-medium">Nenhum registro de entrada encontrado.</p>
-                    </div>
-                )}
-
-                <div className="flex justify-end pt-2">
-                    <Button variant="secondary" onClick={onClose} >Fechar</Button>
-                </div>
-            </div>
-        </Modal>
-    );
-};
-
 
 type StockFilter = 'all' | 'in' | 'low' | 'out';
 

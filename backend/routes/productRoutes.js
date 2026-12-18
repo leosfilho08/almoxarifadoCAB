@@ -134,6 +134,39 @@ router.post('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), uploadFo
 router.delete('/:id/photo', requirePermission(PERMISSIONS.PRODUCT_WRITE), fotos.remove);
 
 
+/**
+ * GET /products/:id/linked-orders — pedidos ligados ao produto (histórico do produto).
+ * Cada bloco só vem para quem tem permissão de ver aquele tipo de pedido; os demais voltam como null.
+ */
+router.get('/:id/linked-orders', authenticateToken, async (req, res, next) => {
+    try {
+        if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({ message: 'Produto inválido.' });
+        const { can } = require('../config/permissions');
+        const u = require('../utils/pedidosDoProduto');
+        const out = { material: null, compra: null, solicitacoes: null, limite: u.LIMITE };
+        if (can(req.user, PERMISSIONS.ORDER_READ_ALL)) {
+            const q = { 'items.productId': req.params.id };
+            const [lista, total] = await Promise.all([
+                require('../models/Order').find(q).sort({ createdAt: -1 }).limit(u.LIMITE).populate('sectorId', 'name').populate('createdBy', 'name username').lean(),
+                require('../models/Order').countDocuments(q),
+            ]);
+            out.material = { total, itens: u.montarMaterial(req.params.id, lista) };
+        }
+        if (can(req.user, PERMISSIONS.ENTRY_WRITE)) {
+            const qc = { 'items.productId': req.params.id };
+            const qs = { productId: req.params.id };
+            const [compras, totalCompras, sol, totalSol] = await Promise.all([
+                require('../models/PurchaseOrder').find(qc).sort({ createdAt: -1 }).limit(u.LIMITE).populate('supplierId', 'name tradeName').lean(),
+                require('../models/PurchaseOrder').countDocuments(qc),
+                require('../models/PurchaseRequest').find(qs).sort({ createdAt: -1 }).limit(u.LIMITE).populate('sectorId', 'name').populate('requestedBy', 'name username').lean(),
+                require('../models/PurchaseRequest').countDocuments(qs),
+            ]);
+            out.compra = { total: totalCompras, itens: u.montarCompra(req.params.id, compras) };
+            out.solicitacoes = { total: totalSol, itens: u.montarSolicitacoes(sol) };
+        }
+        res.json(out);
+    } catch (error) { next(error); }
+});
 router.get('/:id', authenticateToken, productController.getById);
 
 // Acesso de admin para criar, atualizar e deletar

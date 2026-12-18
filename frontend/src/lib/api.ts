@@ -535,3 +535,12 @@ export const downloadNotaXml = async (id: string, chave: string): Promise<void> 
     const a = Object.assign(document.createElement('a'), { href: url, download: `NFe${chave}.xml` });
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 };
+
+export interface PedidosDoProduto {
+    limite: number;
+    material: null | { total: number; itens: { id: string; protocolo: string; data: string; situacao: string; setor: string; solicitante: string; origem: string; quantidade: number; quantidadeFracionada: number; devolvida: number; devolvidaFracionada: number }[] };
+    compra: null | { total: number; itens: { id: string; numero: string; data: string; situacao: string; fornecedor: string; quantidade: number; preco: number; recebido: number }[] };
+    solicitacoes: null | { total: number; itens: { id: string; numero: string; data: string; situacao: string; urgencia: string; quantidade: number; unidade: string; setor: string; solicitante: string }[] };
+}
+/** Pedidos de material, pedidos de compra e solicitações de compra ligados a um produto (cada bloco só vem se o perfil pode ver). */
+export const getProductLinkedOrders = (productId: string): Promise<PedidosDoProduto> => apiFetch(`/products/${productId}/linked-orders`);
