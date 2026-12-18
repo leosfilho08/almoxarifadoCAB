@@ -14,6 +14,8 @@ import { useRetiradaTexto } from '../lib/pickupDays';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { useConfirm } from '../components/ui/ConfirmProvider';
+import { copiarTexto } from '../lib/clipboard';
+import { IconCopy, IconExternal } from '../components/ui/Icons';
 
 const SectorForm: React.FC<{ sector?: Sector; onSave: (sector: Omit<Sector, 'id'> | Sector) => Promise<void>; onCancel: () => void; }> = ({ sector, onSave, onCancel }) => {
     const [name, setName] = useState(sector?.name || '');
@@ -121,6 +123,22 @@ const Sectors: React.FC = () => {
     const qrBase = useQrBaseUrl();
     const pickupText = useRetiradaTexto();
     const [gerando, setGerando] = useState('');
+
+    const linkDoSetor = (sector: any) => (sector.requestToken ? `${qrBase.base}/solicitar/${sector.requestToken}` : '');
+
+    /** Copia o link do pedido do setor (o mesmo do QR Code) para mandar por WhatsApp ou e-mail. */
+    const copiarLink = async (sector: any) => {
+        const url = linkDoSetor(sector);
+        if (!url) { toast.error('Este setor ainda não tem código. Clique em "Novo código".'); return; }
+        if (await copiarTexto(url)) toast.success(`Link do setor ${sector.name} copiado.`);
+        else toast.error('Não consegui copiar. Use "Abrir" e copie o endereço do navegador.');
+    };
+    /** Abre o formulário do setor em outra aba, do jeito que o funcionário vê no celular. */
+    const abrirLink = (sector: any) => {
+        const url = linkDoSetor(sector);
+        if (!url) { toast.error('Este setor ainda não tem código. Clique em "Novo código".'); return; }
+        window.open(url, '_blank', 'noopener');
+    };
 
     /** Cartaz A5 com timbrado e o QR Code para o funcionário pedir material sem senha. */
     const imprimirCartaz = async (sector: any) => {
@@ -235,8 +253,13 @@ const Sectors: React.FC = () => {
                 <ul className="divide-y divide-gray-200">
                     {sectors.map(sector => (
                         <li key={sector.id} className="p-4 flex flex-wrap justify-between items-center gap-2">
-                            <span className="text-gray-800 font-medium">{sector.name}</span>
+                            <div className="min-w-0">
+                                <p className="text-gray-800 font-medium">{sector.name}</p>
+                                <p className="truncate font-mono text-xs text-gray-500" data-testid={`link-setor-${sector.id}`}>{linkDoSetor(sector) ? `/solicitar/${(sector as any).requestToken}` : 'sem código — clique em "Novo código"'}</p>
+                            </div>
                             <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" className="min-h-[36px] px-3 py-1.5 text-xs" icon={<IconCopy className="h-3.5 w-3.5" />} onClick={() => copiarLink(sector)} data-testid={`copiar-link-${sector.id}`} title="Copia o link do pedido deste setor">Copiar link</Button>
+                                <Button variant="outline" className="min-h-[36px] px-3 py-1.5 text-xs" icon={<IconExternal className="h-3.5 w-3.5" />} onClick={() => abrirLink(sector)} data-testid={`abrir-link-${sector.id}`} title="Abre o pedido deste setor em outra aba">Abrir</Button>
                                 <Button variant="outline" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => imprimirCartaz(sector)}>Cartaz com QR</Button>
                                 <Button variant="ghost" className="min-h-[36px] px-3 py-1.5 text-xs" loading={gerando === sector.id} onClick={() => novoCodigo(sector)}>Novo código</Button>
                                 <Button variant="secondary" className="min-h-[36px] px-3 py-1.5 text-xs" onClick={() => openEditModal(sector)}>Editar</Button>

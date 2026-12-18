@@ -597,6 +597,13 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Pedido pelo QR Code: tema, layout de PC e link do setor
+
+- **Almoxarifado › Setores:** cada setor mostra o caminho do código (`/solicitar/…`) e ganhou **Copiar link** (funciona também em `http`) e **Abrir** (abre o formulário do setor em outra aba, como o funcionário vê).
+- **Tela pública de pedido** (`/solicitar/código`): segue o tema da aplicação (claro, escuro azul-marinho ou o do aparelho; botão de tema no topo) e usa o logo colorido/branco conforme o tema.
+- **Celular:** continua em uma coluna, com o botão "Enviar pedido" fixo embaixo.
+- **Computador (a partir de 1024 px):** catálogo em grade de 2 a 3 colunas com busca e **filtro por categoria** fixos no topo; à direita, quem está pedindo, o **resumo do pedido** (com "x" para remover itens), a observação e o botão de enviar sempre visíveis.
+
 ### Endereços de fornecedores por arquivo (quando o servidor não alcança a Receita)
 
 1. Fornecedores › **Completar endereços** › "A consulta não funciona? Importar de um arquivo" › **Baixar lista de CNPJs** (gera `fornecedores-sem-endereco.csv`, colunas `cnpj;nome;endereco`).
