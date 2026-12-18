@@ -59,4 +59,19 @@ const simulateWithdrawal = (product, items) => {
     return { ok: true, quantity, looseQuantity: loose };
 };
 
-module.exports = { isFractionable, perPack, totalUnits, packEquivalent, describeStock, simulateWithdrawal };
+/**
+ * Junta avulsas em embalagens fechadas: 20 cubos soltos de um kit de 20 voltam a ser 1 kit fechado.
+ * Sem isso, a devolução de uma embalagem inteira retirada "por fração" ficava só como avulsas e o estoque
+ * de embalagens fechadas (o que aparece como disponível para retirada inteira) não subia.
+ * O total de unidades não muda. Devolve null quando não há nada a juntar.
+ */
+const consolidarAvulsas = (p) => {
+    if (!isFractionable(p)) return null;
+    const size = perPack(p);
+    const loose = Number(p.looseQuantity) || 0;
+    if (loose < size) return null;
+    const packs = Math.floor(loose / size);
+    return { quantity: (Number(p.quantity) || 0) + packs, looseQuantity: loose - packs * size };
+};
+
+module.exports = { consolidarAvulsas, isFractionable, perPack, totalUnits, packEquivalent, describeStock, simulateWithdrawal };

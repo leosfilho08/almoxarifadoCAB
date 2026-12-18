@@ -229,7 +229,7 @@ orderController.addItems = async (req, res, next) => {
  * Assim é possível devolver 28 copos de uma caixa com 48 que foi retirada inteira
  * (desde que o produto tenha a retirada fracionada configurada).
  */
-const { perPack } = require('../utils/stock');
+const { perPack, consolidarAvulsas } = require('../utils/stock');
 const toUnits = (item, product) => (item.unitType === 'fraction' ? item.quantity : item.quantity * perPack(product));
 
 /** Saldo que ainda pode ser devolvido, por produto (em unidades básicas). */
@@ -317,6 +317,18 @@ orderController.addReturn = async (req, res, next) => {
                 update: { $inc: it.unitType === 'fraction' ? { looseQuantity: it.quantity } : { quantity: it.quantity } },
             },
         })));
+
+        // 3) Embalagem inteira devolvida em frações volta a contar como embalagem fechada (o total de unidades não muda)
+        const fracionados = [...new Set(items.filter((it) => it.unitType === 'fraction').map((it) => String(it.productId)))];
+        if (fracionados.length) {
+            const atuais = await Product.find({ _id: { $in: fracionados } }).select('quantity fractionUnit unitsPerPack looseQuantity').lean();
+            for (const p of atuais) {
+                const novo = consolidarAvulsas(p);
+                if (!novo) continue;
+                // Só grava se ninguém mexeu no estoque nesse meio tempo; se mexeram, a próxima devolução consolida
+                await Product.updateOne({ _id: p._id, quantity: p.quantity, looseQuantity: p.looseQuantity }, { $set: novo });
+            }
+        }
 
         registrarAuditoria(req, { acao: 'devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Devolução no pedido #${String(order._id).slice(-6).toUpperCase()} (${items.length} item(ns))${entry.reason ? `: ${entry.reason}` : ''}` });
         res.status(201).json(await findPopulated(order._id));

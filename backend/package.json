@@ -10,6 +10,7 @@
     "backup": "node scripts/backup.js",
     "import-planilha": "node scripts/import-planilha.js",
     "create-indexes": "node scripts/create-indexes.js",
+    "consolidar-avulsas": "node scripts/consolidar-avulsas.js",
     "test": "node --test \"tests/*.test.js\"",
     "test:watch": "node --test --watch \"tests/*.test.js\""
   },

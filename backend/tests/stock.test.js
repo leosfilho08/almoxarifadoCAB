@@ -47,3 +47,12 @@ describe('Estoque com retirada fracionada', () => {
         assert.strictEqual(describeStock({ ...papel, quantity: 9, looseQuantity: 28 }), '9 Pacote + 28 Folha');
     });
 });
+
+const { consolidarAvulsas } = require('../utils/stock');
+test('devolução de kit inteiro retirado por fração volta como kit fechado', () => {
+    const kit = { name: 'KIT 20 CUBO MÁGICO', unit: 'Kit', fractionUnit: 'Cubo', unitsPerPack: 20 };
+    assert.deepStrictEqual(consolidarAvulsas({ ...kit, quantity: 0, looseQuantity: 20 }), { quantity: 1, looseQuantity: 0 });
+    assert.deepStrictEqual(consolidarAvulsas({ ...kit, quantity: 3, looseQuantity: 47 }), { quantity: 5, looseQuantity: 7 });
+    assert.strictEqual(consolidarAvulsas({ ...kit, quantity: 3, looseQuantity: 19 }), null);
+    assert.strictEqual(consolidarAvulsas({ name: 'Caneta', unit: 'Cx', quantity: 3, looseQuantity: 99 }), null);
+});

@@ -597,6 +597,17 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Correção: devolução de embalagem retirada "por fração" não voltava ao estoque
+
+Produto com retirada fracionada (ex.: **Kit** com 20 **Cubos**): se o pedido retirava os cubos por fração e a devolução trazia os 20 de volta, eles entravam só como **avulsas** — o estoque de **kits fechados** continuava zerado e o produto parecia sem saldo para retirada inteira. Agora, ao devolver, as avulsas que completam uma embalagem viram embalagem fechada (o total de unidades não muda). Estornar a devolução continua funcionando.
+
+Para consertar produtos que **já ficaram assim** (no servidor, dentro da pasta `backend`):
+
+```bash
+npm run consolidar-avulsas             # só mostra o que mudaria
+npm run consolidar-avulsas -- --aplicar   # grava
+```
+
 ### Pedidos ligados ao produto (Histórico do produto)
 
 Em **Produtos › ícone do relógio (Histórico)** o produto agora tem abas: **Entradas**, **Pedidos de material** (setor, solicitante, protocolo, quantidade, devolução e situação: Pendente → Autorizado → Entregue → Recebido, ou Negado), **Pedidos de compra** (número, fornecedor, quanto foi pedido e quanto já chegou, preço) e **Solicitações** (número, urgência, setor, quem pediu). Cada aba mostra os 100 mais recentes e avisa quando há mais. As abas só aparecem para quem tem permissão: pedidos de material exigem ver pedidos de todos os setores; compras e solicitações exigem permissão de lançar entradas. Rota: `GET /api/products/:id/linked-orders`.
