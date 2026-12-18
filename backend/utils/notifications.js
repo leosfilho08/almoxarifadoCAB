@@ -100,7 +100,18 @@ const listarNotificacoes = async (user) => {
         } catch { /* backup automático desligado */ }
     }
 
-    return notificacoes.sort((a, b) => new Date(b.quando) - new Date(a.quando)).slice(0, 30);
+    // 5) Solicitações de compra: nova para autorizar, autorizada para comprar, andamento das minhas, compras atrasadas
+    try {
+        const PurchaseRequest = require('../models/PurchaseRequest');
+        const { notificacoesCompra } = require('./fluxoCompra');
+        const recentes = new Date(agora - DIAS_JANELA_PEDIDOS * 86400000);
+        const docs = await PurchaseRequest.find({ $or: [{ status: { $in: ['Pendente', 'Aprovada', 'Comprada'] } }, { updatedAt: { $gte: recentes } }] })
+            .select('number name quantity unit status requestedBy sectorId createdAt updatedAt decidedAt decisionNote expectedArrival')
+            .populate('requestedBy', 'name username').populate('sectorId', 'name').sort({ updatedAt: -1 }).limit(60).lean();
+        notificacoes.push(...notificacoesCompra(user, docs));
+    } catch { /* solicitações indisponíveis: o resto do sino continua */ }
+
+    return notificacoes.sort((a, b) => new Date(b.quando) - new Date(a.quando)).slice(0, 40);
 };
 
 module.exports = { listarNotificacoes };

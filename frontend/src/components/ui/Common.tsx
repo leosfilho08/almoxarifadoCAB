@@ -49,7 +49,7 @@ export const StatCard: React.FC<{ title: string; value: React.ReactNode; descrip
 export const Segmented = <T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: NoInfer<T>) => void; options: { value: NoInfer<T>; label: React.ReactNode }[]; className?: string }) => (
     <div className={cn('inline-flex max-w-full overflow-x-auto overscroll-x-contain rounded-lg bg-gray-100 p-0.5 border border-gray-300 [scrollbar-width:thin] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]', className)} role="tablist">
         {options.map((o) => (
-            <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
+            <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}
                 className={cn('px-3.5 py-1 min-h-[32px] text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
                     value === o.value ? 'bg-primary-100 text-primary-700 font-semibold' : 'text-gray-600 hover:text-gray-900')}>
                 {o.label}

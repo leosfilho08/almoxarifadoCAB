@@ -597,6 +597,21 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Solicitações de compra: fluxo completo, código e acompanhamento
+
+Segue o fluxo do manual do setor (Uso/Consumo → Suprimentos → Bens): **pedido → autorização → compra → chegada → retirada**.
+
+- **Código** `SC-AAAA-NNNN` em toda solicitação (sequencial por ano, nunca repete). A busca aceita o código inteiro, parte dele ou só o número (`12` acha `SC-2026-0012`).
+- **Quem faz o quê:** qualquer usuário pede e acompanha as suas; **só quem autoriza compras (Aprovador/Admin)** autoriza ou não autoriza (o motivo é obrigatório e o solicitante vê); o **almoxarifado** registra a compra, atualiza a previsão, avisa que chegou e registra a retirada (o solicitante também pode confirmar a própria retirada). Quem pede só cancela enquanto aguarda autorização.
+- **Atenção:** o almoxarife **não autoriza mais** o próprio pedido. A solicitação dele também vai para autorização (só quem tem a permissão de aprovar nasce já "Autorizada").
+- **Compra online** exige a **previsão de chegada** (loja/site e rastreio opcionais). A tela mostra "chega em 4 dias (22/12)" ou "atrasada 3 dias". **Compra física** pode ser registrada já como "chegou".
+- **Andamento:** o detalhe mostra as etapas e o **histórico** (quem fez, quando, observação, mudanças de previsão).
+- **Busca e filtros:** busca livre (código, item, quem pediu, setor, loja, rastreio), situação, tipo (Uso/Consumo, Suprimentos, Bens), urgência, online/física, setor e "só atrasadas". Os quatro cartões do topo (aguardando autorização / para comprar / a caminho / para retirar) filtram com um clique. No celular a lista vira cartões.
+- **Avisos:** o sino e o balão (com botões **Abrir** e **Fechar**, 15 s) avisam a nova solicitação (para quem autoriza), a autorização (para quem compra), a compra atrasada, e a recusa, a compra e a chegada (para quem pediu). O sistema confere a cada 60 s; ao entrar, mostra uma vez por sessão o que está esperando você. Não há e-mail.
+- Solicitações antigas continuam valendo (viram "Uso/Consumo"; "Aprovada/Recusada" aparecem como "Autorizada/Não autorizada").
+- Correção junto: os botões do seletor (urgência/tipo) dentro de formulários enviavam o formulário ao clicar; e o cabeçalho passou a caber em telas de 1300 px.
+- Testes: `backend/tests/fluxoCompra.test.js` (transições, permissões, código, prazo, avisos) e `frontend/src/__tests__/compras.test.ts`, `alertaToast.test.tsx`.
+
 ### Correção: devolução de embalagem retirada "por fração" não voltava ao estoque
 
 Produto com retirada fracionada (ex.: **Kit** com 20 **Cubos**): se o pedido retirava os cubos por fração e a devolução trazia os 20 de volta, eles entravam só como **avulsas** — o estoque de **kits fechados** continuava zerado e o produto parecia sem saldo para retirada inteira. Agora, ao devolver, as avulsas que completam uma embalagem viram embalagem fechada (o total de unidades não muda). Estornar a devolução continua funcionando.

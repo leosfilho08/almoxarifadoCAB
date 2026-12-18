@@ -472,7 +472,11 @@ export const checkPurchaseRequest = (name: string, description = ''): Promise<{ 
     apiFetch(`/purchase-requests/check?q=${encodeURIComponent(name)}${description ? `&description=${encodeURIComponent(description)}` : ''}`);
 export const createPurchaseRequest = (d: any): Promise<any> => apiFetch('/purchase-requests', { method: 'POST', body: JSON.stringify(d) });
 export const listPurchaseRequests = (status?: string): Promise<any[]> => apiFetch(`/purchase-requests${status ? `?status=${encodeURIComponent(status)}` : ''}`);
-export const setPurchaseRequestStatus = (id: string, status: string, note = ''): Promise<any> => apiFetch(`/purchase-requests/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, note }) });
+export interface DadosCompra { mode: 'online' | 'fisica'; expectedArrival?: string; store?: string; trackingCode?: string; note?: string; }
+export const setPurchaseRequestStatus = (id: string, status: string, note = '', purchase?: DadosCompra): Promise<any> =>
+    apiFetch(`/purchase-requests/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, note, ...(purchase ? { purchase } : {}) }) });
+export const updatePurchaseRequestForecast = (id: string, d: { expectedArrival?: string; trackingCode?: string; note?: string }): Promise<any> =>
+    apiFetch(`/purchase-requests/${id}/forecast`, { method: 'PATCH', body: JSON.stringify(d) });
 export const saveSupplierLocation = (id: string, d: { address: string; latitude?: number | null; longitude?: number | null }): Promise<any> => apiFetch(`/suppliers/${id}/location`, { method: 'PATCH', body: JSON.stringify(d) });
 
 export interface EnderecosPendentes { semEndereco: number; comCnpj: number; semCnpj: number }

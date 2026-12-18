@@ -202,7 +202,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                         <div className="relative hidden lg:block">
                             <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="ml-1 flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-gray-800 hover:bg-gray-100">
                                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-100 text-sm font-semibold text-primary-800">{user?.name?.charAt(0).toUpperCase()}</span>
-                                <span className="hidden xl:block text-left leading-tight">
+                                <span className="hidden min-[1480px]:block text-left leading-tight">
                                     <span className="block max-w-[140px] truncate text-sm font-medium">{user?.name}</span>
                                     <span className="block text-[11px] text-gray-500">{user?.role}</span>
                                 </span>

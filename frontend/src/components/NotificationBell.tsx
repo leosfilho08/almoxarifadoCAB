@@ -25,6 +25,23 @@ const tempoRelativo = (iso: string) => {
     return `há ${Math.floor(h / 24)}d`;
 };
 
+/** Balão de alerta (nova solicitação de compra, material que chegou…): fica 15 s, tem "Abrir" e "Fechar". */
+export const AlertaToast: React.FC<{ visivel: boolean; titulo: string; mensagem: string; extra?: number; onAbrir: () => void; onFechar: () => void }> = ({ visivel, titulo, mensagem, extra = 0, onAbrir, onFechar }) => (
+    <div role="alert" data-testid="alerta-toast"
+        className={cn('pointer-events-auto flex w-[min(92vw,380px)] gap-3 rounded-xl border border-primary-200 bg-white p-3 shadow-xl transition-all', visivel ? 'animate-scale-in opacity-100' : 'opacity-0')}>
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-700"><IconBell className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-gray-900 break-words">{titulo}</p>
+            <p className="text-xs text-gray-600 break-words">{mensagem}</p>
+            {extra > 0 && <p className="mt-0.5 text-xs font-semibold text-gray-500">e mais {extra} {extra === 1 ? 'aviso' : 'avisos'} no sino</p>}
+            <div className="mt-2 flex gap-2">
+                <button type="button" onClick={onAbrir} className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700" data-testid="alerta-abrir">Abrir</button>
+                <button type="button" onClick={onFechar} className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50">Fechar</button>
+            </div>
+        </div>
+    </div>
+);
+
 const corPonto: Record<AppNotification['tipo'], string> = { sucesso: 'bg-emerald-500', aviso: 'bg-amber-500', erro: 'bg-rose-500' };
 
 /** Sino de notificações: pedidos decididos, reservas paradas, pendências e backup atrasado. */
@@ -35,13 +52,34 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
     const ref = useRef<HTMLDivElement>(null);
 
     const vistas = useRef<Set<string> | null>(null); // ids já mostrados; null = ainda não carregou a primeira vez
+    const navegar = useRef(onNavigate); navegar.current = onNavigate;
     useEffect(() => {
+        /** Um balão por vez (vários alertas de uma vez viram um só, com "e mais N"). Abrir marca como lido e vai para a tela. */
+        const avisar = (novos: AppNotification[]) => {
+            if (!novos.length) return;
+            const [primeiro, ...resto] = novos;
+            const unico = novos.length === 1;
+            toast.custom((t) => (
+                <AlertaToast visivel={t.visible} titulo={unico ? primeiro.titulo : `${novos.length} avisos novos`} extra={0}
+                    mensagem={unico ? primeiro.mensagem : `${primeiro.titulo} — ${primeiro.mensagem}${resto.length ? ` (e mais ${resto.length})` : ''}`}
+                    onFechar={() => toast.dismiss(t.id)}
+                    onAbrir={() => {
+                        const lidasAgora = carregarLidas(); novos.forEach((n) => lidasAgora.add(n.id)); salvarLidas(lidasAgora); setLidas(new Set(lidasAgora));
+                        toast.dismiss(t.id);
+                        const destino = primeiro.link; if (destino) navegar.current(destino);
+                    }} />
+            ), { duration: 15000, id: `alerta-${primeiro.id}` });
+        };
         const buscar = () => getNotifications().then((lista) => {
             setItens(lista);
-            // avisa com um balão quando CHEGA um alerta novo (ex.: pedido pendente) — não na primeira carga
+            const pendentes = lista.filter((n) => n.alerta && !carregarLidas().has(n.id));
             if (vistas.current) {
-                lista.filter((n) => n.alerta && !vistas.current!.has(n.id) && !carregarLidas().has(n.id))
-                    .forEach((n) => toast(`${n.titulo}: ${n.mensagem}`, { icon: '🔔', duration: 8000 }));
+                // alerta que CHEGOU desde a última conferência
+                avisar(pendentes.filter((n) => !vistas.current!.has(n.id)));
+            } else if (pendentes.length && !sessionStorage.getItem('gap-aviso-inicial')) {
+                // ao entrar: se há pedido esperando você, mostra uma vez por sessão
+                try { sessionStorage.setItem('gap-aviso-inicial', '1'); } catch { /* sem sessionStorage: só não evita repetir */ }
+                avisar(pendentes);
             }
             vistas.current = new Set(lista.map((n) => n.id));
         }).catch(() => {});

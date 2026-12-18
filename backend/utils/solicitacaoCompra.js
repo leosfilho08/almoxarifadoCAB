@@ -51,15 +51,6 @@ const paraCliente = ({ produto: p, score }) => ({
     score, reorderPoint: p.reorderPoint ?? null,
 });
 
-const STATUS = ['Pendente', 'Aprovada', 'Comprada', 'Recusada', 'Cancelada'];
-/** Transições permitidas (quem gerencia). O solicitante só cancela a própria enquanto Pendente. */
-const TRANSICOES = {
-    Pendente: ['Aprovada', 'Recusada', 'Cancelada'],
-    Aprovada: ['Comprada', 'Recusada', 'Cancelada', 'Pendente'],
-    Comprada: [],
-    Recusada: ['Pendente'],
-    Cancelada: [],
-};
-const podeIr = (de, para) => (TRANSICOES[de] || []).includes(para);
+const { STATUS, TRANSICOES, podeIr } = require('./fluxoCompra');   // o fluxo completo (autorizar → comprar → chegou → retirada) mora lá
 
 module.exports = { buscarSemelhantes, paraCliente, podeIr, TRANSICOES, STATUS, LIMITE_PADRAO };
