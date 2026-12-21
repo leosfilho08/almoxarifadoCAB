@@ -597,6 +597,15 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Conferência de lista (contagem manuscrita × estoque)
+
+Tela **Almoxarifado → Conferência de lista** (`/conferencia-de-lista`, permissão de contagem de inventário).
+
+- A lista do almoxarifado (PDF manuscrito, só os itens **não riscados**: 75 linhas) acompanha o sistema em `backend/data/conferencia-almox-2026-12.json`. Na primeira vez a tela oferece **"Carregar a lista do almoxarifado"** (não duplica).
+- Para cada linha o sistema sugere até 4 produtos de nome parecido (nome + marca + medida) com o saldo atual. Quem confere escolhe **"É este"**, **"Buscar outro produto"**, **"Item novo"** ou **"Ignorar"**; dá para **desfazer**.
+- Filtros por situação, busca, "só com dúvida de leitura" (onde a letra deixou incerteza) e **Baixar planilha** com o andamento. Os itens riscados ficam consultáveis, em separado.
+- A conferência **não altera o estoque**: só registra a decisão. Backend: `ConferenceList`, `utils/conferencia.js`, `/conference-lists`. Testes: `tests/conferencia.test.js`, `__tests__/conferencia.test.ts`.
+
 ### Solicitações de compra: fluxo completo, código e acompanhamento
 
 Segue o fluxo do manual do setor (Uso/Consumo → Suprimentos → Bens): **pedido → autorização → compra → chegada → retirada**.

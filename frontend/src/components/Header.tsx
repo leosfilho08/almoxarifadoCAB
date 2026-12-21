@@ -55,6 +55,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                     { name: 'Notas da Receita', view: 'notas-fiscais', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Entradas (Notas fiscais)', view: 'entries', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Inventário (contagem)', view: 'inventory', icon: <IconCheck className="h-4 w-4" /> },
+                    { name: 'Conferência de lista', view: 'conference-list', icon: <IconClipboard className="h-4 w-4" /> },
                     { name: 'Etiquetas', view: 'labels', icon: <IconTag className="h-4 w-4" /> },
                     { name: 'Fornecedores', view: 'suppliers', icon: <IconTruck className="h-4 w-4" /> },
                     { name: 'Setores solicitantes', view: 'sectors', icon: <IconBuilding className="h-4 w-4" /> },
@@ -93,7 +94,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
         ];
 
     const PERM_POR_VIEW: Record<string, string> = {
-        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
+        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, 'conference-list': PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
         users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,

@@ -548,3 +548,19 @@ export interface PedidosDoProduto {
 }
 /** Pedidos de material, pedidos de compra e solicitações de compra ligados a um produto (cada bloco só vem se o perfil pode ver). */
 export const getProductLinkedOrders = (productId: string): Promise<PedidosDoProduto> => apiFetch(`/products/${productId}/linked-orders`);
+
+// ---- Conferência de lista × estoque ----
+export interface ConferenceSuggestion { id: string; name: string; description: string; unit: string; category: string; quantity: number; looseQuantity: number; score: number; }
+export interface ConferenceItem {
+    ref: number; page?: number; name: string; brand: string; spec: string; quantity: number | null; unit: string; pack: string; mark: string; note: string; check: string;
+    decision: 'Pendente' | 'Vinculado' | 'Novo' | 'Ignorado'; productId: string | null; confirmedQuantity: number | null; userNote: string;
+    produto: { id: string; name: string; unit: string; quantity: number; looseQuantity: number; category: string } | null; sugestoes: ConferenceSuggestion[];
+}
+export interface ConferenceProgress { total: number; Pendente: number; Vinculado: number; Novo: number; Ignorado: number; feitas: number; }
+export interface ConferenceListSummary { id: string; name: string; source: string; createdAt: string; progresso: ConferenceProgress; }
+export interface ConferenceListFull { id: string; name: string; items: ConferenceItem[]; struck: { page: number; text: string; tick: string; how: string }[]; progresso: ConferenceProgress; }
+export const listConferenceLists = (): Promise<ConferenceListSummary[]> => apiFetch('/conference-lists');
+export const getConferenceList = (id: string): Promise<ConferenceListFull> => apiFetch(`/conference-lists/${id}`);
+export const importConferenceList = (): Promise<{ id: string }> => apiFetch('/conference-lists/import', { method: 'POST', body: JSON.stringify({}) });
+export const setConferenceItem = (id: string, ref: number, d: { decision: string; productId?: string | null; confirmedQuantity?: number | null; userNote?: string }): Promise<{ ok: boolean; progresso: ConferenceProgress }> =>
+    apiFetch(`/conference-lists/${id}/items/${ref}`, { method: 'PATCH', body: JSON.stringify(d) });

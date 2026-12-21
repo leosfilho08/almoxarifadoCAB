@@ -14,6 +14,7 @@ export const ROUTES: Record<string, string> = {
     'purchase-orders': '/pedidos-de-compra',
     'purchase-requests': '/solicitacoes-de-compra',
     inventory: '/inventario',
+    'conference-list': '/conferencia-de-lista',
     labels: '/etiquetas',
     'request-form': '/formulario-pedido',
     suppliers: '/fornecedores',

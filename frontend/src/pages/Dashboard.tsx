@@ -17,6 +17,7 @@ const Settings = lazy(() => import('./Settings'));
 const ProductEntries = lazy(() => import('./ProductEntries'));
 const PurchaseOrders = lazy(() => import('./PurchaseOrders'));
 const PurchaseRequests = lazy(() => import('./PurchaseRequests'));
+const ConferenceList = lazy(() => import('./ConferenceList'));
 const NotasFiscais = lazy(() => import('./NotasFiscais'));
 const Inventory = lazy(() => import('./Inventory'));
 const AuditLog = lazy(() => import('./AuditLog'));
@@ -63,6 +64,7 @@ const Dashboard: React.FC = () => {
             case 'purchase-requests': return <PurchaseRequests />;
             case 'notas-fiscais': return <NotasFiscais onGoToSettings={() => setActiveView('settings')} />;
             case 'inventory': return <Inventory />;
+            case 'conference-list': return <ConferenceList />;
             case 'patrimony': return <Patrimonies />;
             case 'patrimony-fichas': return <PatrimonyFichas />;
             case 'patrimony-sectors': return <PatrimonySectors />;
