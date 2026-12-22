@@ -597,6 +597,17 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
 
+### Auditoria de telas, regras de negócio e código (22/12/2026)
+
+Relatório completo em `RELATORIO-AUDITORIA-2026-12-22.md`. Mudanças desta versão:
+
+- **Tela branca evitada:** `components/ErrorBoundary.tsx` envolve todas as telas; se uma quebrar, o menu continua e o erro é enviado a `/client-errors`.
+- **Autorização simultânea:** `PATCH /orders/:id/status` grava só se o pedido ainda está *Pendente*; a segunda tentativa recebe 409 e devolve a reserva.
+- **Motivo ao negar pedido:** campo opcional `reason` (até 300 caracteres) → `denialReason`, mostrado no cartão e na notificação de quem pediu.
+- **Auditoria:** exclusão/desativação de produto e exclusão de entrada passam a ser registradas.
+- **Acessibilidade:** `aria-label` nos botões de ícone; `Input`/`Select` sem rótulo usam placeholder/primeira opção como nome acessível.
+- Testes: `backend/tests/orderStatusRace.test.js`, `frontend/src/components/ErrorBoundary.test.tsx`.
+
 ### Conferência de lista (contagem manuscrita × estoque)
 
 Tela **Almoxarifado → Conferência de lista** (`/conferencia-de-lista`, permissão de contagem de inventário).

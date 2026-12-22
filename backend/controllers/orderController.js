@@ -120,6 +120,7 @@ orderController.updateStatus = async (req, res, next) => {
     try {
         const { id: orderId } = req.params;
         const { status } = req.body;
+        const motivo = String(req.body.reason || '').trim().slice(0, 300);
 
         const order = await Order.findById(orderId);
         if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
@@ -149,8 +150,15 @@ orderController.updateStatus = async (req, res, next) => {
         }
         if (status === 'Negado') {
             camposStatus.deniedAt = new Date();
+            if (motivo) camposStatus.denialReason = motivo;
         }
-        await Order.updateOne({ _id: orderId }, { $set: camposStatus });
+        // Só grava se o pedido AINDA estiver pendente: se duas pessoas autorizarem ao mesmo tempo,
+        // a segunda é recusada e a reserva dela é devolvida (evita separar o material duas vezes).
+        const gravado = await Order.updateOne({ _id: orderId, status: 'Pendente' }, { $set: camposStatus });
+        if (!gravado.matchedCount && !gravado.n) {
+            if (status === 'Autorizado') { try { await reserva.liberar(order); } catch { /* melhor esforço */ } }
+            return res.status(409).json({ message: 'Este pedido acabou de ser processado por outra pessoa. Atualize a lista.' });
+        }
         // Aviso a quem pediu (e-mail automático, se configurado) — não atrasa a resposta
         if (status === 'Autorizado') {
             Order.findById(orderId).populate('createdBy', 'name email phone').populate('sectorId', 'name').populate('items.productId', 'name').lean()

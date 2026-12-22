@@ -35,6 +35,8 @@ const updateOrderStatusSchema = Joi.object({
         'any.only': 'O status deve ser um de: Pendente, Autorizado ou Negado.',
         'any.required': 'O campo status é obrigatório.',
     }),
+    // Motivo informado ao negar (aparece para quem pediu)
+    reason: Joi.string().trim().max(300).allow('').optional(),
 });
 
 const orderReturnSchema = Joi.object({

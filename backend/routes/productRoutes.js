@@ -224,6 +224,7 @@ router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, 
         if (isUsedInOrder || isUsedInEntry) {
             product.isActive = false;
             await product.save();
+            registrarAuditoria(req, { acao: 'desativar', entidade: 'produto', entidadeId: id, descricao: `Desativou o produto "${product.name}" (mantido no histórico)` });
             return res.status(200).json({ 
                 message: 'Produto desativado com sucesso (mantido no histórico por estar vinculado a pedidos ou entradas).',
                 softDeleted: true 
@@ -237,6 +238,7 @@ router.delete('/:id', requirePermission(PERMISSIONS.PRODUCT_WRITE), async (req, 
         // mas o soft delete resolve o problema do "vínculo".
         
         await Product.findByIdAndDelete(id);
+        registrarAuditoria(req, { acao: 'excluir', entidade: 'produto', entidadeId: id, descricao: `Excluiu o produto "${product.name}"` });
         res.status(204).send();
     } catch (error) {
         next(error);

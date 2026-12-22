@@ -178,6 +178,7 @@ productEntryController.remove = async (req, res, next) => {
         if (!entry) return res.status(404).json({ message: 'Entrada não encontrada.' });
         await applyStockDiff(soEstoque(entry.items), []);
         await entry.deleteOne();
+        require('../utils/audit').registrarAuditoria(req, { acao: 'excluir', entidade: 'entrada', entidadeId: req.params.id, descricao: `Excluiu a entrada ${entry.invoiceNumber ? `NF ${entry.invoiceNumber}` : String(req.params.id).slice(-6).toUpperCase()} e estornou o estoque` });
         res.status(204).send();
     } catch (error) {
         next(error);

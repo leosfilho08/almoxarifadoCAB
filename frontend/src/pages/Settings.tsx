@@ -94,7 +94,7 @@ const Settings: React.FC = () => {
                     <CardHeader title="Banco de dados" subtitle={status ? `Banco "${status.database}" em ${status.host}` : 'Carregando...'}
                         actions={<Button size="sm" variant="ghost" icon={<IconRefresh className="h-4 w-4" />} onClick={loadStatus}>Atualizar</Button>} />
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-5">
-                        {status?.counts.map((c) => (
+                        {status?.counts?.map((c) => (
                             <div key={c.collection} className="rounded-xl border border-gray-200 px-3 py-2">
                                 <p className="truncate text-[11px] font-semibold text-gray-500" title={c.collection}>{c.label}</p>
                                 <p className="text-lg font-black text-gray-900">{c.count.toLocaleString('pt-BR')}</p>

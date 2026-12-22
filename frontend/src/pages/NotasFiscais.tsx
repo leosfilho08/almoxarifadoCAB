@@ -84,7 +84,7 @@ export const NotasFiscais: React.FC<{ onGoToSettings?: () => void }> = ({ onGoTo
     const espelho = (n: api.NotaFiscalRec) => executar(n.id, async () => { const r = await api.getEspelhoNota(n.id); imprimirEspelhoNfe(r.xml); });
     const baixar = (n: api.NotaFiscalRec) => executar(n.id, () => api.downloadNotaXml(n.id, n.chave));
 
-    const semCertificado = !!st && !st.certificado.instalado;
+    const semCertificado = !!st && !st.certificado?.instalado;
     const abaAtual: AbaNotas = filtro.aba;
 
     return (

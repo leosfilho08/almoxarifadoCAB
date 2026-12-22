@@ -372,15 +372,13 @@ const Suppliers: React.FC = () => {
                                         <button 
                                             onClick={() => openEditModal(supplier)}
                                             className="p-2 text-gray-400 hover:text-primary-600 hover:bg-blue-50 rounded-lg transition-all"
-                                            title="Editar"
-                                        >
+                                            title="Editar" aria-label="Editar">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg>
                                         </button>
                                         <button 
                                             onClick={() => setDeletingSupplier(supplier)}
                                             className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                                            title="Excluir"
-                                        >
+                                            title="Excluir" aria-label="Excluir">
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                         </button>
                                     </td>
@@ -403,8 +401,8 @@ const Suppliers: React.FC = () => {
                                 {supplier.address ? <p className="mt-1 text-xs text-gray-500 break-words">📍 {supplier.address}</p> : <p className="mt-1 text-[11px] text-amber-600">sem endereço</p>}
                             </div>
                             <div className="flex gap-1">
-                                <button onClick={() => openEditModal(supplier)} className="p-2 bg-gray-50 rounded-lg text-primary-600"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg></button>
-                                <button onClick={() => setDeletingSupplier(supplier)} className="p-2 bg-gray-50 rounded-lg text-red-600"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                                <button onClick={() => openEditModal(supplier)} className="p-2 bg-gray-50 rounded-lg text-primary-600" aria-label="Editar" title="Editar"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L15.232 5.232z" /></svg></button>
+                                <button onClick={() => setDeletingSupplier(supplier)} className="p-2 bg-gray-50 rounded-lg text-red-600" aria-label="Excluir" title="Excluir"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
                             </div>
                         </div>
                         <div className="space-y-2 border-t pt-3">

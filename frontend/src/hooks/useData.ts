@@ -94,7 +94,7 @@ export type UseDataReturnType = DataState & {
     updateSector: (sector: Sector) => Promise<void>;
     deleteSector: (sectorId: string) => Promise<void>;
     addOrder: (order: { sectorId: string; items: OrderItem[]; comments?: string }) => Promise<void>;
-    updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+    updateOrderStatus: (orderId: string, status: OrderStatus, reason?: string) => Promise<void>;
     updateOrderItems: (orderId: string, items: OrderItem[], comments?: string) => Promise<void>;
     addOrderItems: (orderId: string, items: OrderItem[]) => Promise<void>;
     deleteOrder: (orderId: string) => Promise<void>;
@@ -256,7 +256,7 @@ export const useData = (): UseDataReturnType => {
             deleteSector: (id: string) => v(mutate(() => api.deleteDocument('sectors', id), ['sectors'])),
 
             addOrder: (o: any) => v(mutate(() => api.addDocument('orders', o), ['orders'])),
-            updateOrderStatus: (id: string, status: OrderStatus) => v(mutate(() => api.updateOrderStatus(id, status), ['orders', 'products'])),
+            updateOrderStatus: (id: string, status: OrderStatus, reason?: string) => v(mutate(() => api.updateOrderStatus(id, status, reason), ['orders', 'products'])),
             updateOrderItems: (id: string, items: OrderItem[], comments?: string) => v(mutate(() => api.updateOrderItems(id, items, comments), ['orders'])),
             addOrderItems: (id: string, items: OrderItem[]) => v(mutate(() => api.addOrderItems(id, items), ['orders'])),
             deleteOrder: (id: string) => v(mutate(() => api.deleteDocument('orders', id), ['orders'])),

@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import Layout from '../components/Layout';
+import ErrorBoundary from '../components/ErrorBoundary';
 import { Spinner } from '../components/ui/Common';
 import type { OrderItem } from '../types';
 import { useRoute } from '../lib/router';
@@ -92,7 +93,7 @@ const Dashboard: React.FC = () => {
     return (
         <Layout activeView={activeView} setActiveView={setActiveView}>
             <Suspense fallback={<Spinner label="Carregando tela..." className="py-24" />}>
-                <div key={activeView} className="animate-fade-in">{renderView()}</div>
+                <ErrorBoundary resetKey={activeView}><div key={activeView} className="animate-fade-in">{renderView()}</div></ErrorBoundary>
             </Suspense>
         </Layout>
     );

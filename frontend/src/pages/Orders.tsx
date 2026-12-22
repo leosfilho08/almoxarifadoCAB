@@ -237,6 +237,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const [editing, setEditing] = useState<{ order: Order; adding: boolean } | null>(null);
     const [viewing, setViewing] = useState<Order | null>(null);
     const [denying, setDenying] = useState<Order | null>(null);
+    const [denyReason, setDenyReason] = useState('');
     const [returning, setReturning] = useState<Order | null>(null);
     const [delivering, setDelivering] = useState<Order | null>(null);
     const podeEntregar = hasPermission(user as any, PERMISSIONS.ORDER_DELIVER as any);
@@ -278,7 +279,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const deny = async () => {
         if (!denying) return;
         setBusy(true);
-        try { await updateOrderStatus(denying.id, OrderStatus.Denied); toast.success('Pedido negado.'); setDenying(null); } finally { setBusy(false); }
+        try { await updateOrderStatus(denying.id, OrderStatus.Denied, denyReason.trim() || undefined); toast.success('Pedido negado.'); setDenying(null); setDenyReason(''); } finally { setBusy(false); }
     };
 
     return (
@@ -378,6 +379,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                                             </p>
                                         )}
                                         {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
+                                        {order.status === OrderStatus.Denied && (order as any).denialReason && <p className="text-sm font-medium text-rose-700">Motivo: {(order as any).denialReason}</p>}
                                     </div>
                                     <div className="flex flex-wrap gap-2 md:justify-end">
                                         {podeAprovar && pending && <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setViewing(order)}>Autorizar</Button>}
@@ -462,9 +464,11 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                     }}>Estornar</Button></div>}>
                 <p className="text-sm text-gray-600">Use apenas se a devolução foi lançada por engano. As quantidades serão <b>retiradas novamente do estoque</b>.</p>
             </Modal>
-            <Modal isOpen={!!denying} onClose={() => setDenying(null)} size="sm" title="Negar pedido?"
-                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDenying(null)}>Voltar</Button><Button variant="danger" loading={busy} onClick={deny}>Negar pedido</Button></div>}>
+            <Modal isOpen={!!denying} onClose={() => { setDenying(null); setDenyReason(''); }} size="sm" title="Negar pedido?"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => { setDenying(null); setDenyReason(''); }}>Voltar</Button><Button variant="danger" loading={busy} onClick={deny}>Negar pedido</Button></div>}>
                 <p className="text-sm text-gray-600">O pedido <b>#{denying && shortId(denying.id)}</b> de <b>{denying?.sectorId?.name}</b> será marcado como negado. Nenhum estoque será alterado.</p>
+                <label className="mt-3 block text-sm font-medium text-gray-700" htmlFor="deny-reason">Motivo (aparece para quem pediu)</label>
+                <input id="deny-reason" className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" maxLength={300} placeholder="Ex.: item em falta — peça ao fornecedor X" value={denyReason} onChange={(e) => setDenyReason(e.target.value)} />
             </Modal>
         </div>
     );

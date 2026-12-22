@@ -64,8 +64,8 @@ export const deleteDocument = (collectionName: string, id: string): Promise<null
 // --- Ações específicas ---
 export const updateUserPassword = (userId: string, newPassword: string): Promise<void> =>
     apiFetch(`/users/${userId}/password`, { method: 'PATCH', body: JSON.stringify({ password: newPassword }) });
-export const updateOrderStatus = (orderId: string, status: OrderStatus): Promise<void> =>
-    apiFetch(`/orders/${orderId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+export const updateOrderStatus = (orderId: string, status: OrderStatus, reason?: string): Promise<void> =>
+    apiFetch(`/orders/${orderId}/status`, { method: 'PATCH', body: JSON.stringify(reason ? { status, reason } : { status }) });
 export const updateOrderItems = (orderId: string, items: OrderItem[], comments?: string): Promise<void> =>
     apiFetch(`/orders/${orderId}/items`, { method: 'PUT', body: JSON.stringify(comments === undefined ? { items } : { items, comments }) });
 /** Adiciona itens a um pedido PENDENTE (quantidades somadas se o produto já existir). */
