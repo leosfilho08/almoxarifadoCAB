@@ -12,6 +12,7 @@
 const Product = require('../models/Product');
 const ProductEntry = require('../models/ProductEntry');
 const Order = require('../models/Order');
+const ProductLot = require('../models/ProductLot');
 const StockCount = require('../models/StockCount');
 const { preparar, similaridade } = require('./similar');
 const { perPack, isFractionable } = require('./stock');
@@ -132,6 +133,7 @@ const mesclar = async ({ manterId, mesclarIds }) => {
         for (const c of await StockCount.find({ 'items.productId': o._id })) { if (trocarReferencias(c.items, de, para)) { c.markModified('items'); await c.save({ validateBeforeSave: false }); docs++; } }
     }
     await manter.save();
+    await ProductLot.updateMany({ productId: { $in: outros.map((o) => o._id) } }, { $set: { productId: para } });   // validades vão junto
     const notasVinculadas = await ProductEntry.countDocuments({ 'items.productId': para });
 
     // 3) Os mesclados saem do catálogo (ficam registrados como "mesclado em", sem estoque)

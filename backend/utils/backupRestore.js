@@ -31,9 +31,15 @@ const COLLECTIONS = {
     patrimonyevents: 'Histórico dos bens (linha do tempo)',
     patrimonymaintenances: 'Manutenção de patrimônio',
     patrimonyinventories: 'Conferências de patrimônio por sala',
+    patrimonyterms: 'Termos de responsabilidade',
+    equipmentloans: 'Empréstimos de equipamentos',
+    productlots: 'Validades de produtos (lotes)',
     storagelocations: 'Armários e prateleiras (locais do almoxarifado)',
     aliasgroups: 'Dicionário de apelidos (aprendido)',
-    notasfiscais: 'Notas fiscais baixadas da Receita',
+    notafiscals: 'Notas fiscais baixadas da Receita',
+    fiscalconfigs: 'Ligação com a Receita (andamento da busca)',
+    purchaserequests: 'Solicitações de compra',
+    conferencelists: 'Listas de conferência',
     purchaseorders: 'Pedidos de compra',
     entrydrafts: 'Rascunhos de nota fiscal',
     stockcounts: 'Contagens de inventário',
@@ -61,17 +67,18 @@ const ALIASES = {
     patrimonyresponsible: 'patrimonyresponsibles',
     patrimony: 'patrimonies', patrimonios: 'patrimonies',
     patrimonymovement: 'patrimonymovements',
-    storagelocation: 'storagelocations', armarios: 'storagelocations', aliasgroup: 'aliasgroups', notafiscal: 'notasfiscais',
+    storagelocation: 'storagelocations', armarios: 'storagelocations', aliasgroup: 'aliasgroups', notafiscal: 'notafiscals', notasfiscais: 'notafiscals', fiscalconfig: 'fiscalconfigs', conferencelist: 'conferencelists',
     patrimonyevent: 'patrimonyevents', patrimonymaintenance: 'patrimonymaintenances', patrimonyinventory: 'patrimonyinventories',
-    purchaseorder: 'purchaseorders', entrydraft: 'entrydrafts',
+    purchaseorder: 'purchaseorders', patrimonyterm: 'patrimonyterms', equipmentloan: 'equipmentloans', productlot: 'productlots',
+    purchaserequest: 'purchaserequests', entrydraft: 'entrydrafts',
 };
 
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
-    'storageLocation', 'storageLocationId', 'locationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
+    'responsibleId', 'locationId', 'entryId', 'lentBy', 'cancelledBy', 'closedBy', 'storageLocation', 'storageLocationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'cancelledAt', 'signedAt', 'closedAt', 'lentAt', 'dueAt', 'expiryDate', 'warrantyUntil']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

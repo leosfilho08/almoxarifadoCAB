@@ -9,6 +9,7 @@ const productEntryItemSchema = Joi.object({
     price: Joi.number().min(0).required(),
     storageLocationId: objectId().allow(null, '').optional(),
     destino: Joi.string().valid('estoque', 'consumo').default('estoque'),
+    expiryDate: Joi.date().allow(null, '').optional(),
 });
 
 const productEntrySchema = Joi.object({

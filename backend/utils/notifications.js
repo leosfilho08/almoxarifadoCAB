@@ -12,6 +12,9 @@ const DIAS_JANELA_PEDIDOS = 14;      // pedidos do próprio usuário: mudanças 
 const DIAS_RESERVA_PARADA = 7;       // a partir de quantos dias uma reserva vira alerta
 const HORAS_PENDENTE_APROVADOR = 24; // a partir de quando um pendente aparece pro aprovador
 
+const { avisosEmprestimo, avisosGarantia, avisosValidade } = require('./avisosControle');
+const { DIAS_AVISO } = require('./validade');
+
 const listarNotificacoes = async (user) => {
     const agora = Date.now();
     const notificacoes = [];
@@ -120,6 +123,28 @@ const listarNotificacoes = async (user) => {
             .populate('requestedBy', 'name username').populate('sectorId', 'name').sort({ updatedAt: -1 }).limit(60).lean();
         notificacoes.push(...notificacoesCompra(user, docs));
     } catch { /* solicitações indisponíveis: o resto do sino continua */ }
+
+    // 6) Empréstimos atrasados e garantias terminando — para quem cuida do patrimônio
+    if (can(user, PERMISSIONS.PATRIMONY_WRITE)) {
+        try {
+            const EquipmentLoan = require('../models/EquipmentLoan');
+            const atrasados = await EquipmentLoan.find({ open: true, dueAt: { $lt: new Date(agora) } }).select('number name tagNumber borrowerName dueAt').sort({ dueAt: 1 }).limit(10).lean();
+            notificacoes.push(...avisosEmprestimo(atrasados, new Date(agora)));
+        } catch { /* o resto do sino continua */ }
+        try {
+            const Patrimony = require('../models/Patrimony');
+            const bens = await Patrimony.find({ status: { $ne: 'Baixado' }, warrantyUntil: { $gte: new Date(agora - 86400000), $lte: new Date(agora + DIAS_AVISO * 86400000) } })
+                .select('name tagNumber warrantyUntil').sort({ warrantyUntil: 1 }).limit(50).lean();
+            notificacoes.push(...avisosGarantia(bens, new Date(agora)));
+        } catch { /* idem */ }
+    }
+
+    // 7) Validades vencidas ou vencendo — para quem cuida do estoque
+    if (can(user, PERMISSIONS.ENTRY_WRITE) || can(user, PERMISSIONS.PRODUCT_WRITE)) {
+        try {
+            notificacoes.push(...avisosValidade(await require('./lotes').lotesAbertos(), new Date(agora)));
+        } catch { /* idem */ }
+    }
 
     return notificacoes.sort((a, b) => new Date(b.quando) - new Date(a.quando)).slice(0, 40);
 };

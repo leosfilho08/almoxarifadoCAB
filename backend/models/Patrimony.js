@@ -17,6 +17,7 @@ const patrimonySchema = new mongoose.Schema({
     value: { type: Number, min: 0, default: 0 },
     // Campos vindos da planilha / Ficha de Identificação do Setor
     classification: { type: String, trim: true, default: '' }, // Classificação contábil
+    warrantyUntil: { type: Date, default: null },   // fim da garantia
     invoiceNumber: { type: String, trim: true, default: '' },  // Nota fiscal
     notes: { type: String, default: '' },                      // Termo de baixa / observações
     // Foto do bem (600×600 + miniatura), no mesmo armazenamento das fotos de produto

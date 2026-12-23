@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
  * (cadastro, edição, movimentação, manutenção, inventário, foto, baixa).
  * É um registro APENAS de acréscimo: não se edita nem se apaga um evento.
  */
-const TIPOS = ['cadastro', 'localizacao', 'responsavel', 'situacao', 'edicao', 'movimentacao', 'manutencao', 'inventario', 'foto', 'baixa'];
+const TIPOS = ['cadastro', 'localizacao', 'responsavel', 'situacao', 'edicao', 'movimentacao', 'manutencao', 'inventario', 'foto', 'baixa', 'emprestimo'];
 
 const patrimonyEventSchema = new mongoose.Schema({
     patrimonyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patrimony', required: true, index: true },

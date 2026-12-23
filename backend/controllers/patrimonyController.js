@@ -269,6 +269,12 @@ patrimonyController.importCSV = async (req, res) => {
 
                 // Colunas em branco NÃO apagam o que já está no sistema: reimportar a planilha
                 // não desfaz movimentações, responsáveis nem baixas já registradas.
+                const garantia = String(normalizedRow['garantia'] || normalizedRow['garantia até'] || '').trim();
+                if (garantia) {
+                    const g = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(garantia);
+                    const fim = g ? new Date(Date.UTC(+g[3], +g[2] - 1, +g[1], 12)) : new Date(garantia);
+                    if (!isNaN(fim.getTime())) patrimonyData.warrantyUntil = fim;
+                }
                 if (locationId) patrimonyData.location = locationId;
                 if (responsibleId) patrimonyData.responsible = responsibleId;
                 const statusInformado = String(normalizedRow['status'] || '').trim();

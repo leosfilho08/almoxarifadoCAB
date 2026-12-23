@@ -10,6 +10,7 @@ const productEntryItemSchema = new mongoose.Schema({
     storageLocationId: { type: mongoose.Schema.Types.ObjectId, ref: 'StorageLocation' },
     // 'estoque' = entra no estoque | 'consumo' = "uso e consumo": compra que já saiu (só controle, não altera o saldo)
     destino: { type: String, enum: ['estoque', 'consumo'], default: 'estoque' },
+    expiryDate: { type: Date },   // validade do que chegou (opcional; alimenta o aviso de vencimento)
 }, { _id: false });
 
 // Quem consumiu os itens de "uso e consumo" desta entrada

@@ -7,9 +7,13 @@ const { registrarAuditoria } = require('../utils/audit');
 const { atribuirProdutos } = require('./storageLocationController');
 const { soEstoque, normalizarConsumo, temConsumo } = require('../utils/consumoDireto');
 const compraRapida = require('../utils/compraRapida');
+const { sincronizarValidades } = require('../utils/validadeEntrada');
 
-/** '' no local do item = sem local (o Mongoose não converte '' em ObjectId). */
-const limparItens = (items) => (Array.isArray(items) ? items.map((i) => { const { storageLocationId, ...resto } = i || {}; return storageLocationId ? { ...resto, storageLocationId } : resto; }) : items);
+/** '' no local ou na validade do item = não informado (o Mongoose não converte '' em ObjectId). */
+const limparItens = (items) => (Array.isArray(items) ? items.map((i) => {
+    const { storageLocationId, expiryDate, ...resto } = i || {};
+    return { ...resto, ...(storageLocationId ? { storageLocationId } : {}), ...(expiryDate ? { expiryDate } : {}) };
+}) : items);
 /** O local escolhido na entrada passa a ser o local do produto. */
 const guardarLocais = (items) => atribuirProdutos((items || []).filter((i) => i.storageLocationId).map((i) => ({ productId: String(i.productId?._id || i.productId), storageLocationId: String(i.storageLocationId) })));
 
@@ -61,6 +65,7 @@ productEntryController.create = async (req, res, next) => {
         }
 
         await guardarLocais(soEstoque(entry.items));
+        await sincronizarValidades(req, entry);
 
         // 3. Popula os dados e Retorna a Resposta
         // Busca a entrada recém-criada e preenche os dados de Fornecedor, Usuário e Produtos
@@ -163,6 +168,7 @@ productEntryController.update = async (req, res, next) => {
         await Product.bulkWrite(entry.items.map((i) => ({ updateOne: { filter: { _id: i.productId }, update: { $set: { price: i.price } } } })));
 
         await guardarLocais(soEstoque(entry.items));
+        await sincronizarValidades(req, entry);
 
         const populated = await ProductEntry.findById(entry._id).populate(ENTRY_POPULATE);
         res.json(populated);
@@ -178,6 +184,7 @@ productEntryController.remove = async (req, res, next) => {
         if (!entry) return res.status(404).json({ message: 'Entrada não encontrada.' });
         await applyStockDiff(soEstoque(entry.items), []);
         await entry.deleteOne();
+        await sincronizarValidades(req, { _id: entry._id, items: [] });
         require('../utils/audit').registrarAuditoria(req, { acao: 'excluir', entidade: 'entrada', entidadeId: req.params.id, descricao: `Excluiu a entrada ${entry.invoiceNumber ? `NF ${entry.invoiceNumber}` : String(req.params.id).slice(-6).toUpperCase()} e estornou o estoque` });
         res.status(204).send();
     } catch (error) {

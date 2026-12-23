@@ -45,7 +45,9 @@ const eventosDeMudanca = (antes, depois) => {
         const baixa = depois.status === 'Baixado';
         eventos.push({ type: baixa ? 'baixa' : 'situacao', description: baixa ? `Baixado${depois.notes ? ` — ${String(depois.notes).slice(0, 200)}` : ''}` : `Situação: ${antes.status} → ${depois.status}`, changes: { situacao: { de: antes.status, para: depois.status } } });
     }
+    const dia = (d) => (d ? new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/') : '');
     const outros = {};
+    if (dia(antes.warrantyUntil) !== dia(depois.warrantyUntil)) outros.garantia = { de: dia(antes.warrantyUntil), para: dia(depois.warrantyUntil) };
     for (const campo of Object.keys(ROTULOS)) {
         const a = antes[campo] ?? ''; const d = depois[campo] ?? '';
         if (String(a) !== String(d)) outros[ROTULOS[campo]] = { de: a, para: d };
