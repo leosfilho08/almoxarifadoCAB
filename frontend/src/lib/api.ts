@@ -54,6 +54,9 @@ export const getMe = (): Promise<User> => apiFetch('/auth/me');
 
 // --- CRUD genérico ---
 export const getCollection = <T>(collectionName: string): Promise<T[]> => apiFetch(`/${collectionName}`);
+export const markPatrimonyLabelsPrinted = (ids: string[]): Promise<{ updated: number }> =>
+    apiFetch('/patrimony/labels-printed', { method: 'POST', body: JSON.stringify({ ids }) });
+
 export const addDocument = <T>(collectionName: string, data: Partial<T>): Promise<T> =>
     apiFetch(`/${collectionName}`, { method: 'POST', body: JSON.stringify(data) });
 export const updateDocument = <T extends { id: string }>(collectionName: string, doc: Partial<T>): Promise<T> =>

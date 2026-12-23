@@ -113,6 +113,7 @@ export type UseDataReturnType = DataState & {
     addPatrimony: (patrimony: any) => Promise<void>;
     updatePatrimony: (patrimony: any) => Promise<void>;
     deletePatrimony: (id: string) => Promise<void>;
+    markPatrimonyLabelsPrinted: (ids: string[]) => Promise<void>;
     addPatrimonySector: (sector: Omit<PatrimonySector, 'id' | 'isActive'>) => Promise<void>;
     updatePatrimonySector: (sector: PatrimonySector) => Promise<void>;
     deletePatrimonySector: (id: string) => Promise<void>;
@@ -279,6 +280,7 @@ export const useData = (): UseDataReturnType => {
             addPatrimony: (p: any) => v(mutate(() => api.addDocument('patrimony', p), ['patrimonies'])),
             updatePatrimony: (p: any) => v(mutate(() => api.updateDocument('patrimony', p), ['patrimonies'])),
             deletePatrimony: (id: string) => v(mutate(() => api.deleteDocument('patrimony', id), ['patrimonies'])),
+            markPatrimonyLabelsPrinted: (ids: string[]) => v(mutate(() => api.markPatrimonyLabelsPrinted(ids), ['patrimonies'])),
 
             addPatrimonySector: (s: any) => v(mutate(() => api.addDocument('patrimony-sectors', s), ['patrimonySectors'])),
             updatePatrimonySector: (s: any) => v(mutate(() => api.updateDocument('patrimony-sectors', s), ['patrimonySectors', 'patrimonies'])),

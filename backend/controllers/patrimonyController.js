@@ -109,6 +109,22 @@ patrimonyController.getAll = async (req, res, next) => {
     }
 };
 
+/**
+ * POST /patrimony/labels-printed — registra que as etiquetas destes bens foram impressas.
+ * Serve para separar "etiquetas ainda por imprimir" das já coladas. Não altera nenhum outro dado do bem.
+ */
+patrimonyController.markLabelsPrinted = async (req, res, next) => {
+    try {
+        const mongoose = require('mongoose');
+        const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].filter((id) => mongoose.isValidObjectId(id));
+        if (!ids.length) return res.status(400).json({ message: 'Informe ao menos um bem.' });
+        if (ids.length > 3000) return res.status(400).json({ message: 'Máximo de 3000 bens por vez.' });
+        const r = await Patrimony.updateMany({ _id: { $in: ids } }, { $set: { labelPrintedAt: new Date() } }, { timestamps: false });
+        require('../utils/audit').registrarAuditoria(req, { acao: 'etiquetas', entidade: 'patrimonio', descricao: `Marcou ${ids.length} etiqueta(s) de patrimônio como impressas` });
+        res.json({ updated: r.modifiedCount ?? r.nModified ?? ids.length });
+    } catch (error) { next(error); }
+};
+
 /** GET /patrimony/mine — bens dos setores sob responsabilidade do usuário logado (gestão vê todos). */
 patrimonyController.mine = async (req, res, next) => {
     try {

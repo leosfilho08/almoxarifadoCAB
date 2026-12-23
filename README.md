@@ -512,7 +512,7 @@ Em *Entradas → nova nota*, os campos **Fornecedor** e **Buscar produto** agora
 * **Produto (QR):** QR Code gerado no próprio sistema; pode carregar os itens de um pedido autorizado. Ao ler o código (inclusive o da etiqueta de prateleira), a ficha mostra **o saldo em estoque no momento da leitura** — com a equivalência em frações, quando houver — além de categoria, unidade e preço unitário.
 * **Placa de categoria:** placa A4 com o nome da categoria para o topo da estante.
 * **Patrimônio:** plaqueta com tombamento, nome e local. O QR Code abre a **ficha pública do bem** (`/public/patrimonio/<tombamento>`) com setor, local, responsável, classificação contábil, nota fiscal, data de aquisição e últimas movimentações — sem login e sem exibir valores financeiros.
-* Formatos: A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
+* Formatos: **Colacril CA4356 (33 por folha)**, A4 com 8, 10, 14, 21 ou 40 etiquetas, faixa larga, placa A4 e rolos térmicos 100×50 e 60×40 mm.
 * **Começar na etiqueta nº** reaproveita folhas já usadas; **Calibrar impressora** corrige deslocamentos (fica salvo); **Contorno para recorte** para imprimir em papel comum.
 * O tamanho da letra se ajusta sozinho ao espaço, sem cortar palavras.
 
@@ -596,6 +596,16 @@ Menu **Formulário** (todos os usuários, inclusive o administrador; endereço `
 - **Aviso de retirada:** a folha traz o texto "Retirada dos materiais: apenas às segundas e quintas-feiras" (texto único em `frontend/src/lib/pickupDays.ts`, usado também no cartaz do setor).
 - **Canhoto:** parte inferior destacável (setor, nome, data, protocolo) para o solicitante guardar; pode ser desligada.
 - **Pedido digital pelo celular:** continua sendo o cartaz do setor (Almoxarifado → Setores solicitantes), que é outro QR.
+
+### Etiquetas de patrimônio na Colacril CA4356 (33 por folha)
+
+*Almoxarifado → Etiquetas → Patrimônio.* O formato **Colacril CA4356** (A4, 100 folhas = 3.300 etiquetas, **63,5 × 25,4 mm**, 3 colunas × 11 linhas, margens 8,8 mm em cima/embaixo e 7,2 mm nas laterais) já vem selecionado.
+
+- **Plaqueta compacta:** QR Code (22 mm) à esquerda; à direita categoria com ícone · CAB, **nº do tombamento em destaque** e nome do bem (até 2 linhas). O QR abre a ficha pública com local, setor e responsável sempre atualizados — por isso o local não vem impresso (marque "Local" só se quiser).
+- **Organização:** filtros por **setor**, local e categoria; abas **Todas / A imprimir / Já impressas**; cada bem mostra "a imprimir" ou "impressa". Depois de imprimir, o botão **Marcar como impressas** grava a data (`labelPrintedAt`) — da próxima vez, "A imprimir" lista só o que falta.
+- **Folha usada:** "Começar na etiqueta nº" pula as posições já destacadas; "Calibrar impressora" ajusta em milímetros se sair deslocado. Imprima com **escala 100% / tamanho real** (sem "ajustar à página").
+- API: `POST /patrimony/labels-printed` (`{ ids }`, permissão de imprimir etiquetas).
+- Testes: `frontend/src/__tests__/etiquetaCa4356.test.ts`, `backend/tests/etiquetasImpressas.test.js`.
 
 ### Auditoria de telas, regras de negócio e código (22/12/2026)
 

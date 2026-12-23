@@ -18,6 +18,8 @@ export interface LabelFormat {
 }
 
 export const LABEL_FORMATS: LabelFormat[] = [
+    // Colacril CA4356 (= Pimaco A4356): A4, 100 folhas, 33 por folha (3 colunas × 11 linhas). Margens: 8,8 mm em cima/embaixo e 7,2 mm nas laterais.
+    { id: 'colacril-ca4356', name: 'Colacril CA4356 · A4 · 33 por folha (63,5 × 25,4 mm)', hint: 'Etiqueta adesiva Colacril CA4356 (100 folhas = 3.300 etiquetas) — plaqueta de patrimônio', pageW: 210, pageH: 297, cols: 3, rows: 11, w: 63.5, h: 25.4, top: 8.8, left: 7.2, gapX: 2.5, gapY: 0 },
     { id: 'a4-3x7', name: 'A4 · 21 por folha (63,5 × 38,1 mm)', hint: 'Folha de etiquetas padrão 3 colunas × 7 linhas', pageW: 210, pageH: 297, cols: 3, rows: 7, w: 63.5, h: 38.1, top: 15.15, left: 7.2, gapX: 2.5, gapY: 0 },
     { id: 'a4-2x7', name: 'A4 · 14 por folha (99,1 × 38,1 mm)', hint: 'Boa para prateleira: nome + quantidade', pageW: 210, pageH: 297, cols: 2, rows: 7, w: 99.1, h: 38.1, top: 15.15, left: 4.65, gapX: 2.5, gapY: 0 },
     { id: 'a4-2x5', name: 'A4 · 10 por folha (99,1 × 57 mm)', hint: 'Prateleira com letras grandes', pageW: 210, pageH: 297, cols: 2, rows: 5, w: 99.1, h: 57, top: 6, left: 4.65, gapX: 2.5, gapY: 0 },
@@ -139,6 +141,25 @@ const renderLabel = (d: LabelData, f: LabelFormat, o: RenderOptions) => {
         </div>`;
     }
 
+    // Plaqueta de patrimônio em etiqueta baixa (≤ 30 mm, ex.: Colacril CA4356 63,5 × 25,4): QR à esquerda e 4 linhas de texto
+    if (d.kind === 'patrimony' && f.h <= 30) {
+        const padC = Math.max(pad, 1.8);
+        const qrS = d.qr ? Math.min(f.h - padC * 2, 22) : 0;
+        const tw = f.w - padC * 2 - (qrS ? qrS + 1.8 : 0);
+        const headS = 2.1;
+        const codeS = fitFont(d.code || '', tw, innerH * 0.34, 1, 6.6, 3.6, 0.62);
+        const nameS = fitFont(d.title, tw, innerH * 0.4, 2, 3.1, 2.1, 0.55);
+        return `<div class="lb pat-compact" style="padding:${Math.max(pad, 1.8)}mm;gap:1.8mm">
+          ${d.qr ? `<img class="qr" src="${d.qr}" style="width:${qrS}mm;height:${qrS}mm"/>` : ''}
+          <div class="pc-text" style="width:${tw}mm">
+            <div class="pc-head" style="font-size:${headS}mm">${d.categoryIcon ? `<span class="cat-ico" style="width:${headS * 1.3}mm;height:${headS * 1.3}mm">${d.categoryIcon}</span>` : ''}${esc(d.category || 'PATRIMÔNIO')}<span class="pc-cab"> · CAB</span></div>
+            <div class="pc-code" style="font-size:${codeS}mm">${esc(d.code || '')}</div>
+            <div class="pc-name" style="font-size:${nameS}mm">${esc(d.title)}</div>
+            ${d.location ? `<div class="pc-loc" style="font-size:${headS}mm">${esc(d.location)}</div>` : ''}
+          </div>
+        </div>`;
+    }
+
     // Produto e patrimônio: QR à esquerda (se houver), textos à direita
     const qrSize = d.qr ? Math.min(innerH, innerW * 0.42) : 0;
     const textW = innerW - (qrSize ? qrSize + 2 : 0);
@@ -183,6 +204,13 @@ body{background:#fff;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-p
 .prod-title{font-weight:800;line-height:1.08;margin-top:.6mm;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:break-word}
 .prod-sub{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.4mm}
 .prod-foot{display:flex;flex-wrap:wrap;gap:0 2mm;margin-top:.6mm;color:#222;font-weight:700}
+.pat-compact{align-items:center}
+.pc-text{display:flex;flex-direction:column;justify-content:flex-start;height:100%;padding-top:.6mm;min-width:0;line-height:1.05}
+.pc-head{font-weight:800;text-transform:uppercase;letter-spacing:.02em;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-cab{font-weight:700;color:#555}
+.pc-code{font-weight:900;letter-spacing:.03em;line-height:1;margin:.5mm 0 .4mm;white-space:nowrap}
+.pc-name{font-weight:700;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:1.08}
+.pc-loc{font-weight:600;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.4mm}
 .shelf{flex-direction:column}
 .band{display:flex;align-items:center;justify-content:space-between;gap:2mm;background:#111;color:#fff;font-weight:800;text-transform:uppercase;letter-spacing:.04em;flex-shrink:0}
 .band-cat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

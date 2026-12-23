@@ -27,6 +27,7 @@ const patrimonySchema = new mongoose.Schema({
         sizeKB: { type: Number },
         updatedAt: { type: Date },
     },
+    labelPrintedAt: { type: Date },    // última vez que a plaqueta (etiqueta adesiva) deste bem foi impressa
     lastCheckedAt: { type: Date },     // última vez que o bem foi conferido fisicamente (inventário por sala)
     isActive: { type: Boolean, default: true, index: true },
 }, { timestamps: true });

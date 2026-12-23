@@ -242,6 +242,7 @@ export interface Patrimony {
     notes?: string;
     photo?: { url?: string; thumbUrl?: string };
     lastCheckedAt?: string | Date;
+    labelPrintedAt?: string | Date;
     isActive?: boolean;
     createdAt?: string;
     updatedAt?: string;

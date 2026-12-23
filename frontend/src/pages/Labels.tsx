@@ -26,7 +26,7 @@ type Mode = 'shelf' | 'product' | 'plate' | 'patrimony' | 'storage';
 type QtyMode = 'stock' | 'custom' | 'blank';
 interface Picked { id: string; copies: number; qty?: string; location?: string; }
 
-const DEFAULT_FORMAT: Record<Mode, string> = { shelf: 'a4-2x7', product: 'a4-3x7', plate: 'a4-plate', patrimony: 'a4-4x10', storage: 'a4-2x4' };
+const DEFAULT_FORMAT: Record<Mode, string> = { shelf: 'a4-2x7', product: 'a4-3x7', plate: 'a4-plate', patrimony: 'colacril-ca4356', storage: 'a4-2x4' };
 const CALIB_KEY = 'gap-label-calibration';
 
 /** Abreviação da unidade para caber na etiqueta. */
@@ -38,7 +38,7 @@ const unitShort = (u?: string) => {
 
 const Labels: React.FC = () => {
     const confirm = useConfirm();
-    const { products, categories, orders, sectors, patrimonies, patrimonyLocations, storageLocations } = useData();
+    const { products, categories, orders, sectors, patrimonies, patrimonySectors, patrimonyLocations, storageLocations, markPatrimonyLabelsPrinted } = useData();
     const [mode, setMode] = useState<Mode>('shelf');
     const [picked, setPicked] = useState<Picked[]>([]);
     const [search, setSearch] = useState('');
@@ -46,6 +46,9 @@ const Labels: React.FC = () => {
     const [patCategory, setPatCategory] = useState('all');   // categoria do bem (ícone) no modo Patrimônio
     const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'out'>('in');
     const [location, setLocation] = useState('all');
+    const [patSector, setPatSector] = useState('all');                 // setor do bem (modo Patrimônio)
+    const [printState, setPrintState] = useState<'all' | 'pending' | 'done'>('all');   // etiqueta ainda não impressa / já impressa
+    const [awaitingMark, setAwaitingMark] = useState<string[]>([]);      // bens impressos agora, à espera de "marcar como impressas"
     const [formatId, setFormatId] = useState(DEFAULT_FORMAT.shelf);
     const [qtyMode, setQtyMode] = useState<QtyMode>('stock');
     const [shelfLocation, setShelfLocation] = useState('');
@@ -68,7 +71,7 @@ const Labels: React.FC = () => {
     const offset = calib[format.id] || { top: 0, left: 0 };
     useEffect(() => { localStorage.setItem(CALIB_KEY, JSON.stringify(calib)); }, [calib]);
 
-    const changeMode = (m: Mode) => { setMode(m); setPicked([]); setFormatId(DEFAULT_FORMAT[m]); setOrderId(''); setStartAt(1); setSearch(''); setPatCategory('all'); setOpts((o) => ({ ...o, qr: m !== 'shelf', category: m === 'patrimony' ? false : true })); };
+    const changeMode = (m: Mode) => { setMode(m); setPicked([]); setFormatId(DEFAULT_FORMAT[m]); setOrderId(''); setStartAt(1); setSearch(''); setPatCategory('all'); setPatSector('all'); setPrintState('all'); setAwaitingMark([]); setOpts((o) => ({ ...o, qr: m !== 'shelf', category: m === 'patrimony' ? false : true })); };
 
     const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
     const patById = useMemo(() => new Map(patrimonies.map((p) => [p.id, p])), [patrimonies]);
@@ -93,8 +96,11 @@ const Labels: React.FC = () => {
     const patList = useMemo(() => patrimonies
         .filter((p) => location === 'all' || refId(p.location) === location)
         .filter((p) => patCategory === 'all' || categoriaDoBem(p).key === patCategory)
-        .filter((p) => !q || normalize(`${p.tagNumber} ${p.name} ${refName(p.location, '')}`).includes(q))
-        .sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true })), [patrimonies, location, patCategory, q]);
+        .filter((p) => patSector === 'all' || refId(p.sector) === patSector)
+        .filter((p) => printState === 'all' || (printState === 'done' ? !!p.labelPrintedAt : !p.labelPrintedAt))
+        .filter((p) => !q || normalize(`${p.tagNumber} ${p.name} ${refName(p.location, '')} ${refName(p.sector, '')}`).includes(q))
+        .sort((a, b) => a.tagNumber.localeCompare(b.tagNumber, 'pt-BR', { numeric: true })), [patrimonies, location, patCategory, patSector, printState, q]);
+    const patPendentes = useMemo(() => patrimonies.filter((p) => !p.labelPrintedAt).length, [patrimonies]);
     const patCategoriasPresentes = useMemo(() => { const k = new Set(patrimonies.map((p) => categoriaDoBem(p).key)); return CATEGORIAS.filter((c) => k.has(c.key)); }, [patrimonies]);
 
     // Armários e prateleiras (modo Local): com a quantidade de itens ATUAL de cada um
@@ -210,6 +216,10 @@ const Labels: React.FC = () => {
         if (!labels.length) { toast.error('Selecione ao menos um item.'); return; }
         if (usesQrLink && qrBase.isLocal && !(await confirm({ title: 'Endereço só funciona neste computador', message: `O QR Code vai apontar para ${qrBase.base}, que só funciona neste computador.\nOutros aparelhos não conseguirão abrir.`, confirmLabel: 'Imprimir mesmo assim' }))) return;
         printLabels(result.html, format);
+        if (mode === 'patrimony') setAwaitingMark(picked.map((x) => x.id).filter((id) => patById.has(id)));
+    };
+    const marcarImpressas = async () => {
+        try { await markPatrimonyLabelsPrinted(awaitingMark); toast.success(`${awaitingMark.length} etiqueta(s) marcada(s) como impressas.`); setAwaitingMark([]); } catch { /* o aviso de erro já foi exibido */ }
     };
 
     const setOffset = (k: 'top' | 'left', v: number) => setCalib({ ...calib, [format.id]: { ...offset, [k]: Math.max(-10, Math.min(10, v)) } });
@@ -282,6 +292,21 @@ const Labels: React.FC = () => {
                             </Select>
                         )}
                         {mode === 'patrimony' && (
+                            <Select value={patSector} onChange={(e) => setPatSector(e.target.value)} aria-label="Setor do bem">
+                                <option value="all">Todos os setores</option>
+                                {[...patrimonySectors].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </Select>
+                        )}
+                        {mode === 'patrimony' && (
+                            <div className="space-y-2">
+                                <Segmented value={printState} onChange={(v) => setPrintState(v as any)} options={[
+                                    { value: 'all', label: 'Todas' },
+                                    { value: 'pending', label: `A imprimir (${patPendentes})` },
+                                    { value: 'done', label: 'Já impressas' },
+                                ]} />
+                            </div>
+                        )}
+                        {mode === 'patrimony' && (
                             <Select value={patCategory} onChange={(e) => setPatCategory(e.target.value)} aria-label="Categoria do bem">
                                 <option value="all">Todas as categorias</option>
                                 {patCategoriasPresentes.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -316,7 +341,10 @@ const Labels: React.FC = () => {
                                 <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={pickedIds.has(p.id)} onChange={() => toggle(p.id)} />
                                 {(() => { const c = categoriaDoBem(p); return <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ color: c.color, background: `${c.color}1f` }} title={c.label}><CategoryIcon cat={c} className="h-4 w-4" /></span>; })()}
                                 <span className="w-14 font-mono text-xs font-bold text-gray-700">{p.tagNumber}</span>
-                                <span className="flex-1 min-w-0"><span className="block truncate text-sm text-gray-800" title={p.name}>{p.name}</span><span className="block truncate text-xs text-gray-500">{refName(p.location, 'Sem local')}</span></span>
+                                <span className="flex-1 min-w-0"><span className="block truncate text-sm text-gray-800" title={p.name}>{p.name}</span><span className="block truncate text-xs text-gray-500">{refName(p.sector, 'Sem setor')} · {refName(p.location, 'Sem local')}</span></span>
+                                {p.labelPrintedAt
+                                    ? <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700" title={`Impressa em ${new Date(p.labelPrintedAt).toLocaleDateString('pt-BR')}`}>impressa</span>
+                                    : <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">a imprimir</span>}
                             </label></li>
                         ))}
                         {(mode === 'shelf' || mode === 'product') && productList.slice(0, 300).map((p) => (
@@ -424,6 +452,13 @@ const Labels: React.FC = () => {
                 <Card className="xl:col-span-5 flex flex-col">
                     <CardHeader title="3. Pré-visualização" subtitle={labels.length ? `${labels.length} etiqueta(s) em ${result.pages} folha(s)${result.pages > 3 ? ' · mostrando as 3 primeiras' : ''}` : 'Tamanho real proporcional'}
                         actions={<Button size="sm" icon={<IconPrint className="h-4 w-4" />} onClick={print} disabled={!labels.length}>Imprimir</Button>} />
+                    {awaitingMark.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900" role="status" data-testid="marcar-impressas">
+                            <span className="flex-1 min-w-[180px]">A impressão saiu certa? Marque as <b>{awaitingMark.length}</b> etiqueta(s) como impressas para não repeti-las depois.</span>
+                            <Button size="sm" variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={marcarImpressas}>Marcar como impressas</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setAwaitingMark([])}>Ainda não</Button>
+                        </div>
+                    )}
                     <div ref={previewRef} className="paper flex-1 min-h-[420px] bg-gray-200">
                         {labels.length ? (
                             <iframe title="Pré-visualização das etiquetas" className="h-[70vh] w-full border-0 bg-[#e5e7eb]"

@@ -13,6 +13,7 @@ router.use(authenticateToken);
 // Alunos/Operadores podem ver patrimônios, mas apenas Admin pode gerenciar (simplificando para foco no CRUD)
 router.get('/mine', patrimonyController.mine);   // antes de /:id
 router.get('/', patrimonyController.getAll);
+router.post('/labels-printed', requirePermission(PERMISSIONS.LABEL_PRINT), patrimonyController.markLabelsPrinted);
 router.get('/:id/history', patrimonyController.history);
 router.get('/:id', patrimonyController.getById);
 
