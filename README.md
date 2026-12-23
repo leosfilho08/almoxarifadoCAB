@@ -231,6 +231,11 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 
 ## 8. Como usar os novos recursos
 
+### Organização do código e limite de envio (2026-12-23)
+- Envios em JSON aceitam até **1 MB**; só a importação de dados (50 MB) e as notas com muitos itens (10 MB) aceitam mais. Ajuste em `backend/middleware/bodyLimits.js`. Fotos, planilhas, XML e backup são enviados como arquivo e mantêm o limite próprio.
+- Telas grandes divididas: `frontend/src/pages/products/`, `frontend/src/pages/entries/`; cálculos dos relatórios em `backend/utils/relatorios/`.
+- O `tsc` agora recusa importações e variáveis sem uso.
+
 ### Retirada fracionada (ex.: 5 folhas de um pacote de 50)
 1. *Almoxarifado → Produtos* → editar o produto (ex.: Papel A4, unidade **Pacote**).
 2. Marque **Permitir retirada fracionada**, informe a unidade fracionada (**Folha**) e a quantidade por embalagem (**50**). Se já houver um pacote aberto, informe as folhas avulsas.
