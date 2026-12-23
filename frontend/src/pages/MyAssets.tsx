@@ -6,7 +6,7 @@ import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { PageHeader, EmptyState, Segmented, useDebounced } from '../components/ui/Common';
 import { IconBuilding, IconSearch, IconRefresh } from '../components/ui/Icons';
-import { CategoryBadge, CategoryIcon } from '../components/PatrimonyCategory';
+import { CategoryIcon } from '../components/PatrimonyCategory';
 import { MoveAssetModal } from '../components/MoveAssetModal';
 import { AssetDetailModal } from '../components/AssetDetailModal';
 import { useConfirm } from '../components/ui/ConfirmProvider';

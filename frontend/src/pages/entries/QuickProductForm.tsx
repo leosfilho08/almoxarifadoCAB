@@ -1,40 +1,21 @@
 /** Cadastro rápido de produto sem sair da nota (com aviso de duplicado e fração). */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useData } from '../../context/DataContext';
-import { useAuth } from '../../context/AuthContext';
-import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../../types';
-import { parseProductEntryXML } from '../../lib/api';
-import { SupplierPicker } from '../../components/SupplierPicker';
-import toast from 'react-hot-toast';
-import { FiscalCouponBox } from '../../components/FiscalCouponBox';
-import { findProductByBarcode } from '../../lib/api';
-import { Pagination, usePagination, PageBar, usePerPage } from '../../components/ui/Pagination';
-import { useDebounced } from '../../components/ui/Common';
+import React, { useState, useRef } from 'react';
+import { Product, Category } from '../../types';
 import { SearchSelect } from '../../components/ui/SearchSelect';
-import { isFractionable, perPack } from '../../lib/units';
 import { SimilarProductsWarning } from '../../components/SimilarProductsWarning';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
-import { UNITS_OF_MEASURE, unidadesComAtual } from '../../constants';
+import { unidadesComAtual } from '../../constants';
 
-import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
 import { FractionFields } from '../../components/FractionFields';
 import { StorageLocationSelect } from '../../components/StorageLocationSelect';
 import { AliasEditor } from '../../components/AliasEditor';
-import { PaginatedEntryItemsTable } from './EntryItemsTable';
-import { BulkAddModal } from './BulkAddModal';
-import { ProductEntryForm } from './EntryForm';
-import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
-import { InconsistencyReportModal } from './XmlImportReview';
 
 export const QuickProductForm: React.FC<{
     categories: Category[];
     products?: Product[];
-    inicial?: { name?: string; unit?: string; fractionUnit?: string; unitsPerPack?: number; unitFromInvoice?: string };
     onSave: (productData: {
         name: string;
         description: string;
@@ -49,7 +30,7 @@ export const QuickProductForm: React.FC<{
         details?: string;
     }) => Promise<void>;
     onCancel: () => void;
-}> = ({ categories, products = [], inicial, onSave, onCancel }) => {
+}> = ({ categories, products = [], onSave, onCancel }) => {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState('');

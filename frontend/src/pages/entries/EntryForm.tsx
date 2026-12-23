@@ -3,23 +3,16 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
-import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../../types';
-import { parseProductEntryXML } from '../../lib/api';
+import { ProductEntry, ProductEntryItem, Supplier, Product, Category, User } from '../../types';
 import { SupplierPicker } from '../../components/SupplierPicker';
 import toast from 'react-hot-toast';
 import { FiscalCouponBox } from '../../components/FiscalCouponBox';
 import { findProductByBarcode } from '../../lib/api';
-import { Pagination, usePagination, PageBar, usePerPage } from '../../components/ui/Pagination';
-import { useDebounced } from '../../components/ui/Common';
 import { SearchSelect } from '../../components/ui/SearchSelect';
 import { isFractionable, perPack } from '../../lib/units';
-import { SimilarProductsWarning } from '../../components/SimilarProductsWarning';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Modal } from '../../components/ui/Modal';
-import { Select } from '../../components/ui/Select';
-import { UNITS_OF_MEASURE } from '../../constants';
 import { PageHeader } from '../../components/ui/Common';
 import { montarItensParaSalvar } from '../../lib/entryItems';
 import { CompraRapidaPanel } from '../../components/CompraRapidaPanel';
@@ -32,14 +25,12 @@ import { paraRascunho, semConteudo, itensDoRascunho, conferirTotal, EstadoNota }
 import { useConfirm } from '../../components/ui/ConfirmProvider';
 import { CameraScanner } from '../../components/CameraScanner';
 import { IconFile, IconCamera } from '../../components/ui/Icons';
-import { StorageLocationSelect, useStorageName } from '../../components/StorageLocationSelect';
+import { StorageLocationSelect } from '../../components/StorageLocationSelect';
 
-import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
+import { ArrowLeftIcon } from './icons';
 import { PaginatedEntryItemsTable } from './EntryItemsTable';
 import { QuickProductForm } from './QuickProductForm';
 import { BulkAddModal } from './BulkAddModal';
-import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
-import { InconsistencyReportModal } from './XmlImportReview';
 
 export const ProductEntryForm: React.FC<{
     entry?: ProductEntry;

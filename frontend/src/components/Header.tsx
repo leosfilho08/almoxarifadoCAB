@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
-import { Role, OrderStatus } from '../types';
+import { OrderStatus } from '../types';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { NotificationBell } from './NotificationBell';
@@ -12,8 +12,8 @@ import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { useTheme } from '../context/ThemeContext';
 import { cn } from './ui/cn';
 import {
-    IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
-    IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh, IconSearch,
+  IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
+  IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh, IconSearch,
 } from './ui/Icons';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }

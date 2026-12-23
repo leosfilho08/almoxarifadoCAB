@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
-import { OrderStatus, UnitType, Product } from '../types';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -12,12 +11,11 @@ import { IndicatorsPanel } from '../components/IndicatorsPanel';
 import { PatrimonyAnalysis } from '../components/PatrimonyAnalysis';
 import { PageHeader, Segmented, Spinner, EmptyState, StatCard } from '../components/ui/Common';
 import { IconChart, IconChevronLeft, IconChevronRight, IconDownload, IconPrint, IconArrowDown, IconArrowUp, IconBox, IconClipboard, IconAlert } from '../components/ui/Icons';
-import { getStockMovementReport, getStockAdjustments, StockMovementReport, apiFetch } from '../lib/api';
+import { getStockMovementReport, StockMovementReport, apiFetch } from '../lib/api';
 import { PeriodType, periodRange, periodLabel, shiftPeriod, toInputDate, toInputMonth, fromInputDate } from '../lib/dates';
-import { brl, num, dateBR, shortId, round2, refId, refName } from '../lib/format';
+import { brl, num, dateBR, shortId, refId, refName } from '../lib/format';
 import { ConsumoSetoresPainel } from '../components/ConsumoSetoresPainel';
 import { printReport, downloadCSV, downloadXLSX, htmlTable, escapeHtml, csvNum } from '../lib/print';
-import { toPackQty, stockEquivalent, isFractionable, saiuDoEstoque, dataDaSaida } from '../lib/units';
 
 /** Atalhos de período: preenchem as datas com um clique. */
 const AtalhosPeriodo: React.FC<{ aoEscolher: (inicio: string, fim: string) => void }> = ({ aoEscolher }) => {
@@ -87,7 +85,6 @@ const MovementReport: React.FC = () => {
         return rows.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }, [data]);
     const netValue = data ? (data.totals.exitValue - (data.totals.returnValue || 0)) : 0;
-    const ajustes = data?.adjustments || [];
 
     const subtitle = `${type === 'week' ? 'Relatório semanal' : 'Relatório mensal'} — ${label} (${dateBR(range.start)} a ${dateBR(range.end)})${descricaoFiltros ? ` · ${descricaoFiltros}` : ''}`;
     const maxDaily = Math.max(1, ...(data?.daily || []).map((d: any) => Math.max(d.exits, d.entries, d.returns || 0)));
@@ -283,12 +280,11 @@ const MovementReport: React.FC = () => {
 
 /* ════════════════════ Relatórios clássicos (índices em memória, O(n)) ════════════════════ */
 const ClassicReports: React.FC<{ tab: Exclude<Tab, 'movement'>; initialProductId?: string }> = ({ tab, initialProductId }) => {
-    const { orders, products, productEntries, categories, sectors, patrimonies, patrimonySectors, patrimonyLocations } = useData();
+    const { products, categories, patrimonies, patrimonySectors, patrimonyLocations } = useData();
     const today = toInputDate(new Date());
     const [f, setF] = useState({ start: toInputDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), end: today, category: 'all', product: '', sector: 'all', location: 'all', items: 'stock' as 'all' | 'stock' | 'moved' | 'zero', invoice: 'all' as 'all' | 'com' | 'sem', breakdown: 'period' as 'period' | 'month', products: initialProductId ? [initialProductId] : [] as string[] });
     const [busy, setBusy] = useState(false);
 
-    const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
     /** Índices: entradas e saídas agrupadas por produto (uma única passada). */
     /**

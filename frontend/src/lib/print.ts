@@ -44,7 +44,7 @@ export const reportHeader = (title: string, subtitle = '') => `
   <div class="hdr"><img src="${absoluteLogo()}" alt="CAB"/><div><h1>${esc(title)}</h1><div class="sub">${esc(subtitle)}</div></div>
   <div class="meta">GAP · Gestão de Almoxarifado e Patrimônio<br/>Colégio Americano Batista<br/>Emissão: ${new Date().toLocaleString('pt-BR')}</div></div>`;
 
-export const printHtml = ({ title, subtitle, landscape, extraCss = '', bodyHtml }: PrintOptions) => {
+export const printHtml = ({ title, landscape, extraCss = '', bodyHtml }: PrintOptions) => {
     const w = window.open('', '_blank');
     if (!w) {
         alert('Não foi possível abrir a janela de impressão. Libere pop-ups para este site.');

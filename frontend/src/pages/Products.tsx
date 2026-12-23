@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Badge } from '../components/ui/Badge';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, Segmented, StatCard, useDebounced } from '../components/ui/Common';
-import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconTag, IconArrowUp, IconArrowDown, IconChart, IconCamera } from '../components/ui/Icons';
+import { IconBox, IconPlus, IconSearch, IconEdit, IconTrash, IconClock, IconAlert, IconDownload, IconArrowUp, IconArrowDown, IconCamera } from '../components/ui/Icons';
 import { CameraScanner } from '../components/CameraScanner';
 import { cn } from '../components/ui/cn';
 import { brl, normalize, shortId, round2 } from '../lib/format';
@@ -19,18 +19,18 @@ import { UnitsCleanupModal } from '../components/UnitsCleanupModal';
 import { DuplicatesModal } from '../components/DuplicatesModal';
 import { AliasReviewModal } from '../components/AliasReviewModal';
 import { AliasEditor } from '../components/AliasEditor';
-import { produtoTexto, apelidoEncontrado } from '../lib/search';
+import { produtoTexto } from '../lib/search';
 import { downloadCSV, csvNum } from '../lib/print';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { Role, Product, Category, ProductEntry, Supplier } from '../types';
+import { Product, Category } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { ProductHistoryModal } from '../components/ProductHistoryModal';
-import { UNITS_OF_MEASURE, FRACTION_UNITS, unidadesComAtual } from '../constants';
+import { unidadesComAtual } from '../constants';
 import { isFractionable, stockEquivalent, perPack } from '../lib/units';
 import toast from 'react-hot-toast';
 import { useConfirm } from '../components/ui/ConfirmProvider';
@@ -504,7 +504,6 @@ const StatusBadge: React.FC<{ status: 'out' | 'low' | 'ok' }> = ({ status }) =>
             : <Badge variant="success">Em estoque</Badge>;
 
 const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ onViewKardex }) => {
-    const confirm = useConfirm();
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
     const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, storageLocations } = useData();

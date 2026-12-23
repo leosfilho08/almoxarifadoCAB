@@ -6,7 +6,7 @@ import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { PageHeader, EmptyState, Segmented, Spinner, useDebounced } from '../components/ui/Common';
 import { AbaNotas, OrdemNotas, FiltroNotas, filtroVazio, temFiltro, filtrarNotas, ordenarNotas, resumirNotas, mesDe, rotuloMes, acharChaveNota, ehDoColegio, periodoAtalho } from '../lib/notasFiltro';
-import { IconDownload, IconFile, IconPrint, IconRefresh, IconSearch } from '../components/ui/Icons';
+import { IconDownload, IconFile, IconPrint, IconRefresh } from '../components/ui/Icons';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { useData } from '../context/DataContext';
 import * as api from '../lib/api';
@@ -32,7 +32,6 @@ export const NotasFiscais: React.FC<{ onGoToSettings?: () => void }> = ({ onGoTo
     const destaqueRef = useRef<HTMLLIElement | null>(null);
     const [ocupado, setOcupado] = useState<string>('');
     const [importData, setImportData] = useState<any>(null);
-    const [notaAtual, setNotaAtual] = useState<api.NotaFiscalRec | null>(null);
 
     const carregar = useCallback(async () => {
         try { const [n, s] = await Promise.all([api.listNotasFiscais(), api.getFiscalStatus().catch(() => null)]); setNotas(n); setSt(s); }
@@ -76,9 +75,9 @@ export const NotasFiscais: React.FC<{ onGoToSettings?: () => void }> = ({ onGoTo
     };
     const ignorarSelecionadas = (status: 'Ignorada' | 'Nova') => executar('lote', async () => { const r = await api.setStatusVariasNotas([...selecionadas], status); setSelecionadas(new Set()); toast.success(`${r.alteradas} nota(s) ${status === 'Ignorada' ? 'ignorada(s)' : 'devolvida(s) à fila'}.`); });
 
-    const darEntrada = (n: api.NotaFiscalRec) => executar(n.id, async () => { const d = await api.analisarNotaFiscal(n.id); setNotaAtual(n); setImportData(d); });
+    const darEntrada = (n: api.NotaFiscalRec) => executar(n.id, async () => { const d = await api.analisarNotaFiscal(n.id); setImportData(d); });
     const finalizar = async (finalData: any) => {
-        try { await finalizeProductEntryImport(finalData); toast.success('Entrada de produtos lançada a partir da nota fiscal.'); setImportData(null); setNotaAtual(null); await carregar(); }
+        try { await finalizeProductEntryImport(finalData); toast.success('Entrada de produtos lançada a partir da nota fiscal.'); setImportData(null); await carregar(); }
         catch (e: any) { toast.error('Erro ao finalizar a entrada: ' + e.message); }
     };
     const espelho = (n: api.NotaFiscalRec) => executar(n.id, async () => { const r = await api.getEspelhoNota(n.id); imprimirEspelhoNfe(r.xml); });
@@ -200,7 +199,7 @@ export const NotasFiscais: React.FC<{ onGoToSettings?: () => void }> = ({ onGoTo
                         <div className="border-t border-gray-100 p-3"><Pagination currentPage={pag.page} totalPages={pag.totalPages} onPageChange={pag.setPage} itemsPerPage={pag.perPage} totalItems={pag.total} /></div>
                     </Card>}
 
-            <InconsistencyReportModal isOpen={!!importData} onClose={() => { setImportData(null); setNotaAtual(null); }} importData={importData} categories={categories} allProducts={products} onFinalize={finalizar} />
+            <InconsistencyReportModal isOpen={!!importData} onClose={() => { setImportData(null); }} importData={importData} categories={categories} allProducts={products} onFinalize={finalizar} />
         </div>
     );
 };

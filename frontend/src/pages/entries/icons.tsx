@@ -1,32 +1,7 @@
 /** Ícones usados na tela de Entradas. */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useData } from '../../context/DataContext';
-import { useAuth } from '../../context/AuthContext';
-import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../../types';
-import { parseProductEntryXML } from '../../lib/api';
-import { SupplierPicker } from '../../components/SupplierPicker';
-import toast from 'react-hot-toast';
-import { FiscalCouponBox } from '../../components/FiscalCouponBox';
-import { findProductByBarcode } from '../../lib/api';
-import { Pagination, usePagination, PageBar, usePerPage } from '../../components/ui/Pagination';
-import { useDebounced } from '../../components/ui/Common';
-import { SearchSelect } from '../../components/ui/SearchSelect';
-import { isFractionable, perPack } from '../../lib/units';
-import { SimilarProductsWarning } from '../../components/SimilarProductsWarning';
-import { Card } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
-import { Modal } from '../../components/ui/Modal';
-import { Select } from '../../components/ui/Select';
-import { UNITS_OF_MEASURE } from '../../constants';
+import React from 'react';
 
-import { PaginatedEntryItemsTable } from './EntryItemsTable';
-import { QuickProductForm } from './QuickProductForm';
-import { BulkAddModal } from './BulkAddModal';
-import { ProductEntryForm } from './EntryForm';
-import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
-import { InconsistencyReportModal } from './XmlImportReview';
 
 export const TrashIcon: React.FC<{className?: string}> = ({ className }) => (
      <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 ${className}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

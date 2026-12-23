@@ -9,7 +9,7 @@ import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { Role, Patrimony, PatrimonySector, PatrimonyStatus, PatrimonyLocation, PatrimonyResponsible } from '../types';
+import { Patrimony, PatrimonySector, PatrimonyStatus, PatrimonyLocation, PatrimonyResponsible } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';

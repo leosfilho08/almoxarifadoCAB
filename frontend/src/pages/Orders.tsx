@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { Role, OrderStatus, Order, UnitType, Product } from '../types';
+import { OrderStatus, Order, UnitType, Product } from '../types';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -228,7 +228,6 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const podeAprovar = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any);
     const podeVerTodos = hasPermission(user as any, PERMISSIONS.ORDER_READ_ALL as any);
     const podeDevolver = hasPermission(user as any, PERMISSIONS.ORDER_RETURN as any);
-    const podeExcluir = hasPermission(user as any, PERMISSIONS.ORDER_DELETE as any);
     const isAdmin = podeVerTodos;
     const [status, setStatus] = useState<'all' | 'entrega' | OrderStatus>(isAdmin ? OrderStatus.Pending : 'all');
     const [listaAberta, setListaAberta] = useState(true);

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { produtoTexto } from '../lib/search';
 import toast from 'react-hot-toast';
 import { useData } from '../context/DataContext';
-import { Product, Patrimony, OrderStatus, UnitType, StorageLocation } from '../types';
+import { Product, OrderStatus, UnitType, StorageLocation } from '../types';
 import { StorageLocationEditor } from '../components/StorageLocationEditor';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -11,7 +11,7 @@ import { Select } from '../components/ui/Select';
 import { PageHeader, Segmented, EmptyState, useDebounced } from '../components/ui/Common';
 import { IconTag, IconSearch, IconPrint, IconTrash, IconPlus, IconBox, IconBuilding, IconFile } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
-import { normalize, shortId, refId, refName, brl } from '../lib/format';
+import { normalize, shortId, refId, refName } from '../lib/format';
 import { stockEquivalent, isFractionable } from '../lib/units';
 import { qrDataUrl } from '../lib/qr';
 import { useQrBaseUrl, isLocalUrl } from '../lib/publicUrl';
@@ -19,7 +19,7 @@ import { categoriaDoBem, iconeSvg, CATEGORIAS } from '../lib/patrimonyCategory';
 import { CategoryIcon } from '../components/PatrimonyCategory';
 import { Modal } from '../components/ui/Modal';
 import { IconAlert, IconCheck, IconEdit } from '../components/ui/Icons';
-import { LABEL_FORMATS, LabelData, LabelFormat, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
+import { LABEL_FORMATS, LabelData, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
 import { useConfirm } from '../components/ui/ConfirmProvider';
 
 type Mode = 'shelf' | 'product' | 'plate' | 'patrimony' | 'storage';
@@ -116,7 +116,6 @@ const Labels: React.FC = () => {
 
     const sourceCount = mode === 'plate' ? categoryList.length : mode === 'patrimony' ? patList.length : mode === 'storage' ? storageList.length : productList.length;
 
-    const add = (id: string, copies = 1) => setPicked((prev) => (prev.some((p) => p.id === id) ? prev : [...prev, { id, copies }]));
     const toggle = (id: string) => setPicked((prev) => (prev.some((p) => p.id === id) ? prev.filter((p) => p.id !== id) : [...prev, { id, copies: 1 }]));
     const update = (id: string, patch: Partial<Picked>) => setPicked((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     const addAll = () => {

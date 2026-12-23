@@ -1,35 +1,24 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useData } from '../context/DataContext';
-import { useAuth } from '../context/AuthContext';
-import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../types';
+import { ProductEntry, Supplier, Order, Sector } from '../types';
 import { parseProductEntryXML, listEntryDrafts, getEntryDraft, deleteEntryDraft } from '../lib/api';
 import { useConfirm } from '../components/ui/ConfirmProvider';
 import { haQuanto } from '../lib/entryDraft';
 import { SupplierPicker } from '../components/SupplierPicker';
 import { parseValorBR, dentroDaFaixa } from '../lib/format';
 import toast from 'react-hot-toast';
-import { FiscalCouponBox } from '../components/FiscalCouponBox';
 import { CouponLookupModal } from '../components/CouponLookupModal';
-import { findProductByBarcode } from '../lib/api';
 import { Pagination, usePagination, PageBar, usePerPage } from '../components/ui/Pagination';
 import { useDebounced } from '../components/ui/Common';
-import { SearchSelect } from '../components/ui/SearchSelect';
-import { isFractionable, perPack } from '../lib/units';
-import { SimilarProductsWarning } from '../components/SimilarProductsWarning';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Modal } from '../components/ui/Modal';
-import { Select } from '../components/ui/Select';
-import { UNITS_OF_MEASURE } from '../constants';
 import { PageHeader } from '../components/ui/Common';
 import { IconFile, IconUpload, IconCamera, IconCart, IconPlus } from '../components/ui/Icons';
 
-import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './entries/icons';
+import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, ArrowLeftIcon } from './entries/icons';
 import { PaginatedEntryItemsTable } from './entries/EntryItemsTable';
-import { QuickProductForm } from './entries/QuickProductForm';
-import { BulkAddModal } from './entries/BulkAddModal';
 import { ProductEntryForm } from './entries/EntryForm';
 import { DeleteEntryConfirmationModal } from './entries/DeleteEntryModal';
 import { InconsistencyReportModal } from './entries/XmlImportReview';
@@ -38,7 +27,7 @@ type ViewMode = 'list' | 'form';
 
 
 const ProductEntries: React.FC = () => {
-    const { productEntries, products, categories, suppliers, orders, sectors, addProductEntry, updateProductEntry, deleteProductEntry, finalizeProductEntryImport } = useData();
+    const { productEntries, products, categories, orders, addProductEntry, updateProductEntry, deleteProductEntry, finalizeProductEntryImport } = useData();
     // Substituindo isModalOpen por viewMode
     const [viewMode, setViewMode] = useState<ViewMode>('list');
     const [editingEntry, setEditingEntry] = useState<ProductEntry | undefined>(undefined);

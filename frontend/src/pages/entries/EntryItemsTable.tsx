@@ -1,32 +1,11 @@
 /** Tabela paginada dos itens da nota (com edição e exclusão). */
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
-import { useAuth } from '../../context/AuthContext';
-import { ProductEntry, ProductEntryItem, Supplier, Product, Category, Order, User, Sector } from '../../types';
-import { parseProductEntryXML } from '../../lib/api';
-import { SupplierPicker } from '../../components/SupplierPicker';
-import toast from 'react-hot-toast';
-import { FiscalCouponBox } from '../../components/FiscalCouponBox';
-import { findProductByBarcode } from '../../lib/api';
-import { Pagination, usePagination, PageBar, usePerPage } from '../../components/ui/Pagination';
-import { useDebounced } from '../../components/ui/Common';
-import { SearchSelect } from '../../components/ui/SearchSelect';
-import { isFractionable, perPack } from '../../lib/units';
-import { SimilarProductsWarning } from '../../components/SimilarProductsWarning';
-import { Card } from '../../components/ui/Card';
+import { ProductEntryItem, Product } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
-import { Modal } from '../../components/ui/Modal';
-import { Select } from '../../components/ui/Select';
-import { UNITS_OF_MEASURE } from '../../constants';
 
-import { TrashIcon, SearchIcon, FilterIcon, ChevronDownIcon, EditIcon, XMarkIcon, PackageIcon, ArrowLeftIcon, DocumentArrowUpIcon } from './icons';
-import { QuickProductForm } from './QuickProductForm';
-import { BulkAddModal } from './BulkAddModal';
-import { ProductEntryForm } from './EntryForm';
-import { DeleteEntryConfirmationModal } from './DeleteEntryModal';
-import { InconsistencyReportModal } from './XmlImportReview';
+import { TrashIcon } from './icons';
 import { useStorageName } from '../../components/StorageLocationSelect';
 import { DestinoSelect } from '../../components/ConsumoDiretoPanel';
 
