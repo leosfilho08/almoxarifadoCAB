@@ -33,6 +33,7 @@ const MyAssets = lazy(() => import('./MyAssets'));
 const RequestForm = lazy(() => import('./RequestForm'));
 const PatrimonyMaintenance = lazy(() => import('./PatrimonyMaintenance'));
 const PatrimonyTerms = lazy(() => import('./PatrimonyTerms'));
+const ServiceReports = lazy(() => import('./ServiceReports'));
 const EquipmentLoans = lazy(() => import('./EquipmentLoans'));
 const ProductValidity = lazy(() => import('./ProductValidity'));
 const PatrimonyInventory = lazy(() => import('./PatrimonyInventory'));
@@ -79,6 +80,7 @@ const Dashboard: React.FC = () => {
             case 'request-form': return <RequestForm />;
             case 'patrimony-maintenance': return <PatrimonyMaintenance />;
             case 'patrimony-terms': return <PatrimonyTerms />;
+            case 'services': return <ServiceReports />;
             case 'patrimony-loans': return <EquipmentLoans />;
             case 'validity': return <ProductValidity />;
             case 'patrimony-inventory': return <PatrimonyInventory />;

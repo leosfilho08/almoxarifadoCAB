@@ -42,7 +42,9 @@ export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
             clearToken();
             window.dispatchEvent(new Event('gap:session-expired'));
         }
-        throw Object.assign(new ApiError(data?.message || 'Ocorreu um erro na resposta da API.', response.status), { data });
+        // tela nova com servidor antigo: a interface atualiza sozinha, o servidor só depois de reiniciado
+        const antigo = response.status === 404 && /^Rota da API não encontrada/.test(data?.message || '');
+        throw Object.assign(new ApiError(antigo ? 'O servidor do GAP ainda está na versão anterior. Feche e abra o GAP de novo (ou reinicie o computador servidor) e atualize a página.' : data?.message || 'Ocorreu um erro na resposta da API.', response.status), { data });
     }
     return data;
 };
@@ -604,3 +606,22 @@ export interface Lot {
 export const listLots = (): Promise<Lot[]> => apiFetch('/product-lots');
 export const createLot = (d: Record<string, unknown>): Promise<Lot> => apiFetch('/product-lots', { method: 'POST', body: JSON.stringify(d) });
 export const closeLot = (id: string, reason: string): Promise<Lot> => apiFetch(`/product-lots/${id}/close`, { method: 'POST', body: JSON.stringify({ reason }) });
+
+// ---------- Relatórios de serviços ----------
+export interface ServiceChecklist { item: string; result: string; note: string }
+export interface ServiceItem { date?: string; identification: string; location: string; description: string; service: string; result: string; note: string }
+export interface ServicePending { description: string; priority: string; deadline?: string; done?: boolean }
+export interface ServicePhoto { image: string; caption: string }
+export interface ServiceReport {
+    id: string; number: string; type: string; title: string; status: 'Rascunho' | 'Finalizado' | 'Cancelado';
+    serviceDate?: string; nextDate?: string; place?: string; follower?: string;
+    company?: string; companyDoc?: string; technician?: string; technicianDoc?: string; phone?: string; invoice?: string; certificate?: string;
+    cost: number; summary?: string; checklist: ServiceChecklist[]; items: ServiceItem[]; pendings: ServicePending[]; photos: ServicePhoto[];
+    signerName?: string; technicianSignature?: string; schoolSignature?: string;
+    createdByName?: string; finalizedAt?: string; cancelReason?: string;
+}
+export const listServiceReports = (): Promise<ServiceReport[]> => apiFetch('/service-reports');
+export const getServiceReport = (id: string): Promise<ServiceReport> => apiFetch(`/service-reports/${id}`);
+export const saveServiceReport = (id: string | undefined, d: Record<string, unknown>): Promise<ServiceReport> =>
+    apiFetch(id ? `/service-reports/${id}` : '/service-reports', { method: id ? 'PUT' : 'POST', body: JSON.stringify(d) });
+export const cancelServiceReport = (id: string, reason: string): Promise<any> => apiFetch(`/service-reports/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });

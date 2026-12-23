@@ -59,6 +59,7 @@ api.use('/patrimony-responsibles', require('./routes/patrimonyResponsibleRoutes'
 api.use('/patrimony-movements', require('./routes/patrimonyMovementRoutes'));
 api.use('/patrimony-terms', require('./routes/patrimonyTermRoutes'));
 api.use('/equipment-loans', require('./routes/equipmentLoanRoutes'));
+api.use('/service-reports', require('./routes/serviceReportRoutes'));
 api.use('/product-lots', require('./routes/productLotRoutes'));
 api.use('/patrimony-maintenance', require('./routes/patrimonyMaintenanceRoutes'));
 api.use('/patrimony-inventories', require('./routes/patrimonyInventoryRoutes'));

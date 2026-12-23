@@ -27,6 +27,7 @@ export const ROUTES: Record<string, string> = {
     'patrimony-terms': '/patrimonio/termos',
     'patrimony-loans': '/patrimonio/emprestimos',
     validity: '/validades',
+    services: '/servicos',
     'patrimony-inventory': '/patrimonio/inventario',
     'patrimony-sectors': '/patrimonio/setores',
     'patrimony-locations': '/patrimonio/locais',

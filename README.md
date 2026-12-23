@@ -231,6 +231,15 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 
 ## 8. Como usar os novos recursos
 
+### Relatórios de serviços (2026-12-23)
+*Patrimônio → Relatórios de serviços.* Climatização, elevadores, caixa d'água, extintores, palmeiras e jardinagem, instalações, infraestrutura, dedetização e *outro serviço*, todos no mesmo padrão: identificação, prestador e documentos, resumo, checklist, itens atendidos, pendências, fotos (até 12) e assinaturas.
+
+* **Novo** repete prestador, itens e pendências em aberto do último relatório daquele serviço.
+* **Salvar rascunho** a qualquer momento; **Finalizar** exige data, prestador, técnico, resumo ou itens e o checklist respondido. Finalizado não é alterado, só **cancelado** com motivo.
+* **Próximo previsto** é sugerido pela periodicidade e pode ser mudado (confirme os prazos com cada contrato). O sino avisa 7 dias antes e quando atrasa.
+* **Climatização:** no *Mapa de climatização*, *Backup e restauração → Baixar backup*; no relatório, *Escolher arquivo do mapa* e o mês. Entram os aparelhos atendidos, e os que ficaram sem atendimento viram pendência.
+* Depois de atualizar, **reinicie o servidor**.
+
 ### Termo de responsabilidade, empréstimos, garantia, validade e cancelamento (2026-12-23)
 > **Depois de atualizar:** reinicie o servidor e **gere um backup novo**. Os backups anteriores não incluem as solicitações de compra, as listas de conferência nem as notas da Receita.
 

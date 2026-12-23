@@ -8,6 +8,7 @@ const express = require('express');
 const PADRAO = '1mb';
 const MAIORES = {
     '/api/admin/import': '50mb',   // importação de dados em JSON
+    '/api/service-reports': '10mb', // relatórios com fotos e assinaturas
     '/api/productEntries': '10mb', // notas com muitos itens (conferência do XML)
     '/api/entry-drafts': '10mb',   // rascunho dessas mesmas notas
 };

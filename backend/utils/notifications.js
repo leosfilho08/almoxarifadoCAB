@@ -124,6 +124,16 @@ const listarNotificacoes = async (user) => {
         notificacoes.push(...notificacoesCompra(user, docs));
     } catch { /* solicitações indisponíveis: o resto do sino continua */ }
 
+    // 7) Serviços do colégio atrasados ou a vencer
+    if (can(user, PERMISSIONS.PATRIMONY_WRITE)) {
+        try {
+            const ServiceReport = require('../models/ServiceReport');
+            const { avisosServico } = require('./servicos');
+            const finalizados = await ServiceReport.find({ status: 'Finalizado' }).select('type title serviceDate nextDate').sort({ serviceDate: -1 }).limit(300).lean();
+            notificacoes.push(...avisosServico(finalizados, new Date(agora)));
+        } catch { /* o resto do sino continua */ }
+    }
+
     // 6) Empréstimos atrasados e garantias terminando — para quem cuida do patrimônio
     if (can(user, PERMISSIONS.PATRIMONY_WRITE)) {
         try {

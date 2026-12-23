@@ -34,6 +34,7 @@ const COLLECTIONS = {
     patrimonyterms: 'Termos de responsabilidade',
     equipmentloans: 'Empréstimos de equipamentos',
     productlots: 'Validades de produtos (lotes)',
+    servicereports: 'Relatórios de serviços',
     storagelocations: 'Armários e prateleiras (locais do almoxarifado)',
     aliasgroups: 'Dicionário de apelidos (aprendido)',
     notafiscals: 'Notas fiscais baixadas da Receita',
@@ -69,16 +70,16 @@ const ALIASES = {
     patrimonymovement: 'patrimonymovements',
     storagelocation: 'storagelocations', armarios: 'storagelocations', aliasgroup: 'aliasgroups', notafiscal: 'notafiscals', notasfiscais: 'notafiscals', fiscalconfig: 'fiscalconfigs', conferencelist: 'conferencelists',
     patrimonyevent: 'patrimonyevents', patrimonymaintenance: 'patrimonymaintenances', patrimonyinventory: 'patrimonyinventories',
-    purchaseorder: 'purchaseorders', patrimonyterm: 'patrimonyterms', equipmentloan: 'equipmentloans', productlot: 'productlots',
+    purchaseorder: 'purchaseorders', patrimonyterm: 'patrimonyterms', equipmentloan: 'equipmentloans', productlot: 'productlots', servicereport: 'servicereports',
     purchaserequest: 'purchaserequests', entrydraft: 'entrydrafts',
 };
 
 const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
-    'responsibleId', 'locationId', 'entryId', 'lentBy', 'cancelledBy', 'closedBy', 'storageLocation', 'storageLocationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
+    'responsibleId', 'locationId', 'entryId', 'lentBy', 'finalizedBy', 'cancelledBy', 'closedBy', 'storageLocation', 'storageLocationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'cancelledAt', 'signedAt', 'closedAt', 'lentAt', 'dueAt', 'expiryDate', 'warrantyUntil']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'cancelledAt', 'signedAt', 'closedAt', 'lentAt', 'dueAt', 'expiryDate', 'warrantyUntil', 'serviceDate', 'nextDate', 'finalizedAt', 'deadline', 'date']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

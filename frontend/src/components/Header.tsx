@@ -65,6 +65,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
             {
                 name: 'Patrimônio', icon: <IconBuilding className="h-4 w-4" />, links: [
                     { name: 'Bens patrimoniais', view: 'patrimony', icon: <IconBuilding className="h-4 w-4" /> },
+                    { name: 'Relatórios de serviços', view: 'services', icon: <IconSettings className="h-4 w-4" /> },
                     { name: 'Fichas de setor', view: 'patrimony-fichas', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Empréstimos', view: 'patrimony-loans', icon: <IconRefresh className="h-4 w-4" /> },
                     { name: 'Termos de responsabilidade', view: 'patrimony-terms', icon: <IconFile className="h-4 w-4" /> },
@@ -98,6 +99,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
 
     const PERM_POR_VIEW: Record<string, string> = {
         products: PERMISSIONS.PRODUCT_WRITE, validity: PERMISSIONS.ENTRY_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, 'conference-list': PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
+        services: PERMISSIONS.PATRIMONY_WRITE,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
         users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
