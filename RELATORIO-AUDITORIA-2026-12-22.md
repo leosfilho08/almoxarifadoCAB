@@ -37,3 +37,26 @@ Testes: backend 241 aprovados (5 novos), frontend 92 aprovados (3 novos), TypeSc
 - Muitos `(order as any)`: completar os tipos (`origin`, `requesterContact`, `denialReason`, `receipt`) em `types.ts`.
 - Botões em HTML puro convivem com o componente `Button`: migrar gradualmente para o padrão único (foco, carregando, tamanho de toque).
 - Operações de estoque em vários passos (entrada, devolução, baixa) não usam transação; exige MongoDB em *replica set* — avaliar quando o banco migrar.
+
+---
+
+## 3. Revisão geral do projeto (23/12/2026)
+
+**Feito agora:** `nodemailer` atualizado para a série 11 (corrige falhas de envio de e-mail para destino errado e injeção de comando SMTP; o envio de pedidos e o relatório mensal continuam com a mesma chamada — conferido com envio simulado). Os 245 testes do backend seguem passando.
+
+**Segurança — o que está bom:** bloqueio de login por tentativas (15 min), cabeçalhos de proteção HTTP, senha fraca obriga troca, `JWT_SECRET` forte gerado automaticamente, todas as rotas com permissão, certificado digital fora dos backups.
+
+**Segurança — pendências (nenhuma urgente para uso em rede interna):**
+| Item | Situação | O que fazer |
+|---|---|---|
+| Driver do MongoDB (via `mongoose` 8) | 2 avisos "críticos": validação de endereço SRV e autenticação OIDC. O GAP usa `mongodb://` local sem SRV/OIDC, então **não é afetado na prática** | Planejar migração para `mongoose` 9 numa janela com banco de teste (muda o driver para a série 7) |
+| `xlsx` (leitura/geração de planilhas) | Sem correção publicada; riscos só ao abrir planilha maliciosa | Abrir apenas planilhas de fontes conhecidas; avaliar trocar por `exceljs` |
+| Limite de corpo `50mb` global | Facilita sobrecarga por envio gigante | Reduzir para 2 mb e manter 50 mb só nas rotas de foto/importação |
+
+**Qualidade do código:**
+- 266 avisos de variáveis/importações sem uso (`tsc --noUnusedLocals`) — limpeza segura, melhora o tamanho do pacote.
+- 465 usos de `any` no TypeScript: completar os tipos reduz erros de digitação que só aparecem em uso.
+- Controllers sem teste automático: Entregas (`deliveryController` — baixa de estoque!), Inventário de patrimônio, Movimentações, Locais, Setores, Responsáveis, Pedido público, Conferência de lista. **Prioridade: Entregas e Pedido público**, pois mexem em estoque.
+- Maiores arquivos: `Products.tsx` (864 linhas), `ProductEntries.tsx` (694), `reportController.js` (548) — candidatos a dividir.
+
+**Desempenho:** o pacote principal da interface tem ~410 KB (comprimido ~120 KB) e `xlsx` ~420 KB, carregado só quando se abre planilha/relatório — aceitável. A tela de Entradas (212 KB) pode ser dividida (leitura de XML/cupom em módulos carregados sob demanda).
