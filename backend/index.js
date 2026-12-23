@@ -31,7 +31,7 @@ app.disable('x-powered-by');
 app.use(securityHeaders);                      // cabeçalhos de proteção HTTP
 app.use(compression({ threshold: 1024 }));  // gzip nas respostas (JSON grandes ficam ~80% menores)
 app.use(cors());
-app.use(express.json({ limit: '50mb' }));
+require('./middleware/bodyLimits')(app);   // limite pequeno; maior só onde há lote grande
 
 // ── API ────────────────────────────────────────────────────────────────────────
 const api = express.Router();

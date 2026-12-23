@@ -270,6 +270,7 @@ const CategoryManagerModal: React.FC<{
 }> = ({ isOpen, onClose, categories, addCategory, updateCategory, deleteCategory }) => {
     const [newCategoryName, setNewCategoryName] = useState('');
     const [editingCategory, setEditingCategory] = useState<{ id: string, name: string } | null>(null);
+    const confirm = useConfirm();
 
     const handleAddCategory = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -287,8 +288,6 @@ const CategoryManagerModal: React.FC<{
     };
     
     const handleDeleteCategory = async (categoryId: string) => {
-        // Confirmation is handled with a simple browser confirm here for speed, 
-        // but we could use a custom modal if needed. The user wanted UX improvement.
         if (await confirm('Tem certeza que deseja excluir esta categoria? Esta ação não pode ser desfeita.')) {
             await deleteCategory(categoryId);
             toast.success('Categoria excluída!');

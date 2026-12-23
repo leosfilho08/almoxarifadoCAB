@@ -14,6 +14,12 @@ const tratar = (err, res) => {
     let statusCode = err.statusCode || 500;
     let message = err.message || 'Erro interno do servidor';
 
+    // Corpo maior que o limite da rota (ver middleware/bodyLimits)
+    if (err.type === 'entity.too.large') {
+        statusCode = 413;
+        message = 'O envio é grande demais. Divida em partes menores e tente de novo.';
+    }
+
     // Erro de validação do Mongoose
     if (err.name === 'ValidationError') {
         statusCode = 400;
