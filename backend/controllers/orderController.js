@@ -13,12 +13,14 @@ const ORDER_POPULATE = [
     { path: 'createdBy', select: 'name username role phone email' },
     { path: 'authorizedBy', select: 'name username' },
     { path: 'deliveredBy', select: 'name username' },
+    { path: 'cancelledBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
     { path: 'returns.items.productId', select: 'name unit price fractionUnit unitsPerPack' },
     { path: 'returns.registeredBy', select: 'name username' },
 ];
 
 const orderController = createGenericController(Order, ORDER_POPULATE);
+delete orderController.remove;   // pedido não se apaga: cancela-se (ver cancel)
 
 const findPopulated = (id) => Order.findById(id).populate(ORDER_POPULATE).lean().then(toClient);
 
@@ -276,7 +278,7 @@ orderController.addReturn = async (req, res, next) => {
             return res.status(400).json({ message: 'Só é possível devolver itens de pedidos autorizados (que já saíram do estoque).' });
         }
         if (order.stockMode === 'reserva' && !order.stockReleasedAt) {
-            return res.status(400).json({ message: 'Este pedido ainda não foi retirado: o material continua reservado no estoque. Para desistir, exclua o pedido — a reserva é liberada.' });
+            return res.status(400).json({ message: 'Este pedido ainda não foi retirado: o material continua reservado no estoque. Para desistir, cancele o pedido — a reserva é liberada.' });
         }
 
         const items = mergeItems(req.body.items || []);
@@ -391,19 +393,46 @@ orderController.removeReturn = async (req, res, next) => {
 };
 
 /**
- * DELETE /orders/:id — exclui o pedido. Se estava autorizado e ainda não foi retirado,
- * libera a reserva para o material voltar a ficar disponível.
+ * POST /orders/:id/cancel — cancela o pedido SEM apagar: o registro continua no histórico com quem
+ * cancelou, quando e por quê.
+ *   Pendente                → o próprio solicitante, quem aprova ou o administrador.
+ *   Autorizado e não retirado → quem aprova ou o administrador; a reserva volta a ficar disponível.
+ *   Já retirado             → não se cancela: registra-se a devolução.
  */
-orderController.remove = async (req, res, next) => {
+orderController.cancel = async (req, res, next) => {
     try {
-        const order = await Order.findById(req.params.id).lean();
+        const motivo = String(req.body?.reason || '').trim().slice(0, 300);
+        if (motivo.length < 3) return res.status(400).json({ message: 'Informe o motivo do cancelamento.' });
+
+        const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ message: 'Pedido não encontrado.' });
-        if (order.status === 'Autorizado' && order.stockMode === 'reserva' && !order.stockReleasedAt) {
-            await reserva.liberar(order);
+
+        const gestor = can(req.user, PERMISSIONS.ORDER_APPROVE) || can(req.user, PERMISSIONS.ORDER_DELETE);
+        const dono = String(order.createdBy || '') === String(req.user.id);
+        if (!gestor && !(dono && order.status === 'Pendente')) {
+            return res.status(403).json({
+                message: dono ? 'Este pedido já foi decidido. Peça o cancelamento a quem aprova os pedidos.' : 'Você só pode cancelar os seus próprios pedidos.',
+            });
         }
-        await Order.deleteOne({ _id: order._id });
-        registrarAuditoria(req, { acao: 'excluir', entidade: 'pedido', entidadeId: order._id, descricao: `Excluiu o pedido #${String(order._id).slice(-6).toUpperCase()} (${order.status})` });
-        res.status(204).send();
+        if (order.status !== 'Pendente' && order.status !== 'Autorizado') {
+            return res.status(400).json({ message: `Este pedido não pode ser cancelado (situação atual: ${order.status}).` });
+        }
+        const reservado = order.status === 'Autorizado';
+        if (reservado && (order.stockMode !== 'reserva' || order.stockReleasedAt || order.deliveredAt)) {
+            return res.status(400).json({ message: 'O material deste pedido já saiu do estoque. Em vez de cancelar, registre a devolução.' });
+        }
+
+        // Condicional: se alguém entregar ou decidir o pedido neste instante, o cancelamento é recusado
+        const filtro = { _id: order._id, status: order.status };
+        if (reservado) filtro.stockReleasedAt = null;
+        const gravado = await Order.updateOne(filtro, { $set: { status: 'Cancelado', cancelledAt: new Date(), cancelledBy: req.user.id, cancelReason: motivo } });
+        if (!gravado.matchedCount && !gravado.n) {
+            return res.status(409).json({ message: 'Este pedido acabou de ser alterado por outra pessoa. Atualize a lista.' });
+        }
+        if (reservado) await reserva.liberar(order);
+
+        registrarAuditoria(req, { acao: 'cancelar', entidade: 'pedido', entidadeId: order._id, descricao: `Cancelou o pedido #${String(order._id).slice(-6).toUpperCase()} (estava ${order.status}): ${motivo}` });
+        res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);
     }

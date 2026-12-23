@@ -12,6 +12,7 @@ const protocolo = (o) => id(o._id).slice(-6).toUpperCase();
 /** Situação do pedido de material em uma palavra (a mais avançada que já aconteceu). */
 const situacaoMaterial = (o) => {
     if (o.status === 'Negado') return 'Negado';
+    if (o.status === 'Cancelado') return 'Cancelado';
     if (o.receipt && o.receipt.confirmedAt) return 'Recebido';
     if (o.deliveredAt) return 'Entregue';
     if (o.status === 'Autorizado') return 'Autorizado';

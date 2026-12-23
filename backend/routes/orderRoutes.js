@@ -14,7 +14,8 @@ router.route('/')
     .post(validate(createOrderSchema), orderController.create);
 
 router.get('/:id', orderController.getById);
-router.delete('/:id', requirePermission(PERMISSIONS.ORDER_DELETE), orderController.remove);
+// Pedido não é apagado: é cancelado, e continua no histórico (quem pode é conferido no controller)
+router.post('/:id/cancel', orderController.cancel);
 
 // Autorizar / negar (apenas admin)
 router.patch('/:id/status', requirePermission(PERMISSIONS.ORDER_APPROVE), validate(updateOrderStatusSchema), orderController.updateStatus);

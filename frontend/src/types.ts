@@ -82,6 +82,7 @@ export enum OrderStatus {
     Pending = 'Pendente',
     Authorized = 'Autorizado',
     Denied = 'Negado',
+    Cancelled = 'Cancelado',
 }
 
 export type UnitType = 'pack' | 'fraction';

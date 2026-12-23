@@ -35,6 +35,16 @@ const listarNotificacoes = async (user) => {
                 quando, link: 'orders',
             });
         }
+        // Cancelado por OUTRA pessoa (quem cancelou o próprio pedido não precisa ser avisado)
+        const cancelados = await Order.find({ createdBy: user.id, status: 'Cancelado', cancelledAt: { $gte: desde }, cancelledBy: { $ne: user.id } })
+            .select('cancelledAt cancelReason').sort({ cancelledAt: -1 }).limit(10).lean();
+        for (const o of cancelados) {
+            notificacoes.push({
+                id: `pedido:${o._id}:Cancelado`, tipo: 'aviso', titulo: 'Pedido cancelado',
+                mensagem: `Pedido #${String(o._id).slice(-6).toUpperCase()} foi cancelado. ${o.cancelReason || ''}`.trim(),
+                quando: o.cancelledAt, link: 'orders',
+            });
+        }
     }
 
     // 2) Reservas paradas — para quem entrega ou administra

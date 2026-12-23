@@ -20,7 +20,7 @@ import { UnitType } from '../types';
 
 interface HomeProps { setActiveView: (view: string) => void; cartCount?: number; }
 
-const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : 'danger');
+const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : s === OrderStatus.Cancelled ? 'secondary' : 'danger');
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const LOW_KEY = 'gap-low-stock';
 

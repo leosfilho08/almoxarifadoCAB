@@ -25,7 +25,7 @@ import { describeItem, unitPrice, toPackQty } from '../lib/units';
 import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
 import { pendenteDeEntrega, consolidarPendentes, diasAguardando } from '../lib/pendingDelivery';
 
-const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : 'danger');
+const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : s === OrderStatus.Cancelled ? 'secondary' : 'danger');
 const keyOf = (i: { productId: string; unitType?: UnitType }) => `${i.productId}|${i.unitType || 'pack'}`;
 
 /* ─────────────────────────── Editar / adicionar itens ─────────────────────────── */
@@ -214,6 +214,13 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void }> = ({ 
     );
 };
 
+/** Mesma regra do servidor: retirado não se cancela; pendente, o dono ou quem gerencia; autorizado, só quem gerencia. */
+const podeCancelar = (order: Order, user: any) => {
+    const gestor = hasPermission(user, PERMISSIONS.ORDER_APPROVE as any) || hasPermission(user, PERMISSIONS.ORDER_DELETE as any);
+    if (order.status === OrderStatus.Pending) return gestor || order.createdBy?.id === user?.id;
+    return gestor && order.status === OrderStatus.Authorized && order.stockMode === 'reserva' && !order.stockReleasedAt && !order.deliveredAt;
+};
+
 /* ─────────────────────────── Página ─────────────────────────── */
 interface OrdersProps {
     setActiveView?: (v: string) => void;
@@ -223,7 +230,7 @@ interface OrdersProps {
 
 const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const { user } = useAuth();
-    const { orders, sectors, products, updateOrderStatus } = useData();
+    const { orders, sectors, products, updateOrderStatus, cancelOrder } = useData();
     // Tudo por PERMISSÃO (antes era "é Admin?", o que impedia o Aprovador de aprovar)
     const podeAprovar = hasPermission(user as any, PERMISSIONS.ORDER_APPROVE as any);
     const podeVerTodos = hasPermission(user as any, PERMISSIONS.ORDER_READ_ALL as any);
@@ -237,6 +244,8 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
     const [viewing, setViewing] = useState<Order | null>(null);
     const [denying, setDenying] = useState<Order | null>(null);
     const [denyReason, setDenyReason] = useState('');
+    const [cancelling, setCancelling] = useState<Order | null>(null);
+    const [cancelReason, setCancelReason] = useState('');
     const [returning, setReturning] = useState<Order | null>(null);
     const [delivering, setDelivering] = useState<Order | null>(null);
     const podeEntregar = hasPermission(user as any, PERMISSIONS.ORDER_DELIVER as any);
@@ -252,6 +261,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
         entrega: mine.filter(pendenteDeEntrega).length,
         [OrderStatus.Authorized]: mine.filter((o) => o.status === OrderStatus.Authorized).length,
         [OrderStatus.Denied]: mine.filter((o) => o.status === OrderStatus.Denied).length,
+        [OrderStatus.Cancelled]: mine.filter((o) => o.status === OrderStatus.Cancelled).length,
     }), [mine]);
 
     const filtered = useMemo(() => {
@@ -295,6 +305,7 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                             { value: 'entrega', label: <>A entregar <span className="ml-1 text-xs opacity-70">{counts.entrega}</span></> },
                             { value: OrderStatus.Authorized, label: <>Autorizados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Authorized]}</span></> },
                             { value: OrderStatus.Denied, label: <>Negados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Denied]}</span></> },
+                            { value: OrderStatus.Cancelled, label: <>Cancelados <span className="ml-1 text-xs opacity-70">{counts[OrderStatus.Cancelled]}</span></> },
                             { value: 'all', label: <>Todos <span className="ml-1 text-xs opacity-70">{counts.all}</span></> },
                         ]} />
                     <Input containerClassName="flex-1" placeholder="Buscar por nº, setor, solicitante ou produto..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
@@ -379,6 +390,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                                         )}
                                         {order.comments && <p className="text-sm text-gray-600 italic">“{order.comments}”</p>}
                                         {order.status === OrderStatus.Denied && (order as any).denialReason && <p className="text-sm font-medium text-rose-700">Motivo: {(order as any).denialReason}</p>}
+                                        {order.status === OrderStatus.Cancelled && (
+                                            <p className="text-sm text-gray-600">Cancelado{(order as any).cancelledBy?.name ? ` por ${(order as any).cancelledBy.name}` : ''}{(order as any).cancelledAt ? ` em ${dateTimeBR((order as any).cancelledAt)}` : ''}: {(order as any).cancelReason}</p>
+                                        )}
                                     </div>
                                     <div className="flex flex-wrap gap-2 md:justify-end">
                                         {podeAprovar && pending && <Button variant="success" icon={<IconCheck className="h-4 w-4" />} onClick={() => setViewing(order)}>Autorizar</Button>}
@@ -410,6 +424,9 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                                                         : `${a.nome}: ${a.motivo === 'sem_estoque' ? 'sem estoque' : 'não está mais no catálogo'}`).join('\n'), { duration: 8000, icon: '⚠️' });
                                                 } else toast.success('Itens do pedido anterior no carrinho. Confira e envie.');
                                             }}>Repetir pedido</Button>
+                                        )}
+                                        {podeCancelar(order, user) && (
+                                            <Button variant="ghost" className="text-rose-700" onClick={() => { setCancelling(order); setCancelReason(''); }}>Cancelar pedido</Button>
                                         )}
                                         {!pending && <Button variant="outline" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Comprovante</Button>}
                                         {!isAdmin && pending && <Button variant="ghost" icon={<IconPrint className="h-4 w-4" />} onClick={() => setViewing(order)}>Ver</Button>}
@@ -462,6 +479,17 @@ const Orders: React.FC<OrdersProps> = ({ setActiveView, onRepeat }) => {
                         try { await removeOrderReturn(undoing.order.id, undoing.returnId); toast.success('Devolução estornada. O estoque foi ajustado.'); setUndoing(null); } finally { setBusy(false); }
                     }}>Estornar</Button></div>}>
                 <p className="text-sm text-gray-600">Use apenas se a devolução foi lançada por engano. As quantidades serão <b>retiradas novamente do estoque</b>.</p>
+            </Modal>
+            <Modal isOpen={!!cancelling} onClose={() => setCancelling(null)} size="sm" title="Cancelar pedido?"
+                footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setCancelling(null)}>Voltar</Button>
+                    <Button variant="danger" loading={busy} disabled={cancelReason.trim().length < 3} onClick={async () => {
+                        if (!cancelling) return;
+                        setBusy(true);
+                        try { await cancelOrder(cancelling.id, cancelReason.trim()); toast.success('Pedido cancelado.'); setCancelling(null); } catch { /* mensagem já exibida */ } finally { setBusy(false); }
+                    }}>Cancelar pedido</Button></div>}>
+                <p className="text-sm text-gray-600">O pedido <b>#{cancelling && shortId(cancelling.id)}</b> continua no histórico como cancelado.{cancelling?.status === OrderStatus.Authorized ? ' O material reservado volta a ficar disponível.' : ''}</p>
+                <label className="mt-3 block text-sm font-medium text-gray-700" htmlFor="cancel-reason">Motivo</label>
+                <input id="cancel-reason" className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" maxLength={300} placeholder="Ex.: pedido em duplicidade" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
             </Modal>
             <Modal isOpen={!!denying} onClose={() => { setDenying(null); setDenyReason(''); }} size="sm" title="Negar pedido?"
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => { setDenying(null); setDenyReason(''); }}>Voltar</Button><Button variant="danger" loading={busy} onClick={deny}>Negar pedido</Button></div>}>

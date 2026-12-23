@@ -97,7 +97,7 @@ export type UseDataReturnType = DataState & {
     updateOrderStatus: (orderId: string, status: OrderStatus, reason?: string) => Promise<void>;
     updateOrderItems: (orderId: string, items: OrderItem[], comments?: string) => Promise<void>;
     addOrderItems: (orderId: string, items: OrderItem[]) => Promise<void>;
-    deleteOrder: (orderId: string) => Promise<void>;
+    cancelOrder: (orderId: string, reason: string) => Promise<void>;
     addOrderReturn: (orderId: string, items: OrderItem[], reason: string) => Promise<void>;
     removeOrderReturn: (orderId: string, returnId: string) => Promise<void>;
     addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<Supplier>;
@@ -260,7 +260,7 @@ export const useData = (): UseDataReturnType => {
             updateOrderStatus: (id: string, status: OrderStatus, reason?: string) => v(mutate(() => api.updateOrderStatus(id, status, reason), ['orders', 'products'])),
             updateOrderItems: (id: string, items: OrderItem[], comments?: string) => v(mutate(() => api.updateOrderItems(id, items, comments), ['orders'])),
             addOrderItems: (id: string, items: OrderItem[]) => v(mutate(() => api.addOrderItems(id, items), ['orders'])),
-            deleteOrder: (id: string) => v(mutate(() => api.deleteDocument('orders', id), ['orders'])),
+            cancelOrder: (id: string, reason: string) => v(mutate(() => api.cancelOrder(id, reason), ['orders', 'products'])),
             addOrderReturn: (id: string, items: OrderItem[], reason: string) => v(mutate(() => api.addOrderReturn(id, items, reason), ['orders', 'products'])),
             removeOrderReturn: (id: string, returnId: string) => v(mutate(() => api.removeOrderReturn(id, returnId), ['orders', 'products'])),
 

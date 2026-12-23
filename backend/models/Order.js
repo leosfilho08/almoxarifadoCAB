@@ -26,7 +26,7 @@ const orderSchema = new mongoose.Schema({
     items: [orderItemSchema],
     status: {
         type: String,
-        enum: ['Pendente', 'Autorizado', 'Negado'],
+        enum: ['Pendente', 'Autorizado', 'Negado', 'Cancelado'],
         default: 'Pendente',
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // vazio quando o pedido vem pelo QR do setor
@@ -36,6 +36,9 @@ const orderSchema = new mongoose.Schema({
     requesterContact: { type: String, trim: true, default: '' },
     authorizedAt: { type: Date },
     deniedAt: { type: Date },
+    cancelledAt: { type: Date },
+    cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    cancelReason: { type: String, default: '' },
     denialReason: { type: String, default: '' },          // motivo (ex.: reserva expirada)
     reservationExpiredAt: { type: Date },
     authorizedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

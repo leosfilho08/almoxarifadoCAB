@@ -78,6 +78,9 @@ export const addOrderItems = (orderId: string, items: OrderItem[]): Promise<void
 export const addOrderReturn = (orderId: string, items: OrderItem[], reason: string): Promise<any> =>
     apiFetch(`/orders/${orderId}/returns`, { method: 'POST', body: JSON.stringify({ items, reason }) });
 /** Estorna (desfaz) uma devolução lançada por engano (admin). */
+export const cancelOrder = (orderId: string, reason: string): Promise<any> =>
+    apiFetch(`/orders/${orderId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+
 export const removeOrderReturn = (orderId: string, returnId: string): Promise<any> =>
     apiFetch(`/orders/${orderId}/returns/${returnId}`, { method: 'DELETE' });
 export const addProductEntry = (entry: any): Promise<any> =>
