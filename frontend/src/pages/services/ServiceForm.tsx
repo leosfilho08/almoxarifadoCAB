@@ -10,6 +10,7 @@ import { useConfirm } from '../../components/ui/ConfirmProvider';
 import { SignaturePad, SignaturePadHandle } from '../../components/SignaturePad';
 import { saveServiceReport, ServiceReport, ServiceItem, ServicePending } from '../../lib/api';
 import { prepararFoto, tratarFalhaFoto } from '../../lib/photo';
+import { planSummary, planSvg } from '../../lib/floorPlan';
 import { printService } from '../../lib/printService';
 import { importClimate, mapMonths, MapData, parseMapBackup } from '../../lib/serviceImport';
 import { addDays, MAX_PHOTOS, PRIORITIES, RESULTS, serviceType } from '../../lib/serviceTypes';
@@ -31,7 +32,7 @@ export const newDraft = (type: string, anterior?: ServiceReport): ServiceDraft =
         checklist: t.checklist.map((item) => ({ item, result: '', note: '' })),
         items: (anterior?.items || []).map((i) => ({ date: '', identification: i.identification, location: i.location, description: i.description, service: '', result: '', note: '' })),
         pendings: (anterior?.pendings || []).filter((p) => !p.done).map((p) => ({ ...p, deadline: dia(p.deadline) })),
-        photos: [], signerName: '', technicianSignature: '', schoolSignature: '',
+        photos: [], plans: [], signerName: '', technicianSignature: '', schoolSignature: '',
     };
 };
 
@@ -110,7 +111,7 @@ export const ServiceForm: React.FC<Props> = ({ inicial, onClose }) => {
         if (!mapa) return;
         if (f.items.length && !(await confirm({ title: 'Substituir os itens?', message: 'Os itens, o checklist e as pendências deste relatório serão trocados pelos do mapa.', confirmLabel: 'Substituir', danger: false }))) return;
         const r = importClimate(mapa, mes);
-        set({ items: r.items, checklist: r.checklist, pendings: r.pendings, summary: r.summary, serviceDate: r.serviceDate, nextDate: addDays(r.serviceDate, t.periodicityDays), technician: r.technician || f.technician, cost: r.cost ? String(r.cost) : f.cost });
+        set({ plans: r.plans, items: r.items, checklist: r.checklist, pendings: r.pendings, summary: r.summary, serviceDate: r.serviceDate, nextDate: addDays(r.serviceDate, t.periodicityDays), technician: r.technician || f.technician, cost: r.cost ? String(r.cost) : f.cost });
         setMapa(null);
         toast.success(`${r.items.length} atendimento(s) importado(s) do mapa.`);
     };
@@ -239,6 +240,22 @@ export const ServiceForm: React.FC<Props> = ({ inicial, onClose }) => {
                     ))}
                 </div>
             </Secao>
+
+            {!!f.plans?.length && (
+                <Secao titulo="Mapa dos aparelhos" acoes={<Button variant="ghost" onClick={() => set({ plans: [] })}>Tirar do relatório</Button>}>
+                    <p className="mb-3 text-sm text-gray-600">Verde com ✓: atendido no mês. Vermelho com !: sem atendimento. O mapa sai na impressão.</p>
+                    <div className="space-y-4">
+                        {f.plans.map((p, i) => (
+                            <figure key={i}>
+                                <figcaption className="mb-1 text-sm font-semibold text-gray-800">{planSummary(p)}</figcaption>
+                                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white p-2">
+                                    <div className="min-w-[640px]" dangerouslySetInnerHTML={{ __html: planSvg(p) }} />
+                                </div>
+                            </figure>
+                        ))}
+                    </div>
+                </Secao>
+            )}
 
             <Secao titulo={`6. Pendências e recomendações (${f.pendings.length})`} acoes={<Button variant="outline" icon={<IconPlus className="h-4 w-4" />} onClick={() => set({ pendings: [...f.pendings, novaPendencia()] })}>Pendência</Button>}>
                 {!f.pendings.length && <p className="text-sm text-gray-500">Nada pendente. As pendências em aberto voltam no próximo relatório.</p>}

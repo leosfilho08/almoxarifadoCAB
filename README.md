@@ -237,7 +237,7 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 * **Novo** repete prestador, itens e pendências em aberto do último relatório daquele serviço.
 * **Salvar rascunho** a qualquer momento; **Finalizar** exige data, prestador, técnico, resumo ou itens e o checklist respondido. Finalizado não é alterado, só **cancelado** com motivo.
 * **Próximo previsto** é sugerido pela periodicidade e pode ser mudado (confirme os prazos com cada contrato). O sino avisa 7 dias antes e quando atrasa.
-* **Climatização:** no *Mapa de climatização*, *Backup e restauração → Baixar backup*; no relatório, *Escolher arquivo do mapa* e o mês. Entram os aparelhos atendidos, e os que ficaram sem atendimento viram pendência.
+* **Climatização:** no *Mapa de climatização*, *Backup e restauração → Baixar backup*; no relatório, *Escolher arquivo do mapa* e o mês. Entram os aparelhos atendidos, e os que ficaram sem atendimento viram pendência. A planta dos pavimentos entra no relatório e na impressão (verde: atendido; vermelho: sem atendimento).
 * Depois de atualizar, **reinicie o servidor**.
 
 ### Termo de responsabilidade, empréstimos, garantia, validade e cancelamento (2026-12-23)

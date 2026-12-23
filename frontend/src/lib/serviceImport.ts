@@ -1,5 +1,6 @@
 /** Lê o backup (.json) do "Mapa de climatização" e monta o conteúdo do relatório de um mês. */
 import { serviceType } from './serviceTypes';
+import { buildPlans } from './floorPlan';
 import type { ServiceChecklist, ServiceItem, ServicePending } from './api';
 
 const CURTO: Record<string, string> = { parede: 'Parede', teto: 'Piso-teto', cassete: 'Cassete', janela: 'Janela', outro: 'Outro' };
@@ -44,7 +45,7 @@ export const importClimate = (d: MapData, month: string) => {
         : [];
     const porTipo = logs.reduce<Record<string, number>>((s, l) => { s[l.kind || 'Manutenção'] = (s[l.kind || 'Manutenção'] || 0) + 1; return s; }, {});
     return {
-        items, checklist, pendings, total: d.units.length, served: atendidos.size,
+        plans: buildPlans(d, month), items, checklist, pendings, total: d.units.length, served: atendidos.size,
         serviceDate: logs.length ? logs[logs.length - 1].date : '',
         technician: [...new Set(logs.map((l) => String(l.tech || '').trim()).filter(Boolean))].join(', '),
         cost: Math.round(logs.reduce((s, l) => s + (Number(l.cost) || 0), 0) * 100) / 100,

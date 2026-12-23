@@ -53,3 +53,14 @@ test('finalizado não é editado nem apagado: só cancelado com motivo', async (
         assert.equal(apagou, false);
     } finally { ServiceReport.findById = original; }
 });
+
+test('planta do mapa: só nomes curtos e posições, pavimento sem aparelho sai', () => {
+    const { limpar } = require('../utils/servicos');
+    const r = limpar({ type: 'climatizacao', plans: [
+        { name: 'Térreo', w: 1160, h: 600, rooms: [{ name: 'Sala', x: '10', y: -5, w: 100, h: 50, extra: 1 }], units: [{ tag: 'AC-01', x: 20, y: 30, done: 1 }] },
+        { name: 'Vazio', units: [] },
+    ] });
+    assert.equal(r.plans.length, 1);
+    assert.deepEqual(r.plans[0].rooms[0], { name: 'Sala', kind: '', x: 10, y: 0, w: 100, h: 50, dx: 0, dy: 0 });
+    assert.equal(r.plans[0].units[0].done, true);
+});

@@ -22,6 +22,15 @@ const data = (v) => {
 const imagem = (v, max) => (typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= max ? v : '');
 const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 
+const num = (v) => Math.max(0, Math.min(10000, Number(v) || 0));
+const desvio = (v) => Math.max(-500, Math.min(500, Number(v) || 0));
+/** Planta do mapa de climatização: só nomes curtos e posições. */
+const planta = (p = {}) => ({
+    name: texto(p.name, 60), w: num(p.w) || 1160, h: num(p.h) || 600,
+    rooms: lista(p.rooms, 200).map((r) => ({ name: texto(r.name, 80), kind: texto(r.kind, 10), x: num(r.x), y: num(r.y), w: num(r.w), h: num(r.h), dx: desvio(r.dx), dy: desvio(r.dy) })),
+    units: lista(p.units, 300).map((u) => ({ tag: texto(u.tag, 20), x: num(u.x), y: num(u.y), done: !!u.done })),
+});
+
 /** Aceita só os campos do relatório, já limpos e com tamanho limitado. */
 const limpar = (b = {}) => ({
     type: TIPOS[b.type] ? b.type : 'outro',
@@ -46,6 +55,7 @@ const limpar = (b = {}) => ({
     })).filter((i) => i.identification || i.location || i.description || i.service || i.note),
     pendings: lista(b.pendings, 60).map((p) => ({ description: texto(p.description, 500), priority: PRIORIDADES.includes(p.priority) ? p.priority : 'Média', deadline: data(p.deadline), done: !!p.done })).filter((p) => p.description),
     photos: lista(b.photos, MAX_FOTOS).map((f) => ({ image: imagem(f.image, 600000), caption: texto(f.caption, 160) })).filter((f) => f.image),
+    plans: lista(b.plans, 8).map(planta).filter((p) => p.units.length),
     signerName: texto(b.signerName, 120),
     technicianSignature: imagem(b.technicianSignature, 300000),
     schoolSignature: imagem(b.schoolSignature, 300000),

@@ -1,5 +1,6 @@
 import { escapeHtml as esc, htmlTable, printHtml, reportHeader } from './print';
 import { brl, dateBR, dateTimeBR } from './format';
+import { planSummary, planSvg } from './floorPlan';
 import { serviceType } from './serviceTypes';
 import type { ServiceReport } from './api';
 
@@ -33,6 +34,7 @@ export const serviceHtml = (r: ServiceReport) => {
       ${secao('Resumo do serviço executado', r.summary ? `<p class="resumo">${esc(r.summary)}</p>` : '')}
       ${secao('Checklist de verificação', r.checklist.length ? htmlTable(['Verificação', 'Resultado', 'Observação'], r.checklist.map((c) => [c.item, c.result || 'Não respondido', c.note || ''])) : '')}
       ${secao('Itens atendidos', r.items.length ? htmlTable(['Data', t.itemLabel, 'Local', 'Descrição', 'Serviço', 'Condição', 'Observação'], r.items.map((i) => [i.date ? dia(i.date) : '', i.identification, i.location, i.description, i.service, i.result, i.note])) : '')}
+      ${secao('Mapa dos aparelhos', (r.plans || []).length ? `<p>Verde: atendido no período. Vermelho com “!”: sem atendimento.</p>${(r.plans || []).map((p) => `<figure class="planta"><figcaption>${esc(planSummary(p))}</figcaption>${planSvg(p)}</figure>`).join('')}` : '')}
       ${secao('Pendências e recomendações', r.pendings.length ? htmlTable(['Descrição', 'Prioridade', 'Prazo', 'Situação'], r.pendings.map((p) => [p.description, p.priority, p.deadline ? dia(p.deadline) : '-', p.done ? 'Resolvida' : 'Aberta'])) : '<p>Nenhuma pendência registrada.</p>')}
       ${secao('Registro fotográfico', fotos.length ? `<div class="fotos">${fotos.map((f, i) => `<figure><img src="${png(f.image)}" alt=""/><figcaption>Foto ${i + 1}${f.caption ? `: ${esc(f.caption)}` : ''}</figcaption></figure>`).join('')}</div>` : '')}
       <div class="assinaturas">
@@ -44,6 +46,6 @@ export const serviceHtml = (r: ServiceReport) => {
 
 export const printService = (r: ServiceReport) => printHtml({
     title: r.number,
-    extraCss: '.ident th{width:17%;background:#f3f4f6;color:#374151;border-color:#d1d5db}.ident td{width:33%}.resumo{font-size:10pt;line-height:1.5;white-space:pre-wrap}.fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.fotos figure{margin:0;page-break-inside:avoid;border:1px solid #d1d5db;padding:4px}.fotos img{width:100%}.fotos figcaption{font-size:8pt}.assinaturas{display:flex;gap:40px;margin-top:44px;page-break-inside:avoid}.assinaturas>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.assinaturas img{max-height:70px;max-width:100%;object-fit:contain;margin:0 auto}.assinaturas span{border-top:1px solid #444;padding-top:4px;font-size:9pt}',
+    extraCss: '.planta{margin:8px 0;page-break-inside:avoid}.planta figcaption{font-size:9pt;font-weight:700;margin-bottom:3px}.planta svg{border:1px solid #d1d5db;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ident th{width:17%;background:#f3f4f6;color:#374151;border-color:#d1d5db}.ident td{width:33%}.resumo{font-size:10pt;line-height:1.5;white-space:pre-wrap}.fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.fotos figure{margin:0;page-break-inside:avoid;border:1px solid #d1d5db;padding:4px}.fotos img{width:100%}.fotos figcaption{font-size:8pt}.assinaturas{display:flex;gap:40px;margin-top:44px;page-break-inside:avoid}.assinaturas>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}.assinaturas img{max-height:70px;max-width:100%;object-fit:contain;margin:0 auto}.assinaturas span{border-top:1px solid #444;padding-top:4px;font-size:9pt}',
     bodyHtml: serviceHtml(r),
 });

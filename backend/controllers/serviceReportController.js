@@ -22,7 +22,7 @@ const marcaFinal = (req) => ({ status: 'Finalizado', finalizedAt: new Date(), fi
 module.exports = {
     // a lista vem sem fotos nem assinaturas (pesadas); o detalhe traz tudo
     list: wrap(async (req, res) => {
-        const lista = await ServiceReport.find({}).select('-photos -technicianSignature -schoolSignature -checklist -items').sort({ serviceDate: -1, createdAt: -1 }).lean();
+        const lista = await ServiceReport.find({}).select('-photos -technicianSignature -schoolSignature -checklist -items -plans').sort({ serviceDate: -1, createdAt: -1 }).lean();
         res.json(toClient(lista));
     }),
 

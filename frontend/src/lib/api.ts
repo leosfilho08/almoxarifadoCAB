@@ -612,7 +612,9 @@ export interface ServiceChecklist { item: string; result: string; note: string }
 export interface ServiceItem { date?: string; identification: string; location: string; description: string; service: string; result: string; note: string }
 export interface ServicePending { description: string; priority: string; deadline?: string; done?: boolean }
 export interface ServicePhoto { image: string; caption: string }
+export interface ServicePlan { name: string; w: number; h: number; rooms: { name: string; kind: string; x: number; y: number; w: number; h: number; dx?: number; dy?: number }[]; units: { tag: string; x: number; y: number; done: boolean }[]; }
 export interface ServiceReport {
+    plans?: ServicePlan[];
     id: string; number: string; type: string; title: string; status: 'Rascunho' | 'Finalizado' | 'Cancelado';
     serviceDate?: string; nextDate?: string; place?: string; follower?: string;
     company?: string; companyDoc?: string; technician?: string; technicianDoc?: string; phone?: string; invoice?: string; certificate?: string;
