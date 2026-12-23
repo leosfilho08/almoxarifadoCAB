@@ -2,6 +2,7 @@ const PurchaseOrder = require('../models/PurchaseOrder');
 const ProductEntry = require('../models/ProductEntry');
 const Product = require('../models/Product');
 const toClient = require('../utils/toClient');
+const { criarNumerado } = require('../utils/numeracao');
 const { registrarAuditoria } = require('../utils/audit');
 const { compararPedidoNota, statusPeloRecebido, quantosCasam } = require('../utils/purchaseOrderReconcile');
 
@@ -21,12 +22,6 @@ const limpar = (b = {}) => ({
     notes: String(b.notes || '').slice(0, 1000),
     expectedDate: b.expectedDate || undefined,
 });
-
-const proximoNumero = async () => {
-    const ano = new Date().getFullYear();
-    const n = await PurchaseOrder.countDocuments({ number: new RegExp(`^PC-${ano}-`) });
-    return `PC-${ano}-${String(n + 1).padStart(4, '0')}`;
-};
 
 const carregar = async (id) => {
     const po = await PurchaseOrder.findById(id);
@@ -69,14 +64,11 @@ module.exports = {
 
     create: wrap(async (req, res) => {
         const d = limpar(req.body);
-        for (let t = 0; t < 5; t++) {
-            try {
-                const po = await PurchaseOrder.create({ ...d, number: await proximoNumero(), createdBy: req.user.id });
-                registrarAuditoria(req, { acao: 'criar', entidade: 'pedido de compra', entidadeId: po._id, descricao: `Criou o pedido de compra ${po.number} (${d.items.length} item(ns))` });
-                const cheio = await PurchaseOrder.findById(po._id).populate(POPULATE).lean();
-                return res.status(201).json(toClient(comTotais(cheio)));
-            } catch (e) { if (e.code !== 11000 || t === 4) throw e; }   // número repetido por corrida: tenta o próximo
-        }
+        // o número segue o maior já usado: apagar um rascunho não faz o próximo repetir
+        const po = await criarNumerado(PurchaseOrder, 'PC', { ...d, createdBy: req.user.id });
+        registrarAuditoria(req, { acao: 'criar', entidade: 'pedido de compra', entidadeId: po._id, descricao: `Criou o pedido de compra ${po.number} (${d.items.length} item(ns))` });
+        const cheio = await PurchaseOrder.findById(po._id).populate(POPULATE).lean();
+        res.status(201).json(toClient(comTotais(cheio)));
     }),
 
     update: wrap(async (req, res) => {

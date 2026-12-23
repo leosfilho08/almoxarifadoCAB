@@ -231,6 +231,15 @@ Dica: reserve um **IP fixo** para o servidor no roteador/DHCP — assim as etiqu
 
 ## 8. Como usar os novos recursos
 
+### Termo de responsabilidade, empréstimos, garantia, validade e cancelamento (2026-12-23)
+> **Depois de atualizar:** reinicie o servidor e **gere um backup novo**. Os backups anteriores não incluem as solicitações de compra, as listas de conferência nem as notas da Receita.
+
+* **Cancelar pedido** (*Pedidos → abrir o pedido → Cancelar pedido*): o pedido não é mais apagado. Fica na aba *Cancelados* com quem, quando e por quê, e a reserva é liberada. Pedido já retirado exige **devolução**.
+* **Termo de responsabilidade** (*Patrimônio → Termos*): escolha a pessoa ou a sala, confira os bens, colete a assinatura na tela e imprima. Um novo termo do mesmo responsável substitui o anterior, e o sistema avisa o que entrou ou saiu desde a assinatura.
+* **Empréstimos** (*Patrimônio → Empréstimos*): registre quem levou e a data de devolução; atrasos aparecem no sino. Dá para renovar ou registrar a devolução.
+* **Garantia**: preencha *Garantia até* no bem (ou a coluna `garantia` do CSV). O sino avisa 30 dias antes e a abertura de manutenção lembra se o bem ainda está coberto.
+* **Validade**: informe *Validade* ao lançar a entrada ou em *Validades*. O sistema considera que o estoque atual é dos lotes que vencem por último, mostra o que usar primeiro na entrega e avisa o que está vencendo.
+
 ### Organização do código e limite de envio (2026-12-23)
 - Envios em JSON aceitam até **1 MB**; só a importação de dados (50 MB) e as notas com muitos itens (10 MB) aceitam mais. Ajuste em `backend/middleware/bodyLimits.js`. Fotos, planilhas, XML e backup são enviados como arquivo e mantêm o limite próprio.
 - Telas grandes divididas: `frontend/src/pages/products/`, `frontend/src/pages/entries/`; cálculos dos relatórios em `backend/utils/relatorios/`.
@@ -304,8 +313,8 @@ Há ainda o filtro **Mostrar**: *somente itens com estoque* (padrão), *somente 
 ### Reserva de estoque (baixa na entrega)
 * **Autorizar** um pedido agora **reserva** o material: ele sai do *disponível* (ninguém mais consegue pedir), mas **continua no saldo físico**, porque ainda está na prateleira. Assim a contagem de inventário bate com o sistema.
 * **Entregar** (botão *Entregar* no pedido) faz a **baixa** de verdade. Entregar duas vezes não baixa duas vezes.
-* **Excluir** um pedido autorizado que não foi retirado **libera a reserva**.
-* **Devolução** só depois da retirada (antes disso, basta excluir o pedido).
+* **Cancelar** um pedido autorizado que não foi retirado **libera a reserva**.
+* **Devolução** só depois da retirada (antes disso, basta cancelar o pedido).
 * Na lista de produtos aparece “N reservado(s)”; nos pedidos, o selo **Reservado · aguardando retirada há X dias** (vermelho a partir de 7 dias); no inventário, “inclui N reservado(s)”.
 * Pedido pelo QR e o seletor de produtos mostram só o **disponível** (físico − reservado).
 * Nos relatórios, a saída conta **na data da entrega**. Pedidos autorizados antes desta versão já tinham tido baixa na aprovação e foram marcados assim automaticamente (não são descontados de novo).
