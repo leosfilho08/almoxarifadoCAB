@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { termHtml } from './printTerm';
 import { todayISO } from './format';
 import type { Term } from './api';
@@ -7,6 +7,9 @@ const termo: Term = {
     id: '1', number: 'TR-2026-0001', type: 'responsavel', holderName: 'Ana <Lima>', declaration: 'Declaro.', createdAt: '2026-12-20T12:00:00Z',
     items: [{ patrimonyId: 'a', tagNumber: '401', name: 'Mesa', quantity: 2, status: 'Ativo' }],
 };
+
+// o cabeçalho do relatório monta o endereço do logo a partir do navegador
+vi.stubGlobal('window', { location: { origin: 'http://gap.local' } });
 
 describe('termo de responsabilidade', () => {
     it('escapa nomes e deixa linha para assinar quando não há assinatura', () => {
