@@ -54,6 +54,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                     { name: 'Pedidos de compra', view: 'purchase-orders', icon: <IconCart className="h-4 w-4" /> },
                     { name: 'Notas da Receita', view: 'notas-fiscais', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Entradas (Notas fiscais)', view: 'entries', icon: <IconFile className="h-4 w-4" /> },
+                    { name: 'Validades', view: 'validity', icon: <IconClipboard className="h-4 w-4" /> },
                     { name: 'Inventário (contagem)', view: 'inventory', icon: <IconCheck className="h-4 w-4" /> },
                     { name: 'Conferência de lista', view: 'conference-list', icon: <IconClipboard className="h-4 w-4" /> },
                     { name: 'Etiquetas', view: 'labels', icon: <IconTag className="h-4 w-4" /> },
@@ -65,6 +66,8 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                 name: 'Patrimônio', icon: <IconBuilding className="h-4 w-4" />, links: [
                     { name: 'Bens patrimoniais', view: 'patrimony', icon: <IconBuilding className="h-4 w-4" /> },
                     { name: 'Fichas de setor', view: 'patrimony-fichas', icon: <IconFile className="h-4 w-4" /> },
+                    { name: 'Empréstimos', view: 'patrimony-loans', icon: <IconRefresh className="h-4 w-4" /> },
+                    { name: 'Termos de responsabilidade', view: 'patrimony-terms', icon: <IconFile className="h-4 w-4" /> },
                     { name: 'Movimentações', view: 'patrimony-movements', icon: <IconRefresh className="h-4 w-4" /> },
                     { name: 'Inventário por sala', view: 'patrimony-inventory', icon: <IconCheck className="h-4 w-4" /> },
                     { name: 'Manutenção', view: 'patrimony-maintenance', icon: <IconSettings className="h-4 w-4" /> },
@@ -94,11 +97,11 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
         ];
 
     const PERM_POR_VIEW: Record<string, string> = {
-        products: PERMISSIONS.PRODUCT_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, 'conference-list': PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
+        products: PERMISSIONS.PRODUCT_WRITE, validity: PERMISSIONS.ENTRY_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, 'conference-list': PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
         users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
-        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-inventory': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-maintenance': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
+        'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-inventory': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-maintenance': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-terms': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-loans': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,
         'new-order': PERMISSIONS.ORDER_CREATE, 'purchase-requests': PERMISSIONS.ORDER_CREATE,
     };

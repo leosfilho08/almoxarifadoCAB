@@ -25,6 +25,7 @@ import { describeItem, unitPrice, toPackQty } from '../lib/units';
 import { printHtml, reportHeader, htmlTable, escapeHtml } from '../lib/print';
 import { pendenteDeEntrega, consolidarPendentes, diasAguardando } from '../lib/pendingDelivery';
 
+import { ValidityHint } from '../components/ValidityHint';
 const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : s === OrderStatus.Cancelled ? 'secondary' : 'danger');
 const keyOf = (i: { productId: string; unitType?: UnitType }) => `${i.productId}|${i.unitType || 'pack'}`;
 
@@ -207,6 +208,7 @@ const ReceiptModal: React.FC<{ order: Order | null; onClose: () => void }> = ({ 
                     <tfoot><tr><td colSpan={3} className="text-right font-bold">Valor estimado</td><td className="text-right font-black">{brl(total)}</td></tr></tfoot>
                 </table>
             </div>
+            {(canAuthorize || (order.status === OrderStatus.Authorized && !order.stockReleasedAt)) && <ValidityHint productIds={order.items.map((i) => String(i.productId?.id || ''))} />}
             {canAuthorize && lines.some((l) => l.u === 'fraction') && (
                 <p className="mt-3 text-xs text-gray-500">Nas retiradas parciais o sistema usa primeiro as unidades avulsas e abre uma nova embalagem somente se necessário.</p>
             )}

@@ -14,4 +14,5 @@ export const montarItensParaSalvar = (itens: ItemNaTela[]) =>
             unitType: i.unitType === 'fraction' ? 'fraction' : 'pack',
             ...(i.storageLocationId && i.destino !== 'consumo' ? { storageLocationId: i.storageLocationId } : {}),
             ...(i.destino === 'consumo' ? { destino: 'consumo' as const } : {}),
+            ...((i as any).expiryDate && i.destino !== 'consumo' ? { expiryDate: String((i as any).expiryDate).slice(0, 10) } : {}),
         }));

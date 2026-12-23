@@ -67,6 +67,9 @@ export const PaginatedEntryItemsTable: React.FC<{
                                     ) : item.destino === 'consumo' ? null : (item.storageLocationId || item.productId?.storageLocation) ? (
                                         <span className="mt-0.5 block text-[11px] font-semibold text-primary-700" data-testid="local-no-item">📍 {nomeLocal(item.storageLocationId || item.productId?.storageLocation)}</span>
                                     ) : null}
+                                    {(item as any).expiryDate && item.destino !== 'consumo' && (
+                                        <span className="mt-0.5 block text-[11px] text-gray-500">Validade {String((item as any).expiryDate).slice(0, 10).split('-').reverse().join('/')}</span>
+                                    )}
                                     {!readOnly && onDestino ? (
                                         <div><DestinoSelect value={item.destino} onChange={(d) => onDestino(startIndex + idx, d)} /></div>
                                     ) : item.destino === 'consumo' ? (

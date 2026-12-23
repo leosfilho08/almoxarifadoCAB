@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/Badge';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, StatCard, Segmented, useDebounced } from '../components/ui/Common';
 import { IconBuilding, IconPlus, IconDownload, IconUpload, IconSearch, IconEdit, IconTrash, IconRefresh, IconFile } from '../components/ui/Icons';
-import { brl, dateBR, normalize, refId, refName } from '../lib/format';
+import { brl, dateBR, normalize, refId, refName, todayISO } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { useData } from '../context/DataContext';
@@ -102,6 +102,7 @@ const PatrimonyForm: React.FC<{
         value: patrimony?.value || 0,
         classification: patrimony?.classification || '',
         invoiceNumber: patrimony?.invoiceNumber || '',
+        warrantyUntil: patrimony?.warrantyUntil ? new Date(patrimony.warrantyUntil).toISOString().slice(0, 10) : '',
     });
     const [saving, setSaving] = useState(false);
     const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -158,6 +159,7 @@ const PatrimonyForm: React.FC<{
                         options={responsibles.map((r) => ({ value: r.id, label: r.name, description: r.email || r.phone || undefined }))}
                         clearLabel="Não informado" placeholder="Não informado" searchPlaceholder="Buscar responsável..." emptyText="Nenhum responsável encontrado." />
                     <Input label="Data de aquisição" type="date" value={form.acquisitionDate} onChange={set('acquisitionDate')} required disabled={saving} />
+                    <Input label="Garantia até" type="date" value={form.warrantyUntil} onChange={set('warrantyUntil')} disabled={saving} />
                     <Input label="Valor unitário (R$)" type="number" step="0.01" min="0" value={form.value} onChange={set('value')} disabled={saving} />
                     <Input label="Quantidade" type="number" min="1" value={form.quantity} onChange={set('quantity')} disabled={saving} />
                 </div>
@@ -168,6 +170,19 @@ const PatrimonyForm: React.FC<{
             </div>
         </form>
     );
+};
+
+/** 'vencendo' = termina em até 30 dias. Compara só os dias (AAAA-MM-DD). */
+const situacaoGarantia = (p: Patrimony): 'sem' | 'vigente' | 'vencendo' | 'vencida' => {
+    if (!p.warrantyUntil) return 'sem';
+    const fim = new Date(p.warrantyUntil).toISOString().slice(0, 10);
+    if (fim < todayISO()) return 'vencida';
+    return fim <= todayISO(new Date(Date.now() + 30 * 86400000)) ? 'vencendo' : 'vigente';
+};
+const seloGarantia = (p: Patrimony) => {
+    const s = situacaoGarantia(p);
+    if (s !== 'vigente' && s !== 'vencendo') return null;
+    return <span className={s === 'vencendo' ? 'font-bold text-amber-700' : 'text-emerald-700'}> · garantia até {dateBR(p.warrantyUntil!, { timeZone: 'UTC' })}</span>;
 };
 
 const statusVariant = (s: PatrimonyStatus) => (s === PatrimonyStatus.Active ? 'success' : s === PatrimonyStatus.Maintenance ? 'warning' : s === PatrimonyStatus.Discharged ? 'danger' : 'secondary');
@@ -184,6 +199,7 @@ const Patrimonies: React.FC = () => {
     const [location, setLocation] = useState('all');
     const [status, setStatus] = useState('all');
     const [classification, setClassification] = useState('all');
+    const [warranty, setWarranty] = useState('all');
     const [view, setView] = useState<'table' | 'cards'>('table');
     const [modal, setModal] = useState(false);
     const [editing, setEditing] = useState<Patrimony | undefined>();
@@ -206,14 +222,15 @@ const Patrimonies: React.FC = () => {
         (location === 'all' || refId(p.location) === location) &&
         (status === 'all' || p.status === status) &&
         (classification === 'all' || p.classification === classification) &&
-        (!q || text.includes(q))).map((x) => x.p), [indexed, sector, location, status, classification, q]);
+        (warranty === 'all' || (warranty === 'ativa' ? ['vigente', 'vencendo'].includes(situacaoGarantia(p)) : situacaoGarantia(p) === warranty)) &&
+        (!q || text.includes(q))).map((x) => x.p), [indexed, sector, location, status, classification, warranty, q]);
 
     const totals = useMemo(() => ({
         items: filtered.reduce((s, p) => s + (p.quantity || 1), 0),
         value: filtered.reduce((s, p) => s + (Number(p.value) || 0) * (p.quantity || 1), 0),
     }), [filtered]);
 
-    const pg = usePagination(filtered, view === 'table' ? 25 : 12, `${sector}|${location}|${status}|${classification}|${q}|${view}`);
+    const pg = usePagination(filtered, view === 'table' ? 25 : 12, `${sector}|${location}|${status}|${classification}|${warranty}|${q}|${view}`);
 
     const onImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -229,8 +246,8 @@ const Patrimonies: React.FC = () => {
     };
 
     const downloadTemplate = () => {
-        const headers = ['Ação', 'Tombamento', 'Nome', 'Descrição', 'Quantidade', 'Setor', 'Local', 'Responsável', 'Status', 'Data Aquisição', 'Valor Unitário', 'Classificação', 'Nota Fiscal'];
-        const row = ['INCLUIR', '1234', 'Projetor Epson', 'Projetor multimídia PowerLite', '1', 'Sala 12', 'Sala 12', 'João Silva', 'Ativo', '26/07/2024', '2699,10', 'COMPUTADORES E PERIFÉRICOS', '187870'];
+        const headers = ['Ação', 'Tombamento', 'Nome', 'Descrição', 'Quantidade', 'Setor', 'Local', 'Responsável', 'Status', 'Data Aquisição', 'Valor Unitário', 'Classificação', 'Nota Fiscal', 'Garantia'];
+        const row = ['INCLUIR', '1234', 'Projetor Epson', 'Projetor multimídia PowerLite', '1', 'Sala 12', 'Sala 12', 'João Silva', 'Ativo', '26/07/2024', '2699,10', 'COMPUTADORES E PERIFÉRICOS', '187870', '26/07/2025'];
         const blob = new Blob(['\ufeff' + [headers.join(';'), row.join(';')].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'modelo_importacao_patrimonio.csv' });
         document.body.appendChild(a); a.click(); a.remove();
@@ -242,8 +259,8 @@ const Patrimonies: React.FC = () => {
         setModal(false); setEditing(undefined);
     };
 
-    const clearFilters = () => { setSearch(''); setSector('all'); setLocation('all'); setStatus('all'); setClassification('all'); };
-    const hasFilters = search || sector !== 'all' || location !== 'all' || status !== 'all' || classification !== 'all';
+    const clearFilters = () => { setSearch(''); setSector('all'); setLocation('all'); setStatus('all'); setClassification('all'); setWarranty('all'); };
+    const hasFilters = search || sector !== 'all' || location !== 'all' || status !== 'all' || classification !== 'all' || warranty !== 'all';
 
     const actions = (p: Patrimony) => (
         <div className="flex items-center justify-end gap-1">
@@ -276,7 +293,7 @@ const Patrimonies: React.FC = () => {
                     <Input containerClassName="flex-1" placeholder="Buscar por etiqueta, nome, descrição, local ou NF..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
                     <Segmented value={view} onChange={setView} options={[{ value: 'table', label: 'Tabela' }, { value: 'cards', label: 'Cartões' }]} />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <SearchSelect value={sector === 'all' ? '' : sector} onChange={(v) => setSector(v || 'all')}
                         options={patrimonySectors.map((s) => ({ value: s.id, label: s.name }))}
                         clearLabel="Todos os setores" placeholder="Todos os setores" searchPlaceholder="Buscar setor..." />
@@ -285,6 +302,7 @@ const Patrimonies: React.FC = () => {
                         clearLabel="Todos os locais" placeholder="Todos os locais" searchPlaceholder="Buscar local..." />
                     <Select value={status} onChange={(e) => setStatus(e.target.value)}><option value="all">Todos os status</option>{Object.values(PatrimonyStatus).map((s) => <option key={s} value={s}>{s}</option>)}</Select>
                     <Select value={classification} onChange={(e) => setClassification(e.target.value)}><option value="all">Todas as classificações</option>{classifications.map((c) => <option key={c} value={c}>{c}</option>)}</Select>
+                    <Select value={warranty} onChange={(e) => setWarranty(e.target.value)}><option value="all">Qualquer garantia</option><option value="ativa">Na garantia</option><option value="vencendo">Vence em 30 dias</option><option value="vencida">Garantia vencida</option></Select>
                 </div>
                 {hasFilters && <button onClick={clearFilters} className="text-xs font-semibold text-primary-700 hover:underline">Limpar filtros</button>}
             </Card>
@@ -300,7 +318,7 @@ const Patrimonies: React.FC = () => {
                                 {pg.pageItems.map((p) => (
                                     <tr key={p.id}>
                                         <td className="whitespace-nowrap"><button type="button" onClick={() => setFicha(p)} className="flex items-center gap-2 text-left" title="Abrir a ficha do bem">{p.photo?.thumbUrl ? <img src={p.photo.thumbUrl} alt="" className="h-9 w-9 rounded-lg object-cover" loading="lazy" /> : null}<span className="font-mono font-bold text-gray-900 hover:underline">{p.tagNumber}</span></button></td>
-                                        <td className="max-w-[320px]"><p className="font-medium text-gray-900 truncate" title={p.description}>{p.name}</p><p className="text-xs text-gray-500">NF {p.invoiceNumber || '-'} · {dateBR(p.acquisitionDate, { timeZone: 'UTC' })}{p.quantity > 1 ? ` · ${p.quantity} un.` : ''}</p></td>
+                                        <td className="max-w-[320px]"><p className="font-medium text-gray-900 truncate" title={p.description}>{p.name}</p><p className="text-xs text-gray-500">NF {p.invoiceNumber || '-'} · {dateBR(p.acquisitionDate, { timeZone: 'UTC' })}{p.quantity > 1 ? ` · ${p.quantity} un.` : ''}{seloGarantia(p)}</p></td>
                                         <td><p className="text-gray-800">{refName(p.sector)}</p><p className="text-xs text-gray-500">{refName(p.location, 'Sem local')}</p></td>
                                         <td className="text-xs"><CategoryBadge bem={p} /></td>
                                         <td><Badge variant={statusVariant(p.status) as any}>{p.status}</Badge></td>

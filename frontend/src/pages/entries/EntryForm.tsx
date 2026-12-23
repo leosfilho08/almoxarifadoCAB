@@ -107,6 +107,7 @@ export const ProductEntryForm: React.FC<{
     const [currentItemLocation, setCurrentItemLocation] = useState('');   // onde o item será guardado (opcional)
     const [currentItemQuantity, setCurrentItemQuantity] = useState(1);
     const [currentItemPrice, setCurrentItemPrice] = useState(0);
+    const [currentItemExpiry, setCurrentItemExpiry] = useState('');   // validade do que chegou (opcional)
 
     // ── Rascunho: o que já foi preenchido fica guardado no servidor, sozinho ───────────────
     const draftIdRef = useRef<string | undefined>(draft?.id);
@@ -270,11 +271,12 @@ export const ProductEntryForm: React.FC<{
         if (!currentItemQuantity || currentItemQuantity <= 0) { toast.error('Informe uma quantidade maior que zero.'); focar(quantityRef.current); return; }
         const product = products.find(p => p.id === currentItemId);
         if (product) {
-            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType, ...(currentItemLocation ? { storageLocationId: currentItemLocation } : {}) }]);
+            setItems([...items, { productId: product, quantity: currentItemQuantity, price: currentItemPrice, unitType: currentItemUnitType, ...(currentItemLocation ? { storageLocationId: currentItemLocation } : {}), ...(currentItemExpiry ? { expiryDate: currentItemExpiry } : {}) }]);
         }
         // Reset campos
         setCurrentItemId('');
         setCurrentItemLocation('');
+        setCurrentItemExpiry('');
         setCurrentItemQuantity(1);
         setCurrentItemPrice(0);
         setCurrentItemUnitType('pack');
@@ -679,9 +681,15 @@ export const ProductEntryForm: React.FC<{
                                     </Button>
                                 </div>
                                 {currentItemId && (
-                                    <div className="mt-3 md:max-w-md" data-testid="local-do-item">
-                                        <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Onde guardar (armário / prateleira)</label>
-                                        <StorageLocationSelect value={currentItemLocation} onChange={setCurrentItemLocation} />
+                                    <div className="mt-3 grid gap-3 md:max-w-2xl md:grid-cols-2">
+                                        <div data-testid="local-do-item">
+                                            <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1">Onde guardar (armário / prateleira)</label>
+                                            <StorageLocationSelect value={currentItemLocation} onChange={setCurrentItemLocation} />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-1.5 ml-1" htmlFor="item-validade">Validade (se tiver)</label>
+                                            <input id="item-validade" type="date" className="field" value={currentItemExpiry} onChange={(e) => setCurrentItemExpiry(e.target.value)} />
+                                        </div>
                                     </div>
                                 )}
                                 <p className="mt-2 hidden md:block text-[11px] text-gray-500">

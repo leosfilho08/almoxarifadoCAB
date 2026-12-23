@@ -13,7 +13,7 @@ import { CategoryBadge } from '../components/PatrimonyCategory';
 import { MaintenanceEditModal, MANUT_COR, emAberto } from '../components/MaintenanceEditModal';
 import { useData } from '../context/DataContext';
 import { listMaintenance, openMaintenance, Maintenance } from '../lib/api';
-import { brl, dateBR, normalize } from '../lib/format';
+import { brl, dateBR, normalize, todayISO } from '../lib/format';
 import { downloadCSV, csvNum, printReport } from '../lib/print';
 
 /** Manutenção de patrimônio: chamados abertos, atrasados, custos e histórico por bem. */
@@ -120,6 +120,12 @@ const PatrimonyMaintenance: React.FC = () => {
                     <div><label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Bem *</label>
                         <SearchSelect value={bemId} onChange={setBemId} placeholder="Busque por etiqueta ou nome" searchPlaceholder="Etiqueta ou nome..."
                             options={patrimonies.filter((p) => p.status !== 'Baixado').map((p) => ({ value: p.id, label: `#${p.tagNumber} · ${p.name}`, keywords: `${p.tagNumber} ${p.name}` }))} /></div>
+                    {(() => {
+                        const fim = patrimonies.find((p) => p.id === bemId)?.warrantyUntil;
+                        return fim && new Date(fim).toISOString().slice(0, 10) >= todayISO()
+                            ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Este bem está <b>na garantia até {dateBR(fim, { timeZone: 'UTC' })}</b>. Acione o fornecedor antes de pagar pelo conserto.</p>
+                            : null;
+                    })()}
                     <Textarea label="Problema *" value={problema} onChange={(e) => setProblema(e.target.value)} rows={3} maxLength={1000} placeholder="Descreva o defeito ou o serviço" />
                     <Select label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value)}><option>Corretiva</option><option>Preventiva</option></Select>
                 </div>

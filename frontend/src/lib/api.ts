@@ -570,3 +570,37 @@ export const getConferenceList = (id: string): Promise<ConferenceListFull> => ap
 export const importConferenceList = (): Promise<{ id: string }> => apiFetch('/conference-lists/import', { method: 'POST', body: JSON.stringify({}) });
 export const setConferenceItem = (id: string, ref: number, d: { decision: string; productId?: string | null; confirmedQuantity?: number | null; userNote?: string }): Promise<{ ok: boolean; progresso: ConferenceProgress }> =>
     apiFetch(`/conference-lists/${id}/items/${ref}`, { method: 'PATCH', body: JSON.stringify(d) });
+
+// ── Termo de responsabilidade ────────────────────────────────────────────
+export interface TermItem { patrimonyId: string; tagNumber: string; name: string; quantity: number; status: string }
+export interface Term {
+    id: string; number: string; type: 'responsavel' | 'sala'; holderName: string; items: TermItem[]; declaration: string;
+    responsibleId?: string; sectorId?: string; locationId?: string;
+    signerName?: string; signature?: string; signedAt?: string; createdAt: string; createdByName?: string;
+    closedAt?: string; closedReason?: string; changes?: { entraram: number; sairam: number };
+}
+export const listTerms = (): Promise<Term[]> => apiFetch('/patrimony-terms');
+export const getTerm = (id: string): Promise<Term> => apiFetch(`/patrimony-terms/${id}`);
+export const createTerm = (d: Record<string, unknown>): Promise<Term> => apiFetch('/patrimony-terms', { method: 'POST', body: JSON.stringify(d) });
+export const signTerm = (id: string, signerName: string, signature: string): Promise<Term> =>
+    apiFetch(`/patrimony-terms/${id}/sign`, { method: 'POST', body: JSON.stringify({ signerName, signature }) });
+export const closeTerm = (id: string, reason: string): Promise<Term> => apiFetch(`/patrimony-terms/${id}/close`, { method: 'POST', body: JSON.stringify({ reason }) });
+
+// ── Empréstimo de equipamentos ───────────────────────────────────────────
+export interface Loan {
+    id: string; number: string; patrimonyId: string; tagNumber: string; name: string; borrowerName: string; borrowerContact?: string;
+    purpose?: string; lentAt: string; dueAt: string; open: boolean; returnedAt?: string; returnNotes?: string; lentByName?: string; renewals?: unknown[];
+}
+export const listLoans = (): Promise<Loan[]> => apiFetch('/equipment-loans');
+export const createLoans = (d: Record<string, unknown>): Promise<Loan[]> => apiFetch('/equipment-loans', { method: 'POST', body: JSON.stringify(d) });
+export const returnLoan = (id: string, notes: string): Promise<Loan> => apiFetch(`/equipment-loans/${id}/return`, { method: 'POST', body: JSON.stringify({ notes }) });
+export const renewLoan = (id: string, dueAt: string): Promise<Loan> => apiFetch(`/equipment-loans/${id}/renew`, { method: 'POST', body: JSON.stringify({ dueAt }) });
+
+// ── Validades ────────────────────────────────────────────────────────────
+export interface Lot {
+    id: string; productId: string; productName: string; unit: string; expiryDate: string; quantity: number; remaining: number;
+    days: number; state: 'vencido' | 'vencendo' | 'ok'; lotCode?: string; createdByName?: string;
+}
+export const listLots = (): Promise<Lot[]> => apiFetch('/product-lots');
+export const createLot = (d: Record<string, unknown>): Promise<Lot> => apiFetch('/product-lots', { method: 'POST', body: JSON.stringify(d) });
+export const closeLot = (id: string, reason: string): Promise<Lot> => apiFetch(`/product-lots/${id}/close`, { method: 'POST', body: JSON.stringify({ reason }) });

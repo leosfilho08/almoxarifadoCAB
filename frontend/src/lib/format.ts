@@ -24,3 +24,6 @@ export const normalize = (s: string) => (s || '').normalize('NFD').replace(/[\u0
 /** Pega o id de um campo que pode vir populado (objeto) ou como string. */
 export const refId = (v: any): string => (v && typeof v === 'object' ? v.id || v._id || '' : v || '');
 export const refName = (v: any, fallback = '-'): string => (v && typeof v === 'object' ? v.name || fallback : fallback);
+
+/** Hoje no relógio de quem está usando, no formato dos campos de data (AAAA-MM-DD). */
+export const todayISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

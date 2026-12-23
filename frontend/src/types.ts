@@ -160,6 +160,8 @@ export interface ProductEntryItem {
     storageLocationId?: string;
     /** 'consumo' = "uso e consumo": compra que entra e já sai (só controle, não altera o saldo) */
     destino?: 'estoque' | 'consumo';
+    /** Validade do que chegou (opcional) */
+    expiryDate?: string;
 }
 
 /** Quem consumiu os itens de "uso e consumo" de uma entrada */
@@ -240,6 +242,7 @@ export interface Patrimony {
     value: number;
     classification?: string;
     invoiceNumber?: string;
+    warrantyUntil?: string | Date | null;
     notes?: string;
     photo?: { url?: string; thumbUrl?: string };
     lastCheckedAt?: string | Date;
