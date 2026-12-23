@@ -23,14 +23,15 @@ const n = (v: number) => Number(v) || 0;
 /** Cores fixas sobre fundo branco: sai igual no tema claro, no escuro e no papel. */
 export const planSvg = (p: ServicePlan) => {
     const salas = p.rooms.map((r) => {
-        const fundo = r.kind === 'circ' ? '#FDF1DD' : r.kind === 'apoio' ? '#E4EAF2' : '#F8FAFC';
+        const fundo = r.done ? '#BFE8CF' : r.kind === 'circ' ? '#FDF1DD' : r.kind === 'apoio' ? '#E4EAF2' : '#F8FAFC';
         const fs = r.w < 62 || r.h < 40 ? 9 : r.w < 100 || r.h < 80 ? 10.5 : 12.5;
         const ls = linhas(r.name, Math.max(6, Math.floor((r.w - 8) / (fs * 0.56))));
         const cx = n(r.x) + n(r.w) / 2 + n(r.dx || 0);
         const y0 = r.kind === 'circ' ? n(r.y) + 20 : n(r.y) + n(r.h) / 2 - (ls.length * (fs + 2.5)) / 2 + fs;
         const y = y0 + n(r.dy || 0);
-        return `<rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" fill="${fundo}" stroke="#2A3A52" stroke-width="2"/>`
-            + `<text text-anchor="middle" font-size="${fs}" font-weight="600" fill="#142238">${ls.map((l, i) => `<tspan x="${cx}" y="${y + i * (fs + 2.5)}">${esc(l)}</tspan>`).join('')}</text>`;
+        return `<g${r.id ? ` data-room="${esc(r.id)}" tabindex="0" role="button" aria-pressed="${!!r.done}" style="cursor:pointer"` : ''}><rect x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}" fill="${fundo}" stroke="${r.done ? '#1C8F4F' : '#2A3A52'}" stroke-width="${r.done ? 4 : 2}"/>`
+            + `<text text-anchor="middle" font-size="${fs}" font-weight="600" fill="#142238">${ls.map((l, i) => `<tspan x="${cx}" y="${y + i * (fs + 2.5)}">${esc(l)}</tspan>`).join('')}</text>`
+            + (r.done ? `<g transform="translate(${n(r.x) + n(r.w) - 14} ${n(r.y) + 14})"><circle r="10" fill="#1C8F4F"/><path d="M-4 0l3 4 6-7" fill="none" stroke="#fff" stroke-width="2.5"/></g>` : '') + '</g>';
     }).join('');
     const aparelhos = p.units.map((u) => `<g transform="translate(${n(u.x)} ${n(u.y)})">`
         + (u.done

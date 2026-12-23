@@ -11,6 +11,7 @@ import { SignaturePad, SignaturePadHandle } from '../../components/SignaturePad'
 import { saveServiceReport, ServiceReport, ServiceItem, ServicePending } from '../../lib/api';
 import { prepararFoto, tratarFalhaFoto } from '../../lib/photo';
 import { planSummary, planSvg } from '../../lib/floorPlan';
+import { findRoom, roomLabel, SCHOOL_FLOORS, schoolPlans } from '../../lib/schoolPlan';
 import { printService } from '../../lib/printService';
 import { importClimate, mapMonths, MapData, parseMapBackup } from '../../lib/serviceImport';
 import { addDays, MAX_PHOTOS, PRIORITIES, RESULTS, serviceType } from '../../lib/serviceTypes';
@@ -95,6 +96,22 @@ export const ServiceForm: React.FC<Props> = ({ inicial, onClose }) => {
 
     const novoItem = (): ServiceItem => ({ date: '', identification: '', location: '', description: '', service: '', result: '', note: '' });
     const novaPendencia = (): ServicePending => ({ description: '', priority: 'Média', deadline: '' });
+
+    const salas = schoolPlans(f.items);
+    /** Clicar na sala põe um item na lista; clicar de novo tira. */
+    const alternarSala = async (id: string) => {
+        const [floor, room] = id.split(':').map(Number);
+        const daSala = (i: ServiceItem) => { const r = findRoom(i.location); return !!r && r.floor === floor && r.room === room; };
+        const marcados = f.items.filter(daSala);
+        if (!marcados.length) { set({ items: [...f.items, { ...novoItem(), date: f.serviceDate || '', location: roomLabel(floor, room) }] }); return; }
+        const preenchido = marcados.some((i) => i.identification || i.description || i.service || i.note || i.result);
+        if (preenchido && !(await confirm({ title: 'Tirar a sala?', message: `Os itens de ${roomLabel(floor, room)} serão removidos da lista.`, confirmLabel: 'Remover' }))) return;
+        set({ items: f.items.filter((i) => !daSala(i)) });
+    };
+    const cliqueNaPlanta = (e: React.SyntheticEvent) => {
+        const id = (e.target as Element).closest('[data-room]')?.getAttribute('data-room');
+        if (id) void alternarSala(id);
+    };
 
     const lerMapa = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const arquivo = e.target.files?.[0];
@@ -240,6 +257,23 @@ export const ServiceForm: React.FC<Props> = ({ inicial, onClose }) => {
                     ))}
                 </div>
             </Secao>
+
+            {f.type === 'climatizacao' && !f.plans?.length && (
+                <Secao titulo={`Mapa das salas atendidas (${salas.served})`}>
+                    <p className="mb-3 text-sm text-gray-600">Clique nas salas atendidas. Salas escritas no campo <b>Local</b> (ex.: “sala 4”) também ficam marcadas. O mapa sai na impressão.</p>
+                    {!!salas.unknown.length && <p className="mb-3 text-sm font-medium text-amber-700">Sem sala no mapa: {salas.unknown.join(', ')}. Clique na sala certa ou escreva o nome completo.</p>}
+                    <div className="space-y-4" onClick={cliqueNaPlanta} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cliqueNaPlanta(e); } }}>
+                        {salas.plans.map((p, i) => (
+                            <figure key={SCHOOL_FLOORS[i].name}>
+                                <figcaption className="mb-1 text-sm font-semibold text-gray-800">{p.name}</figcaption>
+                                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white p-2">
+                                    <div className="min-w-[640px]" dangerouslySetInnerHTML={{ __html: planSvg(p) }} />
+                                </div>
+                            </figure>
+                        ))}
+                    </div>
+                </Secao>
+            )}
 
             {!!f.plans?.length && (
                 <Secao titulo="Mapa dos aparelhos" acoes={<Button variant="ghost" onClick={() => set({ plans: [] })}>Tirar do relatório</Button>}>

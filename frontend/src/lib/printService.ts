@@ -1,6 +1,7 @@
 import { escapeHtml as esc, htmlTable, printHtml, reportHeader } from './print';
 import { brl, dateBR, dateTimeBR } from './format';
 import { planSummary, planSvg } from './floorPlan';
+import { schoolPlans } from './schoolPlan';
 import { serviceType } from './serviceTypes';
 import type { ServiceReport } from './api';
 
@@ -20,6 +21,8 @@ export const serviceHtml = (r: ServiceReport) => {
         ['Telefone', r.phone || '-'], ['Nota fiscal / recibo', r.invoice || '-'],
         ['Laudo / ART / certificado', r.certificate || '-'], ['Valor', r.cost ? brl(r.cost) : '-'],
     ];
+    // sem o backup do mapa, a planta sai pelas salas escritas no campo "Local"
+    const salas = r.type === 'climatizacao' && !r.plans?.length ? schoolPlans(r.items) : null;
     const conta = (res: string) => r.checklist.filter((c) => c.result === res).length;
     const fotos = r.photos.filter((f) => png(f.image));
     const assinatura = (img: string | undefined, nomeAss: string, papel: string) =>
@@ -34,6 +37,7 @@ export const serviceHtml = (r: ServiceReport) => {
       ${secao('Resumo do serviço executado', r.summary ? `<p class="resumo">${esc(r.summary)}</p>` : '')}
       ${secao('Checklist de verificação', r.checklist.length ? htmlTable(['Verificação', 'Resultado', 'Observação'], r.checklist.map((c) => [c.item, c.result || 'Não respondido', c.note || ''])) : '')}
       ${secao('Itens atendidos', r.items.length ? htmlTable(['Data', t.itemLabel, 'Local', 'Descrição', 'Serviço', 'Condição', 'Observação'], r.items.map((i) => [i.date ? dia(i.date) : '', i.identification, i.location, i.description, i.service, i.result, i.note])) : '')}
+      ${salas && salas.served ? secao('Mapa das salas atendidas', `<p>Em verde com ✓: salas atendidas (${salas.served}).</p>${salas.plans.map((p) => `<figure class="planta"><figcaption>${esc(p.name)}</figcaption>${planSvg({ ...p, rooms: p.rooms.map(({ id: _, ...x }) => x) })}</figure>`).join('')}`) : ''}
       ${secao('Mapa dos aparelhos', (r.plans || []).length ? `<p>Verde: atendido no período. Vermelho com “!”: sem atendimento.</p>${(r.plans || []).map((p) => `<figure class="planta"><figcaption>${esc(planSummary(p))}</figcaption>${planSvg(p)}</figure>`).join('')}` : '')}
       ${secao('Pendências e recomendações', r.pendings.length ? htmlTable(['Descrição', 'Prioridade', 'Prazo', 'Situação'], r.pendings.map((p) => [p.description, p.priority, p.deadline ? dia(p.deadline) : '-', p.done ? 'Resolvida' : 'Aberta'])) : '<p>Nenhuma pendência registrada.</p>')}
       ${secao('Registro fotográfico', fotos.length ? `<div class="fotos">${fotos.map((f, i) => `<figure><img src="${png(f.image)}" alt=""/><figcaption>Foto ${i + 1}${f.caption ? `: ${esc(f.caption)}` : ''}</figcaption></figure>`).join('')}</div>` : '')}
