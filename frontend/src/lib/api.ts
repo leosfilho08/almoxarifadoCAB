@@ -633,3 +633,13 @@ export interface GeneralSettings { lowStockDefault: number }
 export const getSettings = (): Promise<GeneralSettings> => apiFetch('/settings');
 export const updateSettings = (patch: Partial<GeneralSettings>): Promise<GeneralSettings> =>
     apiFetch('/settings', { method: 'PUT', body: JSON.stringify(patch) });
+
+// --- Diagnóstico geral (só administrador) ---
+export type Severidade = 'critico' | 'alto' | 'medio' | 'baixo';
+export interface Diagnostico {
+    geradoEm: string; duracaoMs: number; banco: string;
+    totais: { produtos: number; usuarios: number; bens: number; fornecedores: number };
+    verificacoes: { id: string; area: string; nome: string; ok: boolean }[];
+    problemas: { id: string; area: string; nome: string; severidade: Severidade; titulo: string; tela: string; conter: string; corrigir: string; quantidade: number; exemplos: string[] }[];
+}
+export const getDiagnostics = (): Promise<Diagnostico> => apiFetch('/admin/diagnostico');

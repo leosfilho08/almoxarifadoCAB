@@ -14,7 +14,7 @@ import { useTheme } from '../context/ThemeContext';
 import { cn } from './ui/cn';
 import {
   IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, 
-  IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh, IconSearch,
+  IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconAlert, IconMapPin, IconRefresh, IconSearch,
 } from './ui/Icons';
 
 interface HeaderProps { activeView: string; setActiveView: (view: string) => void; }
@@ -86,6 +86,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                     { name: 'Usuários', view: 'users', icon: <IconUsers className="h-4 w-4" /> },
                     { name: 'Backup e configurações', view: 'settings', icon: <IconSettings className="h-4 w-4" /> },
                     { name: 'Auditoria', view: 'audit', icon: <IconFile className="h-4 w-4" /> },
+                    { name: 'Diagnóstico', view: 'diagnostics', icon: <IconAlert className="h-4 w-4" /> },
                 ],
             },
         ]
@@ -103,7 +104,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
         products: PERMISSIONS.PRODUCT_WRITE, validity: PERMISSIONS.ENTRY_WRITE, entries: PERMISSIONS.ENTRY_WRITE, 'notas-fiscais': PERMISSIONS.ENTRY_WRITE, 'purchase-orders': PERMISSIONS.ENTRY_WRITE, inventory: PERMISSIONS.INVENTORY_COUNT, 'conference-list': PERMISSIONS.INVENTORY_COUNT, labels: PERMISSIONS.LABEL_PRINT,
         services: PERMISSIONS.PATRIMONY_WRITE,
         suppliers: PERMISSIONS.SUPPLIER_WRITE, sectors: PERMISSIONS.SECTOR_WRITE, reports: PERMISSIONS.REPORT_READ,
-        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE,
+        users: PERMISSIONS.USER_MANAGE, settings: PERMISSIONS.BACKUP_MANAGE, audit: PERMISSIONS.BACKUP_MANAGE, diagnostics: PERMISSIONS.BACKUP_MANAGE,
         patrimony: PERMISSIONS.PATRIMONY_WRITE, 'patrimony-fichas': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-movements': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-inventory': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-maintenance': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-terms': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-loans': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-sectors': PERMISSIONS.PATRIMONY_WRITE,
         'patrimony-locations': PERMISSIONS.PATRIMONY_WRITE, 'patrimony-responsibles': PERMISSIONS.PATRIMONY_WRITE,

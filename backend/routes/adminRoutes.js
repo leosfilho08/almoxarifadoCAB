@@ -62,6 +62,11 @@ router.post('/email-test', async (req, res) => {
     } catch (e) { res.status(e.statusCode || 502).json({ message: `Não foi possível enviar: ${e.message}` }); }
 });
 
+// Diagnóstico geral (só leitura), exclusivo do administrador
+router.get('/diagnostico', async (req, res, next) => {
+    try { res.json(await require('../utils/diagnostico').diagnosticar()); } catch (e) { next(e); }
+});
+
 // Trilha de auditoria (consulta)
 router.get('/audit', async (req, res, next) => {
     try {
