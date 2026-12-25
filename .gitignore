@@ -7,3 +7,5 @@ frontend/dist/
 backend/backups/
 backend/logs/
 backend/uploads/
+.env
+dados/

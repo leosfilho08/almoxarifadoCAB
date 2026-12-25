@@ -1,0 +1,38 @@
+# GAP + MongoDB. Antes da primeira vez: cp .env.docker.example .env (e ajuste o PUBLIC_URL)
+name: gap-cab
+
+services:
+  app:
+    build: .
+    image: ${GAP_IMAGE:-gap-cab:local}
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo:27017/gap_cab
+      # Endereço que vai nos QR Codes. Dentro do Docker o sistema não descobre o IP da rede sozinho.
+      PUBLIC_URL: ${PUBLIC_URL:?defina PUBLIC_URL no arquivo .env}
+      WEB_PORT: "3000"
+    ports:
+      - "${GAP_PORTA:-4000}:4000"
+      - "${GAP_PORTA_QR_ANTIGO:-3000}:3000"
+      - "3443:3443" # HTTPS: só responde depois de gerar o certificado
+    volumes:
+      - ${GAP_DADOS:-gap-dados}:/dados
+
+  mongo:
+    image: ${MONGO_IMAGE:-mongo:7}
+    restart: unless-stopped
+    volumes:
+      - mongo-dados:/data/db
+    healthcheck:
+      # mongosh nas versões novas; mongo nas antigas (4.4, para processador sem AVX)
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' || mongo --quiet --eval 'db.adminCommand(\"ping\").ok'"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+volumes:
+  gap-dados:
+  mongo-dados:

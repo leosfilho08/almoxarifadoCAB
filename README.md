@@ -146,6 +146,50 @@ Os scripts avisam com mensagem clara se faltar o Node.js, se a versão for antig
 
 ---
 
+## 4-C. Rodar com Docker
+
+Sobe o GAP e o MongoDB em contêineres. Arquivos: `Dockerfile`, `docker-compose.yml`, `.env.docker.example`.
+
+```bash
+sudo apt install docker.io docker-compose-v2      # uma vez
+grep -c avx /proc/cpuinfo                          # 0 = use MONGO_IMAGE=mongo:4.4 no .env
+cp .env.docker.example .env && nano .env           # ajuste o PUBLIC_URL
+sudo docker compose up -d --build
+sudo docker compose ps                             # "healthy" = no ar
+```
+
+O Docker começa com um **banco vazio** (admin/admin: troque a senha). **Não rode junto com o serviço `gap-cab`**: usam as mesmas portas.
+
+### Levar os dados do servidor atual
+```bash
+(cd backend && node scripts/backup.js ~/gap-migracao)   # 1. backup do banco atual
+sudo systemctl disable --now gap-cab                     # 2. desliga a instalação antiga
+# 3. no .env: GAP_DADOS=/home/almox/GAP-dados   (fotos, backups e certificados atuais; "id -u" deve dar 1000)
+sudo docker compose up -d --build
+sudo docker compose run --rm -v ~/gap-migracao:/restore app node scripts/restore-backup.js /restore --replace --yes
+```
+Para voltar atrás: `sudo docker compose down` e `sudo systemctl enable --now gap-cab`. O banco antigo não é alterado.
+
+### HTTPS (câmera no celular)
+```bash
+sudo docker compose run --rm app node scripts/gerar-certificado.js
+# no .env: PUBLIC_URL=https://IP-DO-SERVIDOR:3443
+sudo docker compose up -d --force-recreate app
+```
+Quem vem da instalação atual também precisa rodar (os caminhos mudam); a autoridade é reaproveitada, então os celulares não precisam instalar de novo.
+
+### Dia a dia
+| O que | Comando |
+|---|---|
+| Atualizar (arquivos novos na pasta) | `sudo docker compose up -d --build` |
+| Ver registros | `sudo docker compose logs -f app` |
+| Parar | `sudo docker compose down` (os dados ficam) |
+
+Nunca use `down -v`: apaga o banco.
+
+### Pipeline no GitHub (`.github/workflows/pipeline.yml`)
+A cada envio: testes → monta a imagem → sobe com MongoDB → confere API, login e tela. No ramo `main` e em etiquetas `v*`, publica em `ghcr.io/leosfilho08/almoxarifadocab`. Para usar a imagem pronta: `sudo docker login ghcr.io` (token com `read:packages`), `GAP_IMAGE=ghcr.io/leosfilho08/almoxarifadocab:latest` no `.env`, depois `sudo docker compose pull && sudo docker compose up -d`.
+
 ## 5. Restaurar o backup do MongoDB Compass
 
 ### 5.1 Como exportar no Compass (se ainda não tiver os arquivos)

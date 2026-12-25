@@ -8,9 +8,12 @@ const { listLanAddresses } = require('../utils/network');
 const cert = require('../utils/certificados');
 const os = require('os');
 
-const extras = process.argv.slice(2);
+// o endereço do PUBLIC_URL entra sempre: no Docker é o único jeito de saber o IP do servidor
+let publico = '';
+try { publico = new URL(process.env.PUBLIC_URL).hostname; } catch { /* sem PUBLIC_URL */ }
+const extras = [publico, ...process.argv.slice(2)].filter(Boolean);
 const ehIp = (v) => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
-const ips = [...new Set([...listLanAddresses().map((a) => a.address), ...extras.filter(ehIp)])];
+const ips = [...new Set([...extras.filter(ehIp), ...listLanAddresses().map((a) => a.address)])];
 const nomes = [...new Set([os.hostname(), ...extras.filter((v) => !ehIp(v))])];
 
 console.log('\nGerando certificado HTTPS (pode levar alguns segundos)...');
