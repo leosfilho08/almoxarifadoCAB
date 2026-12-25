@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -15,6 +15,7 @@ import { IconBox, IconClipboard, IconAlert, IconBuilding, IconEdit, IconCart, Ic
 import { brl, dateTimeBR, plural } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { describeItem, describeStock, qtyUnit, toPackQty, saiuDoEstoque, dataDaSaida, stockEquivalent } from '../lib/units';
+import { listPurchaseRequests } from '../lib/api';
 import { orderNo, shortItems } from '../lib/orders';
 import { stockStatus, minStockOf } from '../lib/stock';
 import { UnitType } from '../types';
@@ -23,6 +24,13 @@ import { RECENT_ORDER_DAYS } from '../hooks/useData';
 interface HomeProps { setActiveView: (view: string) => void; cartCount?: number; }
 
 const statusVariant = (s: OrderStatus) => (s === OrderStatus.Pending ? 'warning' : s === OrderStatus.Authorized ? 'success' : s === OrderStatus.Cancelled ? 'secondary' : 'danger');
+/** "2 para autorizar · 1 a comprar" */
+export const resumoCompras = (lista: { status: string }[]) => {
+    const n = (s: string) => lista.filter((x) => x.status === s).length;
+    const partes = [[n('Pendente'), 'para autorizar'], [n('Aprovada'), 'a comprar'], [n('Comprada'), 'a caminho'], [n('Chegou'), 'para retirar']]
+        .filter(([q]) => q).map(([q, texto]) => `${q} ${texto}`);
+    return partes.join(' · ') || 'Nenhuma em aberto';
+};
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 /** Abre a tela de pedidos já com este pedido aberto. */
 const openOrder = (setActiveView: HomeProps['setActiveView'], o: Order) => setActiveView(`orders?pedido=${o.id}`);
@@ -40,6 +48,21 @@ const OrderRow: React.FC<{ order: Order; onClick: () => void }> = ({ order, onCl
     </li>
 );
 
+/** Solicitações de compra que ainda não terminaram (nem retiradas, nem recusadas, nem canceladas). */
+const useSolicitacoesEmAberto = () => {
+    const { lastSync } = useData();
+    const [lista, setLista] = useState<{ status: string }[] | null>(null);
+    const [falhou, setFalhou] = useState(false);
+    useEffect(() => {
+        let ativo = true;
+        listPurchaseRequests('Pendente,Aprovada,Comprada,Chegou')
+            .then((l) => { if (ativo) { setLista(l); setFalhou(false); } })
+            .catch(() => { if (ativo) setFalhou(true); });
+        return () => { ativo = false; };
+    }, [lastSync]);
+    return { lista, falhou };
+};
+
 const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
     const { user } = useAuth();
     const { products, orders, patrimonies, patrimonyLocations, productPriceStats, settings, updateSettings, isReady } = useData();
@@ -48,6 +71,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
     const [draft, setDraft] = useState('');
     const [saving, setSaving] = useState(false);
     const threshold = settings.lowStockDefault;
+    const compras = useSolicitacoesEmAberto();
 
     const active = useMemo(() => products.filter((p) => p.isActive !== false), [products]);
     const pending = useMemo(() => orders.filter((o) => o.status === OrderStatus.Pending), [orders]);
@@ -141,9 +165,12 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
                 </button>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
                 <StatCard title="Produtos ativos" value={active.length} description={`Estoque avaliado em ${brl(stockValue)}`} icon={<IconBox />} onClick={() => goProducts('all')} />
                 <StatCard title="Pedidos pendentes" value={pending.length} description="Aguardando autorização" icon={<IconClipboard />} tone="amber" onClick={() => setActiveView('orders')} />
+                <StatCard title="Solicitações de compra" value={compras.lista ? compras.lista.length : compras.falhou ? '—' : '…'}
+                    description={compras.lista ? resumoCompras(compras.lista) : compras.falhou ? 'Não foi possível consultar' : 'Carregando...'}
+                    icon={<IconCart />} tone="indigo" onClick={() => setActiveView('purchase-requests')} />
                 <StatCard title="Estoque baixo" value={low.length} icon={<IconAlert />} tone="rose" onClick={() => goProducts('low')}
                     description={<>No ponto de reposição ou abaixo{out.length ? <> · <b className="text-rose-700">{out.length} sem estoque</b></> : null}</>}
                     action={podeAjustarLimite ? (
