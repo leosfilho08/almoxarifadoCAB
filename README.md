@@ -43,7 +43,7 @@ Sistema web para pedidos de material, controle de estoque, entradas por nota fis
 
 ## 2. Requisitos
 
-* **Node.js 18 ou superior** (recomendado 20 LTS ou 22 LTS) — https://nodejs.org
+* **Node.js 20.19 ou superior** (recomendado 22 LTS) — https://nodejs.org
 * **MongoDB Community Server 6, 7 ou 8** — https://www.mongodb.com/try/download/community (instale “como serviço”)
 * **MongoDB Compass** (opcional, para visualizar/exportar dados)
 * Navegador atualizado (Chrome, Edge ou Firefox)

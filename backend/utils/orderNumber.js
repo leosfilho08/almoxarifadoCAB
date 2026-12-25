@@ -8,7 +8,7 @@ const COUNTER_ID = 'orders';
 
 /** Próximo número (atômico: dois pedidos simultâneos nunca recebem o mesmo número). */
 const nextOrderNumber = async () => {
-    const c = await Counter.findOneAndUpdate({ _id: COUNTER_ID }, { $inc: { seq: 1 } }, { new: true, upsert: true }).lean();
+    const c = await Counter.findOneAndUpdate({ _id: COUNTER_ID }, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true }).lean();
     return c.seq;
 };
 

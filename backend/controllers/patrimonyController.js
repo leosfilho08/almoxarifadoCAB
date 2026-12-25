@@ -289,7 +289,7 @@ patrimonyController.importCSV = async (req, res) => {
                 const gravado = await Patrimony.findOneAndUpdate(
                     { tagNumber: tombamento },
                     { $set: patrimonyData },
-                    { upsert: true, new: true, runValidators: true }
+                    { upsert: true, returnDocument: 'after', runValidators: true }
                 );
                 hist.fotografar(gravado._id).then((depois) => hist.registrarMudancas(req, antesDoBem, depois)).catch(() => undefined);
 

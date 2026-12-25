@@ -40,7 +40,7 @@ d('Compra rápida — lançamento, saldo e relatórios (banco real)', () => {
         Product = require('../models/Product'); Supplier = require('../models/Supplier'); Sector = require('../models/Sector');
         User = require('../models/User'); Category = require('../models/Category'); ProductEntry = require('../models/ProductEntry');
         ctrl = require('../controllers/productEntryController'); motor = require('../utils/reportEngine');
-        usuario = await User.create({ name: 'Teste', username: 'teste', password: 'Abcdef#12345', role: 'Admin' });
+        usuario = await User.create({ name: 'Teste', username: 'teste', password: require('node:crypto').randomBytes(16).toString('hex'), role: 'Admin' });
         setor = await Sector.create({ name: 'Secretaria' });
         const cat = await Category.create({ name: 'Geral' });
         caneta = await Product.create({ name: 'Caneta azul', description: 'cx', category: cat._id, quantity: 10, unit: 'Caixa', price: 10 });

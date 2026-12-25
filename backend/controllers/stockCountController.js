@@ -225,7 +225,7 @@ exports.apply = async (req, res, next) => {
 /** POST /stock-counts/:id/cancel */
 exports.cancel = async (req, res, next) => {
     try {
-        const contagem = await StockCount.findByIdAndUpdate(req.params.id, { $set: { status: 'Cancelado', closedAt: new Date(), closedBy: req.user.id } }, { new: true });
+        const contagem = await StockCount.findByIdAndUpdate(req.params.id, { $set: { status: 'Cancelado', closedAt: new Date(), closedBy: req.user.id } }, { returnDocument: 'after' });
         if (!contagem) return res.status(404).json({ message: 'Contagem não encontrada.' });
         res.json(await carregar(contagem._id));
     } catch (error) { next(error); }

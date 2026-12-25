@@ -68,7 +68,7 @@ const createGenericController = (Model, populateOptions = '', opts = {}) => {
                 delete body.id; delete body._id; delete body.createdAt; delete body.updatedAt;
                 const antes = await Model.findById(req.params.id).lean();
                 const document = await Model.findByIdAndUpdate(req.params.id, body, {
-                    new: true,
+                    returnDocument: 'after',
                     runValidators: true,
                 });
                 if (!document) {

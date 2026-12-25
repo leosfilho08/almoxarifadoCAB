@@ -7,6 +7,8 @@
 const mongoose = require('mongoose');
 
 mongoose.set('strictQuery', true);
+// Mongoose 9 recusa atualizações em etapas (array) por padrão; as migrações de backups antigos usam esse formato
+mongoose.set('updatePipeline', true);
 
 mongoose.plugin((schema) => {
     const transform = (doc, ret) => {

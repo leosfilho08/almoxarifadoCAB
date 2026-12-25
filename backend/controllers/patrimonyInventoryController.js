@@ -139,7 +139,7 @@ exports.finish = async (req, res, next) => {
         await carregarAberta(req.params.id);
         const mover = new Set((Array.isArray(req.body?.mover) ? req.body.mover : []).map(String));
         // "reivindica" a conclusão de forma atômica: duas conclusões simultâneas não duplicam o histórico
-        const inv = await PatrimonyInventory.findOneAndUpdate({ _id: req.params.id, status: 'Aberta' }, { $set: { status: 'Concluída', closedAt: new Date() } }, { new: true });
+        const inv = await PatrimonyInventory.findOneAndUpdate({ _id: req.params.id, status: 'Aberta' }, { $set: { status: 'Concluída', closedAt: new Date() } }, { returnDocument: 'after' });
         if (!inv) throw erro(409, 'Esta conferência acabou de ser concluída por outra pessoa.');
         const agora = new Date();
         const ref = { refModel: 'PatrimonyInventory', refId: inv._id };
@@ -168,7 +168,7 @@ exports.finish = async (req, res, next) => {
 /** POST /:id/cancel */
 exports.cancel = async (req, res, next) => {
     try {
-        const inv = await PatrimonyInventory.findOneAndUpdate({ _id: ehId(req.params.id) ? req.params.id : null, status: 'Aberta' }, { $set: { status: 'Cancelada', closedAt: new Date() } }, { new: true });
+        const inv = await PatrimonyInventory.findOneAndUpdate({ _id: ehId(req.params.id) ? req.params.id : null, status: 'Aberta' }, { $set: { status: 'Cancelada', closedAt: new Date() } }, { returnDocument: 'after' });
         if (!inv) throw erro(404, 'Conferência não encontrada ou já encerrada.');
         registrarAuditoria(req, { acao: 'alterar', entidade: 'inventário patrimonial', entidadeId: inv._id, descricao: `Cancelou a conferência da sala "${inv.locationName}"` });
         res.json(resumo(inv));

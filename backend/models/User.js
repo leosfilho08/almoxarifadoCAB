@@ -15,14 +15,13 @@ const userSchema = new mongoose.Schema({
 });
 
 // Middleware (hook) do Mongoose para criptografar a senha antes de salvar
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function() {
     // Só criptografa a senha se ela foi modificada (ou é nova)
     if (!this.isModified('password')) {
-        return next();
+        return;
     }
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
-    next();
 });
 
 // Método para comparar a senha fornecida com a senha criptografada no banco

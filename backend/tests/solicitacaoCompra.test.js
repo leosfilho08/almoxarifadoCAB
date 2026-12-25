@@ -81,12 +81,14 @@ d('Solicitação de compra — API (banco real)', () => {
     };
     before(async () => {
         await mongoose.connect(URI, { dbName: 'gap_sc_test_' + Date.now() });
+        require('../models/Sector');
         Product = require('../models/Product'); User = require('../models/User'); PurchaseRequest = require('../models/PurchaseRequest');
         ctrl = require('../controllers/purchaseRequestController');
         const { permissionsOf } = require('../config/permissions');
         const mk = async (role, username) => { const u = await User.create({ name: username, username, password: 'x'.repeat(10), role }); return { ...u.toObject(), id: String(u._id), permissions: permissionsOf({ role }) }; };
-        solicitante = await mk('Operador', 'maria'); gestor = await mk('Almoxarife', 'joao');
-        caneta = await Product.create({ name: 'Caneta esferográfica azul', unit: 'un', quantity: 40, price: 1 });
+        solicitante = await mk('Operador', 'maria'); gestor = await mk('Aprovador', 'joao');
+        const cat = await require('../models/Category').create({ name: 'Geral' });
+        caneta = await Product.create({ name: 'Caneta esferográfica azul', description: 'un', category: cat._id, unit: 'un', quantity: 40, price: 1 });
     });
     after(async () => { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
 

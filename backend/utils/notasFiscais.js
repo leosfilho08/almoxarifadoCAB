@@ -37,7 +37,7 @@ const processarDoc = async ({ schema, xml, nsu }, origem = 'automatica') => {
             numero: String(ide.nNF || ''), serie: String(ide.serie ?? ''), emitidaEm: data(ide.dhEmi || ide.dEmi),
             valor: num(inf.total?.ICMSTot?.vNF),
         };
-        return NotaFiscal.findOneAndUpdate({ chave }, { $set: campos, $setOnInsert: { origem, status: 'Nova' } }, { upsert: true, new: true });
+        return NotaFiscal.findOneAndUpdate({ chave }, { $set: campos, $setOnInsert: { origem, status: 'Nova' } }, { upsert: true, returnDocument: 'after' });
     }
     if (tipo === 'resNFe') {
         const r = obj.resNFe || sefaz.achar(obj, 'resNFe') || {};

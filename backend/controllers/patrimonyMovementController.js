@@ -132,7 +132,7 @@ const patrimonyMovementController = {
             const reivindicado = await PatrimonyMovement.findOneAndUpdate(
                 { _id: mov._id, status: 'Pendente' },
                 { $set: { status, authorizedBy: req.user.id, authorizedAt: new Date() } },
-                { new: true },
+                { returnDocument: 'after' },
             );
             if (!reivindicado) throw erro(409, 'Este pedido acabou de ser decidido por outra pessoa.');
             if (status === 'Autorizado') {
@@ -150,7 +150,7 @@ const patrimonyMovementController = {
         try {
             const mov = await PatrimonyMovement.findOneAndUpdate(
                 { _id: req.params.id, requestedBy: req.user.id, status: 'Pendente' },
-                { $set: { status: 'Cancelado' } }, { new: true },
+                { $set: { status: 'Cancelado' } }, { returnDocument: 'after' },
             );
             if (!mov) throw erro(404, 'Pedido não encontrado ou já decidido.');
             registrarAuditoria(req, { acao: 'atualizar', entidade: 'movimentação', entidadeId: mov._id, descricao: 'Cancelou o próprio pedido de movimentação' });

@@ -52,7 +52,7 @@ d('Uso e consumo — lançamento, saldo e relatórios (banco real)', () => {
         Product = require('../models/Product'); Supplier = require('../models/Supplier'); Sector = require('../models/Sector');
         User = require('../models/User'); Category = require('../models/Category'); ProductEntry = require('../models/ProductEntry');
         ctrl = require('../controllers/productEntryController'); motor = require('../utils/reportEngine');
-        usuario = await User.create({ name: 'Teste', username: 'teste', password: 'Abcdef#12345', role: 'Admin' });
+        usuario = await User.create({ name: 'Teste', username: 'teste', password: require('node:crypto').randomBytes(16).toString('hex'), role: 'Admin' });
         setor = await Sector.create({ name: 'Secretaria' });
         fornecedor = await Supplier.create({ name: 'Papelaria X', contactPerson: 'a', phone: '1', email: 'a@a.com' });
         const cat = await Category.create({ name: 'Geral' });
