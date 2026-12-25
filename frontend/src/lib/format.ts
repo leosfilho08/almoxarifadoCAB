@@ -27,3 +27,5 @@ export const refName = (v: any, fallback = '-'): string => (v && typeof v === 'o
 
 /** Hoje no relógio de quem está usando, no formato dos campos de data (AAAA-MM-DD). */
 export const todayISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** "1 item" / "3 itens" — evita os "item(ns)" e "pedido(s)" na tela. */
+export const plural = (n: number, singular: string, pluralForm: string) => `${(Number(n) || 0).toLocaleString('pt-BR')} ${n === 1 ? singular : pluralForm}`;

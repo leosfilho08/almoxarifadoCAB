@@ -52,7 +52,7 @@ const computeInNode = async (start, end, filtros = {}) => {
         for (const i of o.items) {
             const p = P.get(String(i.productId)) || {};
             exits.push({
-                orderId: o._id, date, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
+                orderId: o._id, orderNumber: o.number || null, date, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
                 currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
                 fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
                 sectorId: o.sectorId, sectorName: S.get(String(o.sectorId)) || 'Setor removido', requesterName: U.get(String(o.createdBy)) || '-',
@@ -89,7 +89,7 @@ const computeInNode = async (start, end, filtros = {}) => {
         if (!(r.returnedAt >= start && r.returnedAt <= end)) continue;
         for (const i of r.items) {
             const p = P.get(String(i.productId)) || {};
-            returnsRaw.push({ orderId: o._id, date: r.returnedAt, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
+            returnsRaw.push({ orderId: o._id, orderNumber: o.number || null, date: r.returnedAt, productId: i.productId, productName: p.name || 'Produto removido', unit: p.unit || 'un',
                 currentStock: p.quantity || 0, lastPrice: p.price || 0, quantity: i.quantity, unitType: i.unitType || 'pack',
                 fractionUnit: p.fractionUnit || '', unitsPerPack: p.unitsPerPack || 1, looseQuantity: p.looseQuantity || 0,
                 sectorId: o.sectorId, sectorName: S.get(String(o.sectorId)) || 'Setor removido', requesterName: 'Devolução', reason: r.reason || '' });

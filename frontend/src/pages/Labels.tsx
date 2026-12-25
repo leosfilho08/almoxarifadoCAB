@@ -11,7 +11,9 @@ import { Select } from '../components/ui/Select';
 import { PageHeader, Segmented, EmptyState, useDebounced } from '../components/ui/Common';
 import { IconTag, IconSearch, IconPrint, IconTrash, IconPlus, IconBox, IconBuilding, IconFile } from '../components/ui/Icons';
 import { cn } from '../components/ui/cn';
-import { normalize, shortId, refId, refName } from '../lib/format';
+import { useConfirm } from '../components/ui/ConfirmProvider';
+import { orderNo } from '../lib/orders';
+import { normalize, shortId, refId, refName, plural } from '../lib/format';
 import { stockEquivalent, isFractionable } from '../lib/units';
 import { qrDataUrl } from '../lib/qr';
 import { useQrBaseUrl, isLocalUrl } from '../lib/publicUrl';
@@ -20,7 +22,6 @@ import { CategoryIcon } from '../components/PatrimonyCategory';
 import { Modal } from '../components/ui/Modal';
 import { IconAlert, IconCheck, IconEdit } from '../components/ui/Icons';
 import { LABEL_FORMATS, LabelData, renderLabelPages, labelDocument, printLabels } from '../lib/labels';
-import { useConfirm } from '../components/ui/ConfirmProvider';
 
 type Mode = 'shelf' | 'product' | 'plate' | 'patrimony' | 'storage';
 type QtyMode = 'stock' | 'custom' | 'blank';
@@ -131,7 +132,7 @@ const Labels: React.FC = () => {
         if (!o) return;
         setSectorId(o.sectorId?.id || '');
         setPicked(o.items.filter((i) => i.productId).map((i) => ({ id: i.productId.id, copies: (i.unitType as UnitType) === 'fraction' ? 1 : Math.min(i.quantity, 200) })));
-        toast.success(`Itens do pedido #${shortId(id)} carregados.`);
+        toast.success(`Itens do pedido ${orderNo(o)} carregados.`);
     };
 
     // ── Construção das etiquetas (com QR Codes gerados localmente) ─────────
@@ -241,7 +242,7 @@ const Labels: React.FC = () => {
                 actions={<Button icon={<IconPrint className="h-4 w-4" />} onClick={print} disabled={!labels.length} loading={building && !!picked.length}>Imprimir {labels.length ? `(${labels.length})` : ''}</Button>} />
 
             <Card className="p-4">
-                <Segmented value={mode} onChange={changeMode} className="overflow-x-auto" options={[
+                <Segmented value={mode} onChange={changeMode} options={[
                     { value: 'shelf', label: <span className="inline-flex items-center gap-1.5"><IconBox className="h-4 w-4" />Prateleira</span> },
                     { value: 'product', label: <span className="inline-flex items-center gap-1.5"><IconTag className="h-4 w-4" />Produto (QR)</span> },
                     { value: 'storage', label: <span className="inline-flex items-center gap-1.5" data-testid="modo-armarios"><IconBox className="h-4 w-4" />Armários e prateleiras</span> },
@@ -265,11 +266,11 @@ const Labels: React.FC = () => {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
                 {/* 1. Escolha dos itens */}
                 <Card className="xl:col-span-4 flex flex-col">
-                    <CardHeader title="1. Escolha os itens" subtitle={`${sourceCount} disponível(is)`} actions={<Button size="sm" variant="outline" icon={<IconPlus className="h-4 w-4" />} onClick={addAll} disabled={!sourceCount}>Todos</Button>} />
+                    <CardHeader title="1. Escolha os itens" subtitle={sourceCount === 1 ? '1 disponível' : `${sourceCount} disponíveis`} actions={<Button size="sm" variant="outline" icon={<IconPlus className="h-4 w-4" />} onClick={addAll} disabled={!sourceCount}>Todos</Button>} />
                     <div className="space-y-2 p-4 pb-2">
                         <Input placeholder={mode === 'plate' ? 'Buscar categoria...' : mode === 'storage' ? 'Buscar armário ou prateleira...' : mode === 'patrimony' ? 'Buscar por etiqueta, nome ou local...' : 'Buscar produto...'} value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
                         {(mode === 'shelf' || mode === 'product') && (
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2 gap-2">
                                 <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoria">
                                     <option value="all">Todas as categorias</option>
                                     {[...categories].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -314,7 +315,7 @@ const Labels: React.FC = () => {
                         {mode === 'product' && (
                             <Select value={orderId} onChange={(e) => loadOrder(e.target.value)} aria-label="Carregar pedido">
                                 <option value="">Carregar itens de um pedido autorizado...</option>
-                                {recentOrders.map((o) => <option key={o.id} value={o.id}>#{shortId(o.id)} · {o.sectorId?.name} · {new Date(o.authorizedAt || o.createdAt).toLocaleDateString('pt-BR')}</option>)}
+                                {recentOrders.map((o) => <option key={o.id} value={o.id}>{orderNo(o)} · {o.sectorId?.name} · {new Date(o.authorizedAt || o.createdAt).toLocaleDateString('pt-BR')}</option>)}
                             </Select>
                         )}
                     </div>
@@ -360,7 +361,7 @@ const Labels: React.FC = () => {
 
                 {/* 2. Selecionados + opções */}
                 <Card className="xl:col-span-3 flex flex-col">
-                    <CardHeader title="2. Ajuste" subtitle={`${picked.length} item(ns) · ${labels.length} etiqueta(s)`} actions={picked.length ? <Button size="sm" variant="ghost" onClick={() => setPicked([])}>Limpar</Button> : undefined} />
+                    <CardHeader title="2. Ajuste" subtitle={`${plural(picked.length, 'item', 'itens')} · ${plural(labels.length, 'etiqueta', 'etiquetas')}`} actions={picked.length ? <Button size="sm" variant="ghost" onClick={() => setPicked([])}>Limpar</Button> : undefined} />
                     <div className="space-y-4 p-4">
                         <Select label="Formato do papel" value={formatId} onChange={(e) => { setFormatId(e.target.value); setStartAt(1); }}>
                             {LABEL_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -423,7 +424,7 @@ const Labels: React.FC = () => {
                                         <li key={it.id} className="space-y-1.5 px-4 py-2.5">
                                             <div className="flex items-start gap-2">
                                                 <span className="flex-1 min-w-0 text-sm font-medium text-gray-800 break-words">{nameOf(it.id)}</span>
-                                                <button onClick={() => toggle(it.id)} className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover"><IconTrash className="h-4 w-4" /></button>
+                                                <button onClick={() => toggle(it.id)} className="inline-flex h-8 w-8 items-center justify-center rounded text-gray-500 hover:bg-red-50 hover:text-red-600" aria-label={`Remover ${nameOf(it.id)}`}><IconTrash className="h-4 w-4" /></button>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
                                                 <label className="flex items-center gap-1">Cópias
@@ -449,7 +450,7 @@ const Labels: React.FC = () => {
 
                 {/* 3. Pré-visualização */}
                 <Card className="xl:col-span-5 flex flex-col">
-                    <CardHeader title="3. Pré-visualização" subtitle={labels.length ? `${labels.length} etiqueta(s) em ${result.pages} folha(s)${result.pages > 3 ? ' · mostrando as 3 primeiras' : ''}` : 'Tamanho real proporcional'}
+                    <CardHeader title="3. Pré-visualização" subtitle={labels.length ? `${plural(labels.length, 'etiqueta', 'etiquetas')} em ${plural(result.pages, 'folha', 'folhas')}${result.pages > 3 ? ' · mostrando as 3 primeiras' : ''}` : 'Tamanho real proporcional'}
                         actions={<Button size="sm" icon={<IconPrint className="h-4 w-4" />} onClick={print} disabled={!labels.length}>Imprimir</Button>} />
                     {awaitingMark.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900" role="status" data-testid="marcar-impressas">

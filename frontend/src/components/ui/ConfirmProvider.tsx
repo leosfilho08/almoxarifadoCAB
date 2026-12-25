@@ -11,6 +11,9 @@ interface ConfirmOptions {
     /** Texto do botão que confirma (padrão: "Confirmar") */
     confirmLabel?: string;
     cancelLabel?: string;
+    /** Nomes alternativos dos rótulos dos botões */
+    confirmText?: string;
+    cancelText?: string;
     /** Deixa o botão de confirmar vermelho, para ações destrutivas (padrão: true) */
     danger?: boolean;
 }
@@ -45,8 +48,8 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ child
             {children}
             <Modal isOpen={!!opts} onClose={() => responder(false)} size="sm" title={opts?.title || 'Confirmar ação'}
                 footer={<div className="flex justify-end gap-2">
-                    <Button variant="secondary" onClick={() => responder(false)}>{opts?.cancelLabel || 'Cancelar'}</Button>
-                    <Button variant={opts?.danger === false ? 'primary' : 'danger'} onClick={() => responder(true)} autoFocus>{opts?.confirmLabel || 'Confirmar'}</Button>
+                    <Button variant="secondary" onClick={() => responder(false)}>{opts?.cancelLabel || opts?.cancelText || 'Cancelar'}</Button>
+                    <Button variant={opts?.danger === false ? 'primary' : 'danger'} onClick={() => responder(true)} autoFocus>{opts?.confirmLabel || opts?.confirmText || 'Confirmar'}</Button>
                 </div>}>
                 <div className="flex gap-3">
                     <IconAlert className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" />

@@ -67,6 +67,7 @@ api.use('/reports', require('./routes/reportRoutes'));
 api.use('/stock-counts', require('./routes/stockCountRoutes'));
 api.use('/conference-lists', require('./routes/conferenceListRoutes'));
 api.use('/notifications', require('./routes/notificationRoutes'));
+api.use('/settings', require('./routes/settingsRoutes'));
 api.use((req, res) => res.status(404).json({ message: `Rota da API não encontrada: ${req.method} ${req.originalUrl}` }));
 
 app.use('/api', api);

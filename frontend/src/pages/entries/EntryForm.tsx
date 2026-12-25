@@ -365,7 +365,7 @@ export const ProductEntryForm: React.FC<{
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if ((!rapida && (!invoiceNumber || !supplierId)) || !issueDate || items.length === 0) {
-            alert(rapida ? 'Informe a data e adicione pelo menos um item.' : 'Preencha todos os campos obrigatórios e adicione pelo menos um item.');
+            toast.error(rapida ? 'Informe a data e adicione pelo menos um item.' : 'Preencha todos os campos obrigatórios e adicione pelo menos um item.');
             return;
         }
         const itensFinais = rapida ? items.map((i: any) => ({ ...i, destino: 'consumo' })) : items;
@@ -749,13 +749,13 @@ export const ProductEntryForm: React.FC<{
                                     <span className="text-xl font-extrabold text-gray-800 tracking-tight">
                                         {subtotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                                     </span>
-                                    <span className="text-xs text-gray-400 mt-1">{items.length} produto(s) adicionado(s)</span>
+                                    <span className="text-xs text-gray-600 mt-1">{items.length === 1 ? '1 produto' : `${items.length} produtos`}</span>
                                 </div>
                                 {/* Desconto */}
                                 <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col shadow-sm group hover:border-amber-300 transition-colors">
                                     <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-600 mb-2 ml-1">Desconto / Ajuste</span>
                                     <div className="relative group">
-                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400 text-xs font-bold">R$</div>
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-600 text-xs font-bold">R$</div>
                                         <input
                                             type="number"
                                             min="0"

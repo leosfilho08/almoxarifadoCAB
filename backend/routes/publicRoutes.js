@@ -232,7 +232,7 @@ router.get('/stock', async (req, res, next) => {
         const locais = new Map((await StorageLocation.find({}).select('name').lean()).map((l) => [String(l._id), l.name]));
         const items = itens.map((p) => {
             const livre = disponivel(p) / (perPack(p) || 1);        // em embalagens, como a tela de Produtos
-            const status = livre <= 0 ? 'out' : livre <= (p.reorderPoint ?? geral - 1) ? 'low' : 'ok';
+            const status = livre <= 0 ? 'out' : livre <= (p.reorderPoint ?? geral) ? 'low' : 'ok';
             return {
                 id: String(p._id), name: p.name, description: p.description, details: p.details || '', aliases: p.aliases || [],
                 categoryId: p.category?._id ? String(p.category._id) : '', categoryName: p.category?.name || 'Sem categoria',

@@ -35,7 +35,7 @@ const ORDER_POPULATE = [
 
 const recibo = (order) => ({
     id: String(order._id),
-    protocol: String(order._id).slice(-6).toUpperCase(),
+    protocol: order.number ? String(order.number) : String(order._id).slice(-6).toUpperCase(),
     sectorName: order.sectorId?.name || '-',
     requesterName: order.createdBy?.name || order.requesterName || '-',
     authorizedAt: order.authorizedAt,
@@ -73,7 +73,7 @@ exports.markDelivered = async (req, res, next) => {
             order.deliveredBy = req.user.id;
         }
         await order.save({ validateBeforeSave: false });
-        registrarAuditoria(req, { acao: 'entregar', entidade: 'pedido', entidadeId: order._id, descricao: `Entregou o pedido #${String(order._id).slice(-6).toUpperCase()} (baixa no estoque)` });
+        registrarAuditoria(req, { acao: 'entregar', entidade: 'pedido', entidadeId: order._id, descricao: `Entregou o pedido #${order.number || String(order._id).slice(-6).toUpperCase()} (baixa no estoque)` });
 
         const populado = await Order.findById(order._id).populate(ORDER_POPULATE).lean();
         res.json({ order: toClient(populado), receiptToken: order.receiptToken, receiptPath: `/receber/${order.receiptToken}` });

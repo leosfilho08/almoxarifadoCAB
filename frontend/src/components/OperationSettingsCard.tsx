@@ -1,3 +1,4 @@
+import { useData } from '../context/DataContext';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Card, CardHeader } from './ui/Card';
@@ -13,6 +14,7 @@ export const OperationSettingsCard: React.FC = () => {
     const [limite, setLimite] = useState('20');
     const [origem, setOrigem] = useState('');
     const [salvando, setSalvando] = useState(false);
+    const { updateSettings } = useData();
 
     const aplicar = (r: AppSettings) => { setS(r); setDias(r.retiradaDias); setLimite(String(r.estoqueBaixoGeral)); setOrigem(r.origemCompras || ''); atualizarRetiradaEmCache(r.retiradaDias); };
     useEffect(() => { getAppSettings().then(aplicar).catch(() => setS(null)); }, []);
@@ -20,7 +22,13 @@ export const OperationSettingsCard: React.FC = () => {
 
     const salvar = async (parcial: Partial<AppSettings>) => {
         setSalvando(true);
-        try { aplicar(await saveAppSettings(parcial)); toast.success('Configuração salva.'); }
+        try {
+            const r = await saveAppSettings(parcial);
+            aplicar(r);
+            // o resto da tela (Início, Produtos) passa a usar o novo limite na hora
+            if ('estoqueBaixoGeral' in parcial) await updateSettings({ lowStockDefault: r.estoqueBaixoGeral });
+            toast.success('Configuração salva.');
+        }
         catch (e: any) { toast.error(e.message); } finally { setSalvando(false); }
     };
     const alterna = (d: number) => setDias((atual) => (atual.includes(d) ? atual.filter((x) => x !== d) : [...atual, d].sort()));
@@ -45,7 +53,7 @@ export const OperationSettingsCard: React.FC = () => {
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <Input containerClassName="sm:w-64" label={'"Pouco estoque" quando restar até (unid.)'} type="number" min="1" max="9999" value={limite}
                         onChange={(e) => setLimite(e.target.value)} hint={'Vale para produtos sem ponto de reposição próprio. Aparece como "Pouco" na consulta pública.'} />
-                    <Button variant="outline" loading={salvando} onClick={() => salvar({ estoqueBaixoGeral: Number(limite) || 20 })}>Salvar</Button>
+                    <Button variant="outline" loading={salvando} onClick={() => salvar({ estoqueBaixoGeral: limite.trim() === '' ? 20 : Math.max(0, Number(limite) || 0) })}>Salvar</Button>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

@@ -1,9 +1,12 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import Layout from '../components/Layout';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { Spinner } from '../components/ui/Common';
+import { Spinner, EmptyState } from '../components/ui/Common';
+import { Button } from '../components/ui/Button';
 import type { OrderItem } from '../types';
 import { useRoute } from '../lib/router';
+import { useData } from '../context/DataContext';
+import type { CollectionKey } from '../hooks/useData';
 
 // Cada tela é carregada sob demanda (primeiro acesso mais rápido)
 const Home = lazy(() => import('./Home'));
@@ -39,11 +42,35 @@ const ProductValidity = lazy(() => import('./ProductValidity'));
 const PatrimonyInventory = lazy(() => import('./PatrimonyInventory'));
 
 const VIEW_KEY = 'gap-view';
+
+// Coleções que cada tela precisa além das essenciais (estas chegam em segundo plano depois do login)
+const PATRIMONIO: CollectionKey[] = ['patrimonies', 'patrimonySectors', 'patrimonyLocations', 'patrimonyResponsibles'];
+const VIEW_DEPS: Record<string, CollectionKey[]> = {
+    products: ['productEntries', 'suppliers'],
+    entries: ['productEntries', 'suppliers'],
+    suppliers: ['suppliers'],
+    users: ['users'],
+    labels: PATRIMONIO,
+    reports: ['productEntries', 'suppliers', ...PATRIMONIO],
+    patrimony: PATRIMONIO,
+    'patrimony-fichas': PATRIMONIO,
+    'patrimony-sectors': PATRIMONIO,
+    'patrimony-locations': PATRIMONIO,
+    'patrimony-responsibles': PATRIMONIO,
+    'patrimony-movements': [...PATRIMONIO, 'patrimonyMovements'],
+};
+// Telas que precisam do histórico completo de pedidos (o login traz só os recentes)
+const FULL_ORDER_HISTORY = new Set(['entries']);
 const CART_KEY = 'gap-cart';
 
 const Dashboard: React.FC = () => {
     // A tela atual vem da URL: cada uma tem endereço próprio e o botão Voltar funciona
     const [activeView, setActiveView] = useRoute(sessionStorage.getItem(VIEW_KEY) || 'home');
+    const { isReady, ordersComplete, loadAllOrders } = useData();
+    const needsAllOrders = FULL_ORDER_HISTORY.has(activeView);
+    const [historyFailed, setHistoryFailed] = useState(false);
+    const loadHistory = useCallback(() => { setHistoryFailed(false); loadAllOrders().then((ok) => setHistoryFailed(!ok)); }, [loadAllOrders]);
+    useEffect(() => { if (needsAllOrders && !ordersComplete) loadHistory(); }, [needsAllOrders, ordersComplete, loadHistory]);
     // Carrinho do "Novo pedido" persiste ao trocar de tela ou recarregar a página
     const [newOrderCart, setNewOrderCart] = useState<OrderItem[]>(() => {
         try { return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
@@ -101,7 +128,12 @@ const Dashboard: React.FC = () => {
     return (
         <Layout activeView={activeView} setActiveView={setActiveView}>
             <Suspense fallback={<Spinner label="Carregando tela..." className="py-24" />}>
-                <ErrorBoundary resetKey={activeView}><div key={activeView} className="animate-fade-in">{renderView()}</div></ErrorBoundary>
+                {needsAllOrders && !ordersComplete && historyFailed
+                    ? <EmptyState className="py-24" title="Não foi possível carregar o histórico de pedidos" description="Verifique a conexão com o servidor e tente de novo."
+                        action={<Button onClick={loadHistory}>Tentar novamente</Button>} />
+                    : isReady(VIEW_DEPS[activeView] || []) && (!needsAllOrders || ordersComplete)
+                        ? <ErrorBoundary resetKey={activeView}><div key={activeView} className="animate-fade-in">{renderView()}</div></ErrorBoundary>
+                        : <Spinner label="Carregando dados desta tela..." className="py-24" />}
             </Suspense>
         </Layout>
     );

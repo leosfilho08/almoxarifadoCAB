@@ -4,7 +4,7 @@ import { Badge } from '../components/ui/Badge';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { PageHeader, EmptyState, StatCard, Segmented, useDebounced } from '../components/ui/Common';
 import { IconBuilding, IconPlus, IconDownload, IconUpload, IconSearch, IconEdit, IconTrash, IconRefresh, IconFile } from '../components/ui/Icons';
-import { brl, dateBR, normalize, refId, refName, todayISO } from '../lib/format';
+import { brl, dateBR, normalize, refId, refName, todayISO, plural } from '../lib/format';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { SearchSelect } from '../components/ui/SearchSelect';
 import { useData } from '../context/DataContext';
@@ -262,6 +262,7 @@ const Patrimonies: React.FC = () => {
     const clearFilters = () => { setSearch(''); setSector('all'); setLocation('all'); setStatus('all'); setClassification('all'); setWarranty('all'); };
     const hasFilters = search || sector !== 'all' || location !== 'all' || status !== 'all' || classification !== 'all' || warranty !== 'all';
 
+    // Ações em ícones neutros (o vermelho fica só na confirmação), com nome acessível e área de toque de 40px
     const actions = (p: Patrimony) => (
         <div className="flex items-center justify-end gap-1">
             <Button size="sm" variant="ghost" title="Ficha: foto, histórico e manutenção" onClick={() => setFicha(p)}>Ficha</Button>
@@ -271,6 +272,11 @@ const Patrimonies: React.FC = () => {
             {isAdmin && <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50" title="Excluir" onClick={() => setDeleting(p)}><IconTrash className="h-4 w-4" /></Button>}
         </div>
     );
+    // "Sala 03 / Sala 03": o local só aparece quando é diferente do setor
+    const localDiferente = (p: Patrimony) => {
+        const loc = refName(p.location, '');
+        return loc && loc.trim().toLowerCase() !== refName(p.sector, '').trim().toLowerCase() ? loc : '';
+    };
 
     return (
         <div className="space-y-5">
@@ -283,14 +289,14 @@ const Patrimonies: React.FC = () => {
                 </>} />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard title="Bens (filtro atual)" value={totals.items.toLocaleString('pt-BR')} description={`${filtered.length} registro(s)`} icon={<IconBuilding />} tone="indigo" />
+                <StatCard title="Bens (filtro atual)" value={totals.items.toLocaleString('pt-BR')} description={plural(filtered.length, 'registro', 'registros')} icon={<IconBuilding />} tone="indigo" />
                 <StatCard title="Valor do inventário" value={brl(totals.value)} description="Soma dos valores de aquisição" icon={<IconFile />} tone="emerald" />
                 <StatCard title="Setores / locais" value={`${patrimonySectors.length} / ${patrimonyLocations.length}`} description="Cadastrados" icon={<IconBuilding />} tone="amber" />
             </div>
 
             <Card className="p-4 space-y-3">
                 <div className="flex flex-col lg:flex-row gap-3">
-                    <Input containerClassName="flex-1" placeholder="Buscar por etiqueta, nome, descrição, local ou NF..." value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
+                    <Input containerClassName="flex-1" placeholder="Buscar por etiqueta, nome, descrição, local ou NF..." aria-label="Buscar bem" value={search} onChange={(e) => setSearch(e.target.value)} icon={<IconSearch />} />
                     <Segmented value={view} onChange={setView} options={[{ value: 'table', label: 'Tabela' }, { value: 'cards', label: 'Cartões' }]} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -319,7 +325,7 @@ const Patrimonies: React.FC = () => {
                                     <tr key={p.id}>
                                         <td className="whitespace-nowrap"><button type="button" onClick={() => setFicha(p)} className="flex items-center gap-2 text-left" title="Abrir a ficha do bem">{p.photo?.thumbUrl ? <img src={p.photo.thumbUrl} alt="" className="h-9 w-9 rounded-lg object-cover" loading="lazy" /> : null}<span className="font-mono font-bold text-gray-900 hover:underline">{p.tagNumber}</span></button></td>
                                         <td className="max-w-[320px]"><p className="font-medium text-gray-900 truncate" title={p.description}>{p.name}</p><p className="text-xs text-gray-500">NF {p.invoiceNumber || '-'} · {dateBR(p.acquisitionDate, { timeZone: 'UTC' })}{p.quantity > 1 ? ` · ${p.quantity} un.` : ''}{seloGarantia(p)}</p></td>
-                                        <td><p className="text-gray-800">{refName(p.sector)}</p><p className="text-xs text-gray-500">{refName(p.location, 'Sem local')}</p></td>
+                                        <td><p className="text-gray-800">{refName(p.sector)}</p>{localDiferente(p) && <p className="text-xs text-gray-600">{localDiferente(p)}</p>}</td>
                                         <td className="text-xs"><CategoryBadge bem={p} /></td>
                                         <td><Badge variant={statusVariant(p.status) as any}>{p.status}</Badge></td>
                                         <td className="text-right whitespace-nowrap">{brl((Number(p.value) || 0) * (p.quantity || 1))}</td>
@@ -338,14 +344,14 @@ const Patrimonies: React.FC = () => {
                             <Card key={p.id} className="p-5 flex flex-col gap-3">
                                 <div className="flex items-start justify-between gap-2">
                                     <Badge variant={statusVariant(p.status) as any}>{p.status}</Badge>
-                                    <span className="font-mono text-xs font-bold text-gray-500">#{p.tagNumber}</span>
+                                    <span className="font-mono text-xs font-bold text-gray-600">#{p.tagNumber}</span>
                                 </div>
                                 <div><h3 className="font-bold text-gray-900 line-clamp-2">{p.name}</h3><div className="mt-1"><CategoryBadge bem={p} /></div></div>
                                 <div className="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 text-sm">
-                                    <div><p className="text-[10px] font-bold uppercase text-gray-400">Setor</p><p className="truncate text-gray-800">{refName(p.sector)}</p></div>
-                                    <div><p className="text-[10px] font-bold uppercase text-gray-400">Local</p><p className="truncate text-gray-800">{refName(p.location)}</p></div>
-                                    <div><p className="text-[10px] font-bold uppercase text-gray-400">NF</p><p className="text-gray-800">{p.invoiceNumber || '-'}</p></div>
-                                    <div><p className="text-[10px] font-bold uppercase text-gray-400">Valor</p><p className="font-bold text-gray-900">{brl((Number(p.value) || 0) * (p.quantity || 1))}</p></div>
+                                    <div><p className="text-[10px] font-bold uppercase text-gray-600">Setor</p><p className="truncate text-gray-800">{refName(p.sector)}</p></div>
+                                    <div><p className="text-[10px] font-bold uppercase text-gray-600">Local</p><p className="truncate text-gray-800">{refName(p.location)}</p></div>
+                                    <div><p className="text-[10px] font-bold uppercase text-gray-600">NF</p><p className="text-gray-800">{p.invoiceNumber || '-'}</p></div>
+                                    <div><p className="text-[10px] font-bold uppercase text-gray-600">Valor</p><p className="font-bold text-gray-900">{brl((Number(p.value) || 0) * (p.quantity || 1))}</p></div>
                                 </div>
                                 <div className="mt-auto border-t border-gray-100 pt-2">{actions(p)}</div>
                             </Card>
@@ -378,7 +384,7 @@ const Patrimonies: React.FC = () => {
             <Modal isOpen={!!deleting} onClose={() => setDeleting(null)} size="sm" title="Excluir bem?"
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleting(null)}>Cancelar</Button>
                     <Button variant="danger" onClick={async () => { if (deleting) { await deletePatrimony(deleting.id); toast.success('Bem excluído.'); setDeleting(null); } }}>Excluir</Button></div>}>
-                <p className="text-sm text-gray-600">O bem <b>#{deleting?.tagNumber} — {deleting?.name}</b> será removido definitivamente. Para bens descartados prefira <b>Dar baixa</b>, que mantém o histórico.</p>
+                <p className="text-sm text-gray-700">O bem <b>#{deleting?.tagNumber} — {deleting?.name}</b> será removido definitivamente. Para bens descartados prefira <b>Dar baixa</b>, que mantém o histórico.</p>
             </Modal>
         </div>
     );

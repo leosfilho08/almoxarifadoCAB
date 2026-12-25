@@ -11,7 +11,8 @@ import { Textarea } from '../components/ui/Input';
 import { EmptyState, PageHeader } from '../components/ui/Common';
 import { IconCart, IconCheck } from '../components/ui/Icons';
 import { ProductPicker, CartLine } from '../components/orders/ProductPicker';
-import { shortId, dateTimeBR } from '../lib/format';
+import { dateTimeBR, plural } from '../lib/format';
+import { orderNo } from '../lib/orders';
 
 interface NewOrderProps {
     setActiveView: (view: string) => void;
@@ -31,6 +32,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
     const [target, setTarget] = useState<'new' | string>('new');
     const [submitting, setSubmitting] = useState(false);
     const [mobileCart, setMobileCart] = useState(false);
+
 
     // Lembra o último setor usado pelo operador
     useEffect(() => {
@@ -68,7 +70,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
                 toast.success('Pedido enviado! Aguarde a autorização do almoxarifado.');
             } else {
                 await addOrderItems(target, items);
-                toast.success(`Itens adicionados ao pedido #${shortId(target)}.`);
+                toast.success(`Itens adicionados ao pedido ${orderNo(targetOrder)}.`);
             }
             setCart([]);
             setComments('');
@@ -86,12 +88,12 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
     const summary = (
         <Card className="lg:sticky lg:top-24">
             <CardHeader title={<span className="flex items-center gap-2"><IconCart className="h-5 w-5 text-primary-600" /> Seu pedido</span>}
-                actions={<span className="chip bg-primary-100 text-primary-700">{items.length} {items.length === 1 ? 'item' : 'itens'}</span>} />
+                actions={<span className="chip bg-primary-100 text-primary-700">{plural(items.length, 'item', 'itens')}</span>} />
             <div className="p-5 space-y-4">
                 {myPending.length > 0 && (
                     <Select label="Enviar como" value={target} onChange={(e) => setTarget(e.target.value)}>
                         <option value="new">Novo pedido</option>
-                        {myPending.map((o) => <option key={o.id} value={o.id}>Adicionar ao pedido pendente #{shortId(o.id)} ({o.sectorId?.name})</option>)}
+                        {myPending.map((o) => <option key={o.id} value={o.id}>Adicionar ao pedido pendente {orderNo(o)} ({o.sectorId?.name})</option>)}
                     </Select>
                 )}
                 {target === 'new' ? (
@@ -101,7 +103,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
                     </Select>
                 ) : targetOrder && (
                     <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
-                        Os itens serão somados ao pedido <b>#{shortId(targetOrder.id)}</b> de {dateTimeBR(targetOrder.createdAt)} (setor {targetOrder.sectorId?.name}). Se o produto já estiver no pedido, a quantidade é somada.
+                        Os itens serão somados ao pedido <b>{orderNo(targetOrder)}</b> de {dateTimeBR(targetOrder.createdAt)} (setor {targetOrder.sectorId?.name}). Se o produto já estiver no pedido, a quantidade é somada.
                     </p>
                 )}
 
@@ -119,8 +121,11 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
                 <Button size="lg" className="w-full" loading={submitting} disabled={!canSubmit} icon={<IconCheck />} onClick={submit}>
                     {target === 'new' ? 'Enviar pedido' : 'Adicionar ao pedido'}
                 </Button>
-                {items.length > 0 && <button onClick={() => setCart([])} className="w-full text-center text-xs font-semibold text-gray-500 hover:text-red-600">Esvaziar carrinho</button>}
-                {!selectedSector && target === 'new' && items.length > 0 && <p className="text-center text-xs text-amber-700">Selecione o setor para enviar.</p>}
+                {/* Diz por que o botão está desabilitado, em vez de só deixá-lo apagado */}
+                {!canSubmit && <p className="text-center text-xs font-semibold text-amber-700" role="status">
+                    {!items.length ? 'Adicione pelo menos um produto para enviar.' : 'Selecione o setor de destino para enviar.'}
+                </p>}
+                {items.length > 0 && <button onClick={() => setCart([])} className="w-full py-1 text-center text-xs font-semibold text-gray-600 hover:text-red-600">Esvaziar carrinho</button>}
             </div>
         </Card>
     );
@@ -137,11 +142,11 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
 
             {/* Barra fixa no celular */}
             <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 shadow-2xl">
-                <Button size="lg" className="w-full" icon={<IconCart />} onClick={() => setMobileCart(true)}>Ver pedido ({items.length} {items.length === 1 ? 'item' : 'itens'})</Button>
+                <Button size="lg" className="w-full" icon={<IconCart />} onClick={() => setMobileCart(true)}>Ver pedido ({plural(items.length, 'item', 'itens')})</Button>
             </div>
             {mobileCart && (
                 <div className="lg:hidden fixed inset-0 z-[55] flex items-end bg-black/50" onClick={(e) => e.target === e.currentTarget && setMobileCart(false)}>
-                    <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-app p-2 animate-slide-up">
+                    <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-app p-2 animate-slide-up" role="dialog" aria-modal="true" aria-label="Seu pedido">
                         <div className="flex justify-end p-1"><Button size="sm" variant="ghost" onClick={() => setMobileCart(false)}>Fechar</Button></div>
                         {summary}
                     </div>

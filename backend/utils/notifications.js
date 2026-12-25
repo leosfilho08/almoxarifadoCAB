@@ -26,7 +26,7 @@ const listarNotificacoes = async (user) => {
             createdBy: user.id,
             status: { $in: ['Autorizado', 'Negado'] },
             $or: [{ authorizedAt: { $gte: desde } }, { deniedAt: { $gte: desde } }],
-        }).select('status authorizedAt deniedAt denialReason sectorId').populate('sectorId', 'name').sort({ createdAt: -1 }).limit(20).lean();
+        }).select('number status authorizedAt deniedAt denialReason sectorId').populate('sectorId', 'name').sort({ createdAt: -1 }).limit(20).lean();
         for (const o of meus) {
             const quando = o.status === 'Negado' ? o.deniedAt : o.authorizedAt;
             if (!quando) continue;   // pedido antigo, de antes deste campo existir
@@ -34,17 +34,17 @@ const listarNotificacoes = async (user) => {
                 id: `pedido:${o._id}:${o.status}`,
                 tipo: o.status === 'Autorizado' ? 'sucesso' : 'aviso',
                 titulo: o.status === 'Autorizado' ? 'Pedido autorizado' : o.denialReason?.startsWith('Reserva expirada') ? 'Reserva expirada' : 'Pedido negado',
-                mensagem: `Pedido #${String(o._id).slice(-6).toUpperCase()}${o.sectorId?.name ? ` (${o.sectorId.name})` : ''} foi ${o.status.toLowerCase()}.${o.denialReason ? ` ${o.denialReason}` : ''}`,
+                mensagem: `Pedido #${o.number || String(o._id).slice(-6).toUpperCase()}${o.sectorId?.name ? ` (${o.sectorId.name})` : ''} foi ${o.status.toLowerCase()}.${o.denialReason ? ` ${o.denialReason}` : ''}`,
                 quando, link: 'orders',
             });
         }
         // Cancelado por OUTRA pessoa (quem cancelou o próprio pedido não precisa ser avisado)
         const cancelados = await Order.find({ createdBy: user.id, status: 'Cancelado', cancelledAt: { $gte: desde }, cancelledBy: { $ne: user.id } })
-            .select('cancelledAt cancelReason').sort({ cancelledAt: -1 }).limit(10).lean();
+            .select('number cancelledAt cancelReason').sort({ cancelledAt: -1 }).limit(10).lean();
         for (const o of cancelados) {
             notificacoes.push({
                 id: `pedido:${o._id}:Cancelado`, tipo: 'aviso', titulo: 'Pedido cancelado',
-                mensagem: `Pedido #${String(o._id).slice(-6).toUpperCase()} foi cancelado. ${o.cancelReason || ''}`.trim(),
+                mensagem: `Pedido #${o.number || String(o._id).slice(-6).toUpperCase()} foi cancelado. ${o.cancelReason || ''}`.trim(),
                 quando: o.cancelledAt, link: 'orders',
             });
         }
@@ -54,14 +54,14 @@ const listarNotificacoes = async (user) => {
     if (can(user, PERMISSIONS.ORDER_DELIVER) || can(user, PERMISSIONS.USER_MANAGE)) {
         const limite = new Date(agora - DIAS_RESERVA_PARADA * 86400000);
         const paradas = await Order.find({ status: 'Autorizado', stockMode: 'reserva', stockReleasedAt: { $exists: false }, authorizedAt: { $lte: limite } })
-            .select('authorizedAt sectorId').populate('sectorId', 'name').sort({ authorizedAt: 1 }).limit(10).lean();
+            .select('number authorizedAt sectorId').populate('sectorId', 'name').sort({ authorizedAt: 1 }).limit(10).lean();
         for (const o of paradas) {
             const dias = Math.floor((agora - new Date(o.authorizedAt).getTime()) / 86400000);
             notificacoes.push({
                 id: `reserva:${o._id}:${dias}`,
                 tipo: dias >= 14 ? 'erro' : 'aviso',
                 titulo: 'Reserva aguardando retirada',
-                mensagem: `Pedido #${String(o._id).slice(-6).toUpperCase()}${o.sectorId?.name ? ` (${o.sectorId.name})` : ''} está reservado há ${dias} dia(s) sem ser retirado.`,
+                mensagem: `Pedido #${o.number || String(o._id).slice(-6).toUpperCase()}${o.sectorId?.name ? ` (${o.sectorId.name})` : ''} está reservado há ${dias} dia(s) sem ser retirado.`,
                 quando: o.authorizedAt, link: 'orders',
             });
         }

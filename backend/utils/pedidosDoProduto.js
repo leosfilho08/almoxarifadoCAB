@@ -7,7 +7,7 @@
  */
 const id = (v) => String(v && v._id ? v._id : v || '');
 const nome = (v) => (v && typeof v === 'object' ? (v.tradeName || v.name || v.username || '') : '');
-const protocolo = (o) => id(o._id).slice(-6).toUpperCase();
+const protocolo = (o) => (o.number ? String(o.number) : id(o._id).slice(-6).toUpperCase());
 
 /** Situação do pedido de material em uma palavra (a mais avançada que já aconteceu). */
 const situacaoMaterial = (o) => {

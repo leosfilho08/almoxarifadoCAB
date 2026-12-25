@@ -144,7 +144,7 @@ export const IndicatorsPanel: React.FC = () => {
                                                         {s.usoOrcamento}%{s.alerta === 'estourado' ? ' · estourado' : s.alerta === 'atencao' ? ' · atenção' : ''}
                                                     </span>
                                                 </div>
-                                            ) : <span className="text-xs text-gray-400">sem orçamento</span>}
+                                            ) : <span className="text-xs text-gray-600">sem orçamento</span>}
                                         </td>
                                     </tr>
                                 ))}

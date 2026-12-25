@@ -54,6 +54,7 @@ exports.stockMovement = async (req, res, next) => {
             { $project: {
                 _id: 0,
                 orderId: '$_id',
+                orderNumber: { $ifNull: ['$number', null] },
                 date: '$exitDate',
                 productId: '$items.productId',
                 productName: { $ifNull: ['$product.name', 'Produto removido'] },
@@ -121,7 +122,7 @@ exports.stockMovement = async (req, res, next) => {
             { $lookup: { from: 'sectors', localField: 'sectorId', foreignField: '_id', as: 'sector', pipeline: [{ $project: { name: 1 } }] } },
             { $unwind: { path: '$sector', preserveNullAndEmptyArrays: true } },
             { $project: {
-                _id: 0, orderId: '$_id', date: '$returns.returnedAt', productId: '$returns.items.productId',
+                _id: 0, orderId: '$_id', orderNumber: { $ifNull: ['$number', null] }, date: '$returns.returnedAt', productId: '$returns.items.productId',
                 productName: { $ifNull: ['$product.name', 'Produto removido'] }, unit: { $ifNull: ['$product.unit', 'un'] },
                 currentStock: { $ifNull: ['$product.quantity', 0] }, lastPrice: { $ifNull: ['$product.price', 0] },
                 quantity: '$returns.items.quantity', unitType: { $ifNull: ['$returns.items.unitType', 'pack'] },

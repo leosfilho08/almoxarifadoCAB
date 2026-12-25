@@ -23,6 +23,7 @@ const COLLECTIONS = {
     products: 'Produtos',
     productentries: 'Entradas de produtos (NF)',
     orders: 'Pedidos',
+    stockcounts: 'Contagens de inventário',
     patrimonysectors: 'Setores de patrimônio',
     patrimonylocations: 'Locais de patrimônio',
     patrimonyresponsibles: 'Responsáveis de patrimônio',
@@ -45,6 +46,7 @@ const COLLECTIONS = {
     entrydrafts: 'Rascunhos de nota fiscal',
     stockcounts: 'Contagens de inventário',
     depreciationrules: 'Regras de depreciação',
+    counters: 'Numeração sequencial dos pedidos',
     appsettings: 'Configurações do sistema',
     auditlogs: 'Trilha de auditoria',
 };
@@ -55,7 +57,8 @@ const RESTORE_ORDER = Object.keys(COLLECTIONS);
 // Apelidos aceitos (nomes de arquivos / chaves do backup antigo)
 const ALIASES = {
     user: 'users', usuarios: 'users',
-    stockcount: 'stockcounts', inventarios: 'stockcounts', contagens: 'stockcounts',
+    stockcount: 'stockcounts', inventarios: 'stockcounts', inventario: 'stockcounts', contagens: 'stockcounts',
+    counter: 'counters',
     auditlog: 'auditlogs', auditoria: 'auditlogs',
     category: 'categories', categorias: 'categories',
     sector: 'sectors', setores: 'sectors',
@@ -78,8 +81,9 @@ const REF_FIELDS = new Set([
     'category', 'sector', 'location', 'responsible', 'sectorId', 'createdBy', 'authorizedBy',
     'productId', 'supplierId', 'registeredByUserId', 'patrimonyId', 'originSector', 'destinationSector', 'requestedBy', 'registeredBy',
     'responsibleId', 'locationId', 'entryId', 'lentBy', 'finalizedBy', 'cancelledBy', 'closedBy', 'storageLocation', 'storageLocationId', 'byId', 'openedBy', 'startedBy', 'updatedBy',
+    'countedBy', 'deniedBy', 'deliveredBy',
 ]);
-const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'cancelledAt', 'signedAt', 'closedAt', 'lentAt', 'dueAt', 'expiryDate', 'warrantyUntil', 'serviceDate', 'nextDate', 'finalizedAt', 'deadline', 'date']);
+const DATE_FIELDS = new Set(['createdAt', 'updatedAt', 'authorizedAt', 'issueDate', 'acquisitionDate', 'itemsUpdatedAt', 'returnedAt', 'cancelledAt', 'signedAt', 'closedAt', 'lentAt', 'dueAt', 'expiryDate', 'warrantyUntil', 'serviceDate', 'nextDate', 'finalizedAt', 'deadline', 'date', 'countedAt', 'appliedAt', 'deniedAt', 'deliveredAt']);
 const HEX24 = /^[a-f0-9]{24}$/i;
 const isPlain = (v) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 

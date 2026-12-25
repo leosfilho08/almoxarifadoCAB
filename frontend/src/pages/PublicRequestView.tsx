@@ -109,7 +109,7 @@ const PublicRequestView: React.FC = () => {
                 <Topo titulo="Pedido de material" />
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
                     <p className="text-lg font-semibold text-gray-900">{erro || 'Código de setor inválido.'}</p>
-                    <p className="max-w-xs text-sm text-gray-500">Procure o almoxarifado para receber um cartaz novo.</p>
+                    <p className="max-w-xs text-sm text-gray-500">O cartaz pode ter sido trocado. Se precisar de material agora, peça pessoalmente no almoxarifado.</p>
                 </div>
             </div>
         );
@@ -123,7 +123,7 @@ const PublicRequestView: React.FC = () => {
                     <div className="w-full max-w-md space-y-4 rounded-2xl border border-gray-200 bg-white p-6 text-center">
                         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><IconCheck className="h-8 w-8" /></div>
                         <h1 className="text-2xl font-semibold text-gray-900">Pedido enviado!</h1>
-                        <p className="text-gray-600">Setor <b className="text-gray-900">{catalog.sector.name}</b> · {enviado.items} item(ns)</p>
+                        <p className="text-gray-600">Setor <b className="text-gray-900">{catalog.sector.name}</b> · {enviado.items === 1 ? '1 item' : `${enviado.items} itens`}</p>
                         <p className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
                             Protocolo <b className="font-mono text-lg text-gray-900">#{enviado.protocol}</b><br />
                             Guarde este número. O almoxarifado avisa quando estiver liberado.

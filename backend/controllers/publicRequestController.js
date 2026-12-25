@@ -141,7 +141,7 @@ exports.createRequest = async (req, res, next) => {
 
         res.status(201).json({
             message: 'Pedido enviado! O almoxarifado vai analisar e avisar quando estiver liberado.',
-            protocol: String(pedido._id).slice(-6).toUpperCase(),
+            protocol: pedido.number ? String(pedido.number) : String(pedido._id).slice(-6).toUpperCase(),
             sector: setor.name,
             items: itens.length,
         });

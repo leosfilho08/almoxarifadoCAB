@@ -14,6 +14,7 @@ import { FiscalSettingsCard } from '../components/FiscalSettingsCard';
 import { ThemeSelector } from '../components/ThemeToggle';
 import { IconSettings, IconDownload, IconUpload, IconRefresh, IconFile, IconBuilding, IconCheck, IconAlert } from '../components/ui/Icons';
 import { getDbStatus, checkBackup, BackupCheck } from '../lib/api';
+import { plural } from '../lib/format';
 
 type Status = Awaited<ReturnType<typeof getDbStatus>>;
 
@@ -85,10 +86,12 @@ const Settings: React.FC = () => {
             <EmailReportCard />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card>
-                    <CardHeader title="Aparência" subtitle="Tema claro, escuro ou seguindo o Windows/celular" />
-                    <div className="p-5"><ThemeSelector /></div>
-                </Card>
+                <div className="space-y-6">
+                    <Card>
+                        <CardHeader title="Aparência" subtitle="Tema claro, escuro ou seguindo o Windows/celular" />
+                        <div className="p-5"><ThemeSelector /></div>
+                    </Card>
+                </div>
 
                 <Card className="lg:col-span-2">
                     <CardHeader title="Banco de dados" subtitle={status ? `Banco "${status.database}" em ${status.host}` : 'Carregando...'}
@@ -96,7 +99,7 @@ const Settings: React.FC = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-5">
                         {status?.counts?.map((c) => (
                             <div key={c.collection} className="rounded-xl border border-gray-200 px-3 py-2">
-                                <p className="truncate text-[11px] font-semibold text-gray-500" title={c.collection}>{c.label}</p>
+                                <p className="truncate text-[11px] font-semibold text-gray-600" title={c.collection}>{c.label}</p>
                                 <p className="text-lg font-black text-gray-900">{c.count.toLocaleString('pt-BR')}</p>
                             </div>
                         ))}
@@ -108,7 +111,7 @@ const Settings: React.FC = () => {
                 <CardHeader title="Fazer backup agora" subtitle="Baixa um arquivo único com TODAS as coleções (inclusive patrimônio), no mesmo formato do MongoDB Compass." />
                 <div className="p-5 flex flex-wrap items-center gap-3">
                     <Button icon={<IconDownload className="h-4 w-4" />} loading={exporting} onClick={async () => { setExporting(true); await exportData(); setExporting(false); }}>Baixar backup completo (.json)</Button>
-                    <p className="text-xs text-gray-500">Dica: no servidor também é possível rodar <code className="rounded bg-gray-100 px-1">npm run backup</code> (gera uma pasta com um arquivo por coleção).</p>
+                    <p className="text-xs text-gray-500">Dica: no servidor também é possível rodar <code className="rounded bg-gray-100 px-1 text-gray-800">npm run backup</code> (gera uma pasta com um arquivo por coleção).</p>
                 </div>
             </Card>
 
@@ -127,7 +130,7 @@ const Settings: React.FC = () => {
 
                     {files.length > 0 && (
                         <div className="rounded-xl border border-gray-200 p-3">
-                            <p className="mb-2 text-sm font-semibold text-gray-800">{files.length} arquivo(s) selecionado(s):</p>
+                            <p className="mb-2 text-sm font-semibold text-gray-800">{plural(files.length, 'arquivo selecionado', 'arquivos selecionados')}:</p>
                             <ul className="flex flex-wrap gap-2">{files.map((f) => <li key={f.name} className="chip bg-gray-100 text-gray-700 normal-case tracking-normal"><IconFile className="h-3.5 w-3.5" />{f.name} · {(f.size / 1024).toFixed(0)} KB</li>)}</ul>
                         </div>
                     )}
@@ -198,7 +201,7 @@ const Settings: React.FC = () => {
                 footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirm(false)}>Cancelar</Button>
                     <Button variant={mode === 'replace' ? 'danger' : 'primary'} disabled={mode === 'replace' && confirmText.trim().toUpperCase() !== 'SUBSTITUIR'} onClick={doRestore}>Confirmar</Button></div>}>
                 <div className="space-y-3 text-sm text-gray-700">
-                    <p>Restaurar <b>{files.length} arquivo(s)</b> no modo <b>{mode === 'merge' ? 'mesclar' : 'substituir'}</b>.</p>
+                    <p>Restaurar <b>{plural(files.length, 'arquivo', 'arquivos')}</b> no modo <b>{mode === 'merge' ? 'mesclar' : 'substituir'}</b>.</p>
                     <p className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800"><IconAlert className="h-5 w-5 shrink-0" />Faça antes um backup do estado atual (botão "Baixar backup completo").</p>
                     {mode === 'replace' && <>
                         <p>Para confirmar, digite <b>SUBSTITUIR</b>:</p>

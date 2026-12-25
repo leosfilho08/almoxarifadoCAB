@@ -45,7 +45,7 @@ const AuditLog: React.FC = () => {
                                 <tbody>
                                     {pg.pageItems.map((l) => (
                                         <tr key={l.id}>
-                                            <td className="whitespace-nowrap text-sm">{dateTimeBR(l.quando)}<p className="text-[11px] text-gray-400">{l.ip}</p></td>
+                                            <td className="whitespace-nowrap text-sm">{dateTimeBR(l.quando)}<p className="text-[11px] text-gray-600">{l.ip}</p></td>
                                             <td className="text-sm font-medium">{l.usuarioNome || '—'}</td>
                                             <td><Badge variant={COR[l.acao] || 'secondary'}>{l.acao.replace('_', ' ')}</Badge></td>
                                             <td className="text-sm">{l.descricao}</td>

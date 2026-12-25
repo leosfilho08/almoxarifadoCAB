@@ -37,7 +37,7 @@ const gravarConfiguracoes = async (novas) => {
     if ('solicitanteMovimentaDireto' in novas) aceitas.solicitanteMovimentaDireto = !!novas.solicitanteMovimentaDireto;
     if ('estoqueBaixoGeral' in novas) {
         const n = Math.floor(Number(novas.estoqueBaixoGeral));
-        if (isNaN(n) || n < 1 || n > 9999) throw Object.assign(new Error('Estoque baixo: use um número de 1 a 9999.'), { statusCode: 400 });
+        if (isNaN(n) || n < 0 || n > 9999) throw Object.assign(new Error('Estoque baixo: use um número de 0 a 9999.'), { statusCode: 400 });
         aceitas.estoqueBaixoGeral = n;
     }
     if ('origemCompras' in novas) {

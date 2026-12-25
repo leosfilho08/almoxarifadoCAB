@@ -52,7 +52,7 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                 <Input placeholder="Buscar pelo nome, apelido ou descrição (ex.: pano de chão)..." value={term} onChange={(e) => setTerm(e.target.value)} icon={<IconSearch />} autoFocus={!compact} />
                 <div className="flex gap-2 overflow-x-auto pb-1">
                     {[{ id: 'all', name: 'Todas' }, ...usedCategories].map((c) => (
-                        <button key={c.id} onClick={() => setCategory(c.id)}
+                        <button key={c.id} onClick={() => setCategory(c.id)} aria-pressed={category === c.id}
                             className={cn('whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
                                 category === c.id ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary-300')}>
                             {c.name}
@@ -61,7 +61,8 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                 </div>
             </div>
 
-            <div className={cn('mt-3 overflow-y-auto pr-1', compact ? 'max-h-[45vh]' : 'max-h-[62vh]')}>
+            {/* Na tela "Novo pedido" a lista cresce com a página (sem rolagem dentro de rolagem); no modal fica limitada */}
+            <div className={cn('mt-3', compact && 'max-h-[45vh] overflow-y-auto pr-1')} tabIndex={compact ? 0 : undefined} aria-label={compact ? 'Lista de produtos' : undefined}>
                 {list.length === 0 ? (
                     <EmptyState title="Nenhum produto encontrado" description="Tente outro termo de busca ou categoria." />
                 ) : (
@@ -79,19 +80,19 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                                         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
                                             {p.photo?.thumbUrl
                                                 ? <img src={p.photo.thumbUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
-                                                : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-300">sem foto</div>}
+                                                : <div className="flex h-full w-full items-center justify-center text-[9px] font-semibold uppercase text-gray-600" aria-hidden="true">sem foto</div>}
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-gray-900 leading-tight">{p.name}</p>
                                             <ProductInfo name={p.name} description={p.description} details={p.details} aliases={p.aliases} achouPor={apelidoEncontrado(p, q)} />
                                         </div>
-                                        <span className="chip shrink-0 bg-gray-100 text-gray-600 normal-case tracking-normal" title="Disponível em estoque">{describeStock(p)}</span>
+                                        <span className="chip shrink-0 bg-gray-100 text-gray-700 normal-case tracking-normal" title="Disponível em estoque"><span className="sr-only">Disponível: </span>{describeStock(p)}</span>
                                     </div>
                                     <div className="mt-3 flex flex-wrap items-center gap-2">
                                         {frac && (
                                             <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold">
                                                 {(['pack', 'fraction'] as UnitType[]).map((u) => (
-                                                    <button key={u} disabled={available(p, u) <= 0} onClick={() => setUnits({ ...units, [p.id]: u })}
+                                                    <button key={u} disabled={available(p, u) <= 0} onClick={() => setUnits({ ...units, [p.id]: u })} aria-pressed={unitType === u}
                                                         className={cn('rounded-md px-2.5 py-1 disabled:opacity-40', unitType === u ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-600')}>
                                                         {unitLabel(p, u)}
                                                     </button>
@@ -99,12 +100,12 @@ export const ProductPicker: React.FC<Props> = ({ products, categories, selected,
                                             </div>
                                         )}
                                         <div className="inline-flex items-center rounded-lg border border-gray-200">
-                                            <button className="h-8 w-8 text-lg font-bold text-gray-600 hover:bg-gray-100 rounded-l-lg" onClick={() => setQtys({ ...qtys, [k]: Math.max(1, qty - 1) })} aria-label="Diminuir">−</button>
+                                            <button className="h-9 w-9 text-lg font-bold text-gray-700 hover:bg-gray-100 rounded-l-lg" onClick={() => setQtys({ ...qtys, [k]: Math.max(1, qty - 1) })} aria-label={`Diminuir quantidade de ${p.name}`}>−</button>
                                             <input type="number" min={1} max={max} value={qty} onChange={(e) => setQtys({ ...qtys, [k]: Math.max(1, Math.min(max, parseInt(e.target.value, 10) || 1)) })}
-                                                className="h-8 w-14 border-x border-gray-200 bg-white text-center text-sm font-bold text-gray-900 focus:outline-none" aria-label="Quantidade" />
-                                            <button className="h-8 w-8 text-lg font-bold text-gray-600 hover:bg-gray-100 rounded-r-lg" onClick={() => setQtys({ ...qtys, [k]: Math.min(max, qty + 1) })} aria-label="Aumentar">+</button>
+                                                className="h-9 w-14 border-x border-gray-200 bg-white text-center text-sm font-bold text-gray-900 focus:outline-none" aria-label={`Quantidade de ${p.name}`} />
+                                            <button className="h-9 w-9 text-lg font-bold text-gray-700 hover:bg-gray-100 rounded-r-lg" onClick={() => setQtys({ ...qtys, [k]: Math.min(max, qty + 1) })} aria-label={`Aumentar quantidade de ${p.name}`}>+</button>
                                         </div>
-                                        <span className="text-xs text-gray-500">{unitLabel(p, unitType)}</span>
+                                        {!frac && <span className="text-xs text-gray-600">{unitLabel(p, unitType)}</span>}
                                         <Button size="sm" className="ml-auto" variant={already ? 'secondary' : 'primary'} icon={already ? <IconCheck className="h-4 w-4" /> : <IconPlus className="h-4 w-4" />}
                                             onClick={() => { onAdd(p.id, unitType, qty); setQtys({ ...qtys, [k]: 1 }); }}>
                                             {already ? 'Somar' : 'Adicionar'}
@@ -137,12 +138,12 @@ export const CartLine: React.FC<{ product?: Product; item: PickerItem; onChange:
                 </p>
             </div>
             <div className="inline-flex items-center rounded-lg border border-gray-200">
-                <button disabled={disabled} className="h-8 w-8 font-bold text-gray-600 hover:bg-gray-100 rounded-l-lg" onClick={() => onChange(item.quantity - 1)} aria-label="Diminuir">−</button>
+                <button disabled={disabled} className="h-9 w-9 font-bold text-gray-700 hover:bg-gray-100 rounded-l-lg" onClick={() => onChange(item.quantity - 1)} aria-label={`Diminuir quantidade de ${product?.name || 'item'}`}>−</button>
                 <input disabled={disabled} type="number" min={0} value={item.quantity} onChange={(e) => onChange(parseInt(e.target.value, 10) || 0)}
-                    className="h-8 w-14 border-x border-gray-200 bg-white text-center text-sm font-bold text-gray-900 focus:outline-none" aria-label="Quantidade" />
-                <button disabled={disabled} className="h-8 w-8 font-bold text-gray-600 hover:bg-gray-100 rounded-r-lg" onClick={() => onChange(item.quantity + 1)} aria-label="Aumentar">+</button>
+                    className="h-9 w-14 border-x border-gray-200 bg-white text-center text-sm font-bold text-gray-900 focus:outline-none" aria-label={`Quantidade de ${product?.name || 'item'}`} />
+                <button disabled={disabled} className="h-9 w-9 font-bold text-gray-700 hover:bg-gray-100 rounded-r-lg" onClick={() => onChange(item.quantity + 1)} aria-label={`Aumentar quantidade de ${product?.name || 'item'}`}>+</button>
             </div>
-            <button disabled={disabled} onClick={onRemove} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover">✕</button>
+            <button disabled={disabled} onClick={onRemove} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600" aria-label={`Remover ${product?.name || 'item'}`}>✕</button>
         </div>
     );
 };

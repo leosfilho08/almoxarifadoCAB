@@ -35,7 +35,7 @@ describe('lista de separação', () => {
             ped({ id: 'b', sectorId: { name: 'Secretaria' }, authorizedAt: new Date(agora - DIA).toISOString(), items: [{ productId: papel, quantity: 2, unitType: 'pack' }, { productId: papel, quantity: 10, unitType: 'fraction' }] }),
         ], agora);
         const p = lista.find((l) => l.produto === 'Papel A4')!;
-        expect(p.quantidade).toBe('4 Pacote + 10 Folha');
+        expect(p.quantidade).toBe('4 Pacotes + 10 Folhas');
         expect(p.pedidos).toBe(2);
         expect(p.setores).toEqual(['Eventos', 'Secretaria']);
         expect(p.maisAntigoDias).toBe(5);

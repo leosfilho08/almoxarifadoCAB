@@ -11,6 +11,7 @@ import { PageHeader, EmptyState, StatCard, Segmented, Spinner, useDebounced } fr
 import { IconCheck, IconPlus, IconSearch, IconAlert, IconPrint, IconDownload, IconBox, IconX, IconCamera } from '../components/ui/Icons';
 import { CameraScanner } from '../components/CameraScanner';
 import { cn } from '../components/ui/cn';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 import { brl, dateTimeBR, normalize, num, round2 } from '../lib/format';
 import { isFractionable, perPack } from '../lib/units';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
@@ -21,7 +22,6 @@ import {
 } from '../lib/api';
 import { Pagination, usePagination } from '../components/ui/Pagination';
 import { SearchSelect } from '../components/ui/SearchSelect';
-import { useConfirm } from '../components/ui/ConfirmProvider';
 
 type Filtro = 'todos' | 'pendentes' | 'divergentes' | 'ok';
 
@@ -253,10 +253,10 @@ const Inventory: React.FC = () => {
                                 <CameraScanner open={camera} onClose={() => setCamera(false)} alvo="barras" title="Contagem: ler código de barras" onResult={porCodigo} />
                                 <label className="lg:col-span-12 flex items-center gap-2 text-sm text-gray-700">
                                     <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={mostrarSaldo} onChange={(e) => setMostrarSaldo(e.target.checked)} disabled={atual.blind} />
-                                    Mostrar o saldo do sistema ao lado de cada item {atual.blind && <span className="text-xs text-gray-500">(indisponível: esta contagem foi aberta como cega)</span>}
+                                    Mostrar o saldo do sistema ao lado de cada item {atual.blind && <span className="text-xs text-gray-600">(indisponível: esta contagem foi aberta como cega)</span>}
                                 </label>
                                 <div className="lg:col-span-12">
-                                    <Segmented value={filtro} onChange={setFiltro} className="overflow-x-auto" options={[
+                                    <Segmented value={filtro} onChange={setFiltro} className="w-full" options={[
                                         { value: 'pendentes', label: 'A contar' }, { value: 'divergentes', label: 'Divergentes' },
                                         { value: 'ok', label: 'Conferem' }, { value: 'todos', label: 'Todos' },
                                     ]} />
@@ -362,7 +362,10 @@ const Inventory: React.FC = () => {
                             </p>
                             <div className="flex gap-2">
                                 <Button variant="ghost" className="text-red-600" icon={<IconX className="h-4 w-4" />}
-                                    onClick={async () => { if (await confirm({ message: 'Cancelar esta contagem? Nada será ajustado.', confirmLabel: 'Cancelar contagem' })) { await cancelStockCount(atual.id); await carregar(); } }}>Cancelar contagem</Button>
+                                    onClick={async () => {
+                                        if (!(await confirm({ title: 'Cancelar esta contagem?', message: 'O que já foi contado será descartado e nada será ajustado no estoque.', danger: true, confirmLabel: 'Cancelar contagem', cancelLabel: 'Voltar' }))) return;
+                                        await cancelStockCount(atual.id); await carregar();
+                                    }}>Cancelar contagem</Button>
                                 <Button variant="success" icon={<IconCheck className="h-4 w-4" />} loading={aplicando} disabled={!podeAplicar || !resumo.contados} onClick={() => setConfirmar(true)}>
                                     Conciliar e ajustar estoque
                                 </Button>

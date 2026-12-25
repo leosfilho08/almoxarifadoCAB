@@ -12,6 +12,7 @@ const ORDER_POPULATE = [
     { path: 'sectorId', select: 'name isActive' },
     { path: 'createdBy', select: 'name username role phone email' },
     { path: 'authorizedBy', select: 'name username' },
+    { path: 'deniedBy', select: 'name username' },
     { path: 'deliveredBy', select: 'name username' },
     { path: 'cancelledBy', select: 'name username' },
     { path: 'items.productId', select: 'name description unit price quantity category isActive fractionUnit unitsPerPack looseQuantity' },
@@ -63,11 +64,31 @@ const assertProductsExist = async (items) => {
 /**
  * GET /orders — Admin vê todos; Operador vê apenas os próprios pedidos.
  * Aceita ?limit=N (padrão: todos) para telas que precisam apenas dos mais recentes.
+ * Aceita ?since=<data>: só os pedidos com alguma movimentação desde a data, mais todos os
+ * pendentes — a interface carrega assim na abertura e na sincronização, sem baixar o histórico inteiro.
  */
 orderController.getAll = async (req, res, next) => {
     try {
         const filter = { isActive: { $ne: false } };
         if (!podeVerTodos(req)) filter.createdBy = req.user.id;
+        const since = req.query.since ? new Date(String(req.query.since)) : null;
+        if (since && !isNaN(since)) {
+            filter.$or = [
+                { status: 'Pendente' },
+                // material reservado que ainda não saiu aparece na aba "A entregar", mesmo que antigo
+                { status: 'Autorizado', stockMode: 'reserva', stockReleasedAt: { $exists: false } },
+                { createdAt: { $gte: since } },
+                { authorizedAt: { $gte: since } },
+                { deniedAt: { $gte: since } },
+                { cancelledAt: { $gte: since } },
+                { reservationExpiredAt: { $gte: since } },
+                { itemsUpdatedAt: { $gte: since } },
+                { deliveredAt: { $gte: since } },
+                { stockReleasedAt: { $gte: since } },
+                { 'receipt.confirmedAt': { $gte: since } },
+                { 'returns.returnedAt': { $gte: since } },
+            ];
+        }
 
         let query = Order.find(filter).sort({ createdAt: -1 }).populate(ORDER_POPULATE);
         const limit = parseInt(req.query.limit, 10);
@@ -149,6 +170,9 @@ orderController.updateStatus = async (req, res, next) => {
             camposStatus.stockMode = 'reserva';
             // já deixa pronto o link/QR de confirmação de recebimento (sem papel)
             camposStatus.receiptToken = require('../controllers/deliveryController').novoToken();
+        } else if (status === 'Negado') {
+            camposStatus.deniedAt = new Date();
+            camposStatus.deniedBy = req.user.id;
         }
         if (status === 'Negado') {
             camposStatus.deniedAt = new Date();
@@ -340,7 +364,7 @@ orderController.addReturn = async (req, res, next) => {
             }
         }
 
-        registrarAuditoria(req, { acao: 'devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Devolução no pedido #${String(order._id).slice(-6).toUpperCase()} (${items.length} item(ns))${entry.reason ? `: ${entry.reason}` : ''}` });
+        registrarAuditoria(req, { acao: 'devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Devolução no pedido #${order.number || String(order._id).slice(-6).toUpperCase()} (${items.length} item(ns))${entry.reason ? `: ${entry.reason}` : ''}` });
         res.status(201).json(await findPopulated(order._id));
     } catch (error) {
         next(error);
@@ -385,7 +409,7 @@ orderController.removeReturn = async (req, res, next) => {
         // Remove o registro regravando a lista (compatível com qualquer versão do MongoDB)
         const remaining = (order.returns || []).filter((r) => String(r._id) !== String(ret._id));
         await Order.updateOne({ _id: order._id }, { $set: { returns: remaining } });
-        registrarAuditoria(req, { acao: 'estornar_devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Estornou devolução do pedido #${String(order._id).slice(-6).toUpperCase()}` });
+        registrarAuditoria(req, { acao: 'estornar_devolucao', entidade: 'pedido', entidadeId: order._id, descricao: `Estornou devolução do pedido #${order.number || String(order._id).slice(-6).toUpperCase()}` });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);
@@ -431,7 +455,7 @@ orderController.cancel = async (req, res, next) => {
         }
         if (reservado) await reserva.liberar(order);
 
-        registrarAuditoria(req, { acao: 'cancelar', entidade: 'pedido', entidadeId: order._id, descricao: `Cancelou o pedido #${String(order._id).slice(-6).toUpperCase()} (estava ${order.status}): ${motivo}` });
+        registrarAuditoria(req, { acao: 'cancelar', entidade: 'pedido', entidadeId: order._id, descricao: `Cancelou o pedido #${order.number || String(order._id).slice(-6).toUpperCase()} (estava ${order.status}): ${motivo}` });
         res.json(await findPopulated(order._id));
     } catch (error) {
         next(error);

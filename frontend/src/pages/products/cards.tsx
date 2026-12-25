@@ -1,10 +1,10 @@
+import { stockStatus } from '../../lib/stock';
 /** Peças visuais da lista de produtos (miniatura, imagem do cartão, selo de estoque). */
 
 import React from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { emojiDoProduto } from '../../lib/emojiProduto';
 import { Product } from '../../types';
-import { stockEquivalent } from '../../lib/units';
 
 export type StockFilter = 'all' | 'in' | 'low' | 'out';
 
@@ -17,16 +17,9 @@ export const Miniatura: React.FC<{ p: Product }> = ({ p }) => (
     </div>
 );
 export type SortKey = 'name' | 'stock-asc' | 'stock-desc' | 'value-desc' | 'category';
-export const LOW_KEY = 'gap-low-stock';
+// Regra única de estoque baixo (a mesma do Início e dos alertas)
+export { stockStatus };
 
-/** Situação do estoque considerando embalagens fechadas + unidades avulsas. */
-export const stockStatus = (p: Product, threshold: number): 'out' | 'low' | 'ok' => {
-    const eq = stockEquivalent(p);
-    if (eq <= 0) return 'out';
-    // ponto de reposição do próprio produto; sem ele, o limite geral
-    if (eq <= (p.reorderPoint ?? threshold - 1)) return 'low';
-    return 'ok';
-};
 
 /** Cor estável por categoria para o fundo do produto sem foto. */
 export const MATIZES = [24, 200, 160, 262, 340, 45, 190, 12];

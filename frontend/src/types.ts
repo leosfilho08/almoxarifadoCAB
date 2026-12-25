@@ -95,6 +95,8 @@ export interface OrderItem {
 
 export interface Order {
     id: string;
+    /** Número sequencial (1, 2, 3...) — fácil de falar no balcão. Pedidos muito antigos podem não ter. */
+    number?: number;
     sectorId: Sector; // Será populado pelo backend
     items: {
         productId: Product; // Será populado pelo backend
@@ -107,6 +109,8 @@ export interface Order {
     createdAt: Date;
     authorizedAt?: Date;
     authorizedBy?: User;
+    deniedAt?: Date;
+    deniedBy?: User;
     itemsUpdatedAt?: Date;
     returns?: OrderReturn[];
     // Entrega e recebimento (sem papel)

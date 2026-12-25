@@ -51,6 +51,20 @@ describe('Leitura de backups', () => {
         assert.throws(() => parseBackupFiles([{ name: 'x.json', text: '[]' }]), /Nenhuma coleção reconhecida/);
     });
 
+    test('contagens de inventário entram no backup e são reconhecidas na restauração', () => {
+        assert.ok(COLLECTIONS.stockcounts, 'coleção stockcounts listada no backup');
+        const { collections } = parseBackupFiles([{
+            name: 'gap.stockcounts.json',
+            text: JSON.stringify([{ _id: { $oid: oid }, name: 'Papelaria', status: 'Conciliado', closedAt: { $date: '2026-03-01T12:00:00Z' },
+                items: [{ productId: { $oid: oid }, expectedQuantity: 5, countedQuantity: 4, countedBy: { $oid: oid } }] }]),
+        }]);
+        const c = collections.stockcounts[0];
+        assert.ok(c._id instanceof ObjectId);
+        assert.ok(c.closedAt instanceof Date);
+        assert.ok(c.items[0].countedBy instanceof ObjectId);
+        assert.strictEqual(c.items[0].countedQuantity, 4);
+    });
+
     test('todas as coleções do sistema têm rótulo', () => {
         for (const [nome, rotulo] of Object.entries(COLLECTIONS)) assert.ok(rotulo && rotulo.length > 2, nome);
     });

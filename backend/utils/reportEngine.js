@@ -42,7 +42,7 @@ const carregarMovimentos = async ({ categoryId } = {}) => {
             .select('name unit quantity looseQuantity fractionUnit unitsPerPack price category isActive reorderPoint')
             .populate('category', 'name').lean(),
         ProductEntry.find({}).select('items issueDate invoiceNumber supplierId consumo compraRapida').populate('supplierId', 'name tradeName').lean(),
-        Order.find({ status: 'Autorizado' }).select('items returns sectorId stockMode stockReleasedAt authorizedAt createdAt').lean(),
+        Order.find({ status: 'Autorizado' }).select('number items returns sectorId stockMode stockReleasedAt authorizedAt createdAt').lean(),
         StockCount.find({ status: 'Conciliado' }).select('name items closedAt closedBy').populate('closedBy', 'name').lean(),
         Sector.find({}).select('name').lean(),
     ]);
@@ -77,7 +77,7 @@ const carregarMovimentos = async ({ categoryId } = {}) => {
                 const id = idDe(i.productId); const p = porId.get(id); if (!p) continue;
                 const unitType = i.unitType || 'pack';
                 add(id, { date: data, tipo: 'SAÍDA', qty: -emEmbalagens(p, i.quantity, unitType), price: 0,
-                    doc: `PED #${curto(o._id)}`, who: setor, sectorId: idDe(o.sectorId), orderId: String(o._id), raw: i.quantity, unitType });
+                    doc: `PED #${o.number || curto(o._id)}`, who: setor, sectorId: idDe(o.sectorId), orderId: String(o._id), raw: i.quantity, unitType });
             }
         }
         for (const r of o.returns || []) {
@@ -85,7 +85,7 @@ const carregarMovimentos = async ({ categoryId } = {}) => {
                 const id = idDe(i.productId); const p = porId.get(id); if (!p) continue;
                 const unitType = i.unitType || 'pack';
                 add(id, { date: new Date(r.returnedAt), tipo: 'DEVOLUÇÃO', qty: emEmbalagens(p, i.quantity, unitType), price: 0,
-                    doc: `DEV #${curto(o._id)}`, who: setor, sectorId: idDe(o.sectorId), orderId: String(o._id), raw: i.quantity, unitType });
+                    doc: `DEV #${o.number || curto(o._id)}`, who: setor, sectorId: idDe(o.sectorId), orderId: String(o._id), raw: i.quantity, unitType });
             }
         }
     }

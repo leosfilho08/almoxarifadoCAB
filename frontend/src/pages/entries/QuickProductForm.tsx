@@ -1,5 +1,6 @@
 /** Cadastro rápido de produto sem sair da nota (com aviso de duplicado e fração). */
 
+import toast from 'react-hot-toast';
 import React, { useState, useRef } from 'react';
 import { Product, Category } from '../../types';
 import { SearchSelect } from '../../components/ui/SearchSelect';
@@ -53,12 +54,12 @@ export const QuickProductForm: React.FC<{
     const handleSaveAction = async (closeAfterSave: boolean) => {
         const selectedCategory = categories.find(c => c.name === category);
         if (!selectedCategory) {
-            alert('Por favor, selecione uma categoria.');
+            toast.error('Selecione uma categoria.');
             return;
         }
         
         if (!name.trim()) {
-            alert('Por favor, informe o nome do produto.');
+            toast.error('Informe o nome do produto.');
             return;
         }
 

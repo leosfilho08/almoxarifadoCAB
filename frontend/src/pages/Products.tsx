@@ -28,12 +28,12 @@ import { useStorageName } from '../components/StorageLocationSelect';
 import { ProductForm } from './products/ProductForm';
 import { CategoryManagerModal } from './products/CategoryManagerModal';
 import { DeleteConfirmationModal } from './products/DeleteProductModal';
-import { StockFilter, SortKey, LOW_KEY, stockStatus, Miniatura, ImagemCartao, StatusBadge } from './products/cards';
+import { StockFilter, SortKey, stockStatus, Miniatura, ImagemCartao, StatusBadge } from './products/cards';
 
 const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ onViewKardex }) => {
     const { user } = useAuth();
     const isAdmin = hasPermission(user as any, PERMISSIONS.PRODUCT_WRITE as any);
-    const { products, categories, productEntries, suppliers, productPriceStats, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, storageLocations } = useData();
+    const { products, categories, productEntries, suppliers, productPriceStats, settings, refresh, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, deleteCategory, storageLocations } = useData();
     const nomeLocal = useStorageName();
 
     const [search, setSearch] = useState('');
@@ -50,7 +50,7 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
     const [perPage, setPerPage] = useState(50);
     const [modo, setModo] = useState<'lista' | 'cartoes'>(() => { try { return localStorage.getItem('gap-products-view') === 'lista' ? 'lista' : 'cartoes'; } catch { return 'cartoes'; } });
     const trocarModo = (m: 'lista' | 'cartoes') => { setModo(m); try { localStorage.setItem('gap-products-view', m); } catch { /* ok */ } };
-    const [threshold] = useState(() => Number(localStorage.getItem(LOW_KEY)) || 20);
+    const threshold = settings.lowStockDefault;
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState<Product | undefined>(undefined);
@@ -266,7 +266,7 @@ const Products: React.FC<{ onViewKardex?: (productId: string) => void }> = ({ on
                         {modo === 'cartoes' && (
                             <div className="stagger grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4 sm:p-4 lg:grid-cols-4 xl:grid-cols-5" data-testid="produtos-cartoes">
                                 {pg.pageItems.map((r) => {
-                                    const meta = (r.p as any).idealStock > 0 ? (r.p as any).idealStock : Math.max((r.p.reorderPoint ?? threshold - 1) * 3, 1);
+                                    const meta = (r.p as any).idealStock > 0 ? (r.p as any).idealStock : Math.max((r.p.reorderPoint ?? threshold) * 3, 1);
                                     const pct = Math.max(r.eq > 0 ? 4 : 0, Math.min(100, Math.round((r.eq / meta) * 100)));
                                     return (
                                         <article key={r.p.id} className={cn('group spotlight lift flex flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white/80 shadow-sm', r.status === 'out' && 'opacity-85')}>

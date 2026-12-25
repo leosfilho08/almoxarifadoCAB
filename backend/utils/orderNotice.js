@@ -17,7 +17,7 @@ const emailValido = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || ''));
 
 /** Mensagem curta usada no e-mail e no WhatsApp. */
 const textoAviso = (order) => {
-    const num = String(order._id).slice(-6).toUpperCase();
+    const num = order.number || String(order._id).slice(-6).toUpperCase();
     const itens = (order.items || []).slice(0, 8).map((i) => `• ${i.productId?.name || 'item'}: ${i.quantity}`).join('\n');
     return `Olá! Seu pedido de material #${num}${order.sectorId?.name ? ` (${order.sectorId.name})` : ''} foi AUTORIZADO e já está separado no almoxarifado.\n${itens}${(order.items || []).length > 8 ? '\n• ...' : ''}\n\nPasse no almoxarifado para retirar. — GAP · Colégio Americano Batista`;
 };
@@ -35,7 +35,7 @@ const avisarAutorizacaoPorEmail = async (order) => {
         const nodemailer = require('nodemailer');
         const t = nodemailer.createTransport({ host: cfg.host, port: cfg.porta, secure: cfg.porta === 465, auth: cfg.usuario ? { user: cfg.usuario, pass: process.env.SMTP_PASS || '' } : undefined });
         await t.sendMail({ from: cfg.remetente || 'GAP <nao-responda@localhost>', to: destino,
-            subject: `Pedido de material #${String(order._id).slice(-6).toUpperCase()} autorizado`, text: textoAviso(order) });
+            subject: `Pedido de material #${order.number || String(order._id).slice(-6).toUpperCase()} autorizado`, text: textoAviso(order) });
         return { enviado: true, para: destino };
     } catch (e) {
         log.warn(`Aviso por e-mail do pedido ${order._id} não enviado: ${e.message}`);

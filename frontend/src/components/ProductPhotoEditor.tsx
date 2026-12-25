@@ -91,7 +91,7 @@ export const ProductPhotoEditor: React.FC<Props> = ({ productId, photoUrl, photo
                 <div className="relative h-36 w-36 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
                     {mostrando
                         ? <img src={mostrando} alt="Foto do produto" className="h-full w-full object-contain" />
-                        : <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-gray-400">Sem foto</div>}
+                        : <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-gray-600">Sem foto</div>}
                     {preparada && <span className="absolute left-1 top-1 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">Não salva</span>}
                     {ocupado && <div className="absolute inset-0 flex items-center justify-center bg-white/70"><span className="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /></div>}
                 </div>
