@@ -332,7 +332,7 @@ export const ServiceForm: React.FC<Props> = ({ inicial, onClose }) => {
                 </div>
             </Secao>
 
-            <Card className="sticky bottom-2 z-10 flex flex-wrap justify-end gap-2 p-3">
+            <Card className="sticky bottom-16 lg:bottom-2 z-10 flex flex-wrap justify-end gap-2 p-3">
                 <Button variant="outline" loading={salvando === 'rascunho'} disabled={!!salvando} onClick={() => salvar(false)}>Salvar rascunho</Button>
                 <Button loading={salvando === 'final'} disabled={!!salvando} onClick={() => salvar(true)}>Finalizar relatório</Button>
             </Card>

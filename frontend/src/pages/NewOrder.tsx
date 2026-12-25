@@ -141,7 +141,7 @@ const NewOrder: React.FC<NewOrderProps> = ({ setActiveView, cart, setCart, selec
             </div>
 
             {/* Barra fixa no celular */}
-            <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 shadow-2xl">
+            <div className="lg:hidden fixed inset-x-0 bottom-14 z-40 border-t border-gray-200 bg-white p-3 shadow-2xl">
                 <Button size="lg" className="w-full" icon={<IconCart />} onClick={() => setMobileCart(true)}>Ver pedido ({plural(items.length, 'item', 'itens')})</Button>
             </div>
             {mobileCart && (

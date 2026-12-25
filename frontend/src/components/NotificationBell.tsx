@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { getNotifications, AppNotification } from '../lib/api';
 import { IconBell, IconCheck } from './ui/Icons';
@@ -45,10 +46,9 @@ export const AlertaToast: React.FC<{ visivel: boolean; titulo: string; mensagem:
 const corPonto: Record<AppNotification['tipo'], string> = { sucesso: 'bg-emerald-500', aviso: 'bg-amber-500', erro: 'bg-rose-500' };
 
 /** Sino de notificações: pedidos decididos, reservas paradas, pendências e backup atrasado. */
-export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> = ({ onNavigate }) => {
+export const NotificationBell: React.FC<{ onNavigate: (view: string) => void; aberto: boolean; onAberto: (v: boolean) => void; onNaoLidas: (n: number) => void }> = ({ onNavigate, aberto, onAberto, onNaoLidas }) => {
     const [itens, setItens] = useState<AppNotification[]>([]);
     const [lidas, setLidas] = useState<Set<string>>(carregarLidas);
-    const [aberto, setAberto] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
     const vistas = useRef<Set<string> | null>(null); // ids já mostrados; null = ainda não carregou a primeira vez
@@ -88,11 +88,14 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
         return () => window.clearInterval(id);
     }, []);
 
+    // No computador o painel abre sob o sino; no celular, sobe acima da barra inferior
+    const celular = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches;
     useEffect(() => {
-        const aoClicarFora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
+        if (!aberto || celular) return;
+        const aoClicarFora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onAberto(false); };
         document.addEventListener('mousedown', aoClicarFora);
         return () => document.removeEventListener('mousedown', aoClicarFora);
-    }, []);
+    }, [aberto, celular, onAberto]);
 
     const naoLidas = itens.filter((n) => !lidas.has(n.id));
 
@@ -101,6 +104,7 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
         const base = document.title.replace(/^\(\d+\)\s*/, '');
         document.title = naoLidas.length ? `(${naoLidas.length}) ${base}` : base;
     }, [naoLidas.length]);
+    useEffect(() => { onNaoLidas(naoLidas.length); }, [naoLidas.length, onNaoLidas]);
 
     const marcarTodasLidas = () => {
         const novas = new Set(lidas); itens.forEach((n) => novas.add(n.id));
@@ -109,23 +113,12 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
 
     const clicarItem = (n: AppNotification) => {
         if (!lidas.has(n.id)) { const novas = new Set(lidas).add(n.id); setLidas(novas); salvarLidas(novas); }
-        setAberto(false);
+        onAberto(false);
         if (n.link) onNavigate(n.link);
     };
 
-    return (
-        <div className="relative" ref={ref}>
-            <button onClick={() => setAberto((v) => !v)} aria-label={`Notificações${naoLidas.length ? ` (${naoLidas.length} não lida${naoLidas.length > 1 ? 's' : ''})` : ''}`}
-                className="relative hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-                <IconBell className="h-5 w-5" />
-                {naoLidas.length > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                        {naoLidas.length > 9 ? '9+' : naoLidas.length}
-                    </span>
-                )}
-            </button>
-            {aberto && (
-                <div className="absolute right-0 top-full mt-2 w-80 max-w-[90vw] rounded-xl border border-gray-200 bg-white shadow-xl animate-slide-up">
+    const painel = () => (
+                <div className={cn(celular ? 'fixed inset-x-2 bottom-16 z-[51]' : 'absolute right-0 top-full mt-2 w-80 max-w-[90vw]', 'rounded-xl border border-gray-200 bg-white shadow-xl animate-slide-up')}>
                     <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
                         <p className="text-sm font-bold text-gray-900">Notificações</p>
                         {naoLidas.length > 0 && (
@@ -134,7 +127,7 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
                             </button>
                         )}
                     </div>
-                    <div className="max-h-96 overflow-y-auto">
+                    <div className="max-h-[60vh] lg:max-h-96 overflow-y-auto">
                         {!itens.length ? (
                             <p className="px-4 py-8 text-center text-sm text-gray-400">Nada por aqui.</p>
                         ) : itens.map((n) => (
@@ -150,7 +143,24 @@ export const NotificationBell: React.FC<{ onNavigate: (view: string) => void }> 
                         ))}
                     </div>
                 </div>
-            )}
+    );
+
+    return (
+        <div className="relative" ref={ref}>
+            <button onClick={() => onAberto(!aberto)} aria-label={`Notificações${naoLidas.length ? ` (${naoLidas.length} não lida${naoLidas.length > 1 ? 's' : ''})` : ''}`}
+                className="relative hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+                <IconBell className="h-5 w-5" />
+                {naoLidas.length > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                        {naoLidas.length > 9 ? '9+' : naoLidas.length}
+                    </span>
+                )}
+            </button>
+            {aberto && (celular ? createPortal(<>
+                {/* tocar fora fecha */}
+                <div className="fixed inset-x-0 bottom-14 top-0 z-[50] bg-black/30" onClick={() => onAberto(false)} aria-hidden="true" />
+                {painel()}
+            </>, document.body) : painel())}
         </div>
     );
 };

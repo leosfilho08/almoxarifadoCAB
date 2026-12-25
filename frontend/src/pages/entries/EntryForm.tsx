@@ -782,7 +782,7 @@ export const ProductEntryForm: React.FC<{
                 </div>
                 
                 {/* Barra fixa: com muitos itens, total, conferência e botão Salvar ficam sempre à vista */}
-                <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 -mb-4 sm:-mb-6 lg:-mb-8 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(0,0,0,0.25)] backdrop-blur sm:px-6 lg:px-8" data-testid="barra-fixa">
+                <div className="sticky bottom-14 lg:bottom-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 -mb-4 sm:-mb-6 lg:-mb-8 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-6px_16px_-10px_rgba(0,0,0,0.25)] backdrop-blur sm:px-6 lg:px-8" data-testid="barra-fixa">
                     <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
                         <span className="text-gray-500"><b className="text-gray-900">{items.length}</b> item(ns)</span>
                         <span className="text-gray-500">Total <b className="text-lg font-black text-gray-900">{totalValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></span>

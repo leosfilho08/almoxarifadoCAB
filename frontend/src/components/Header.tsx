@@ -5,6 +5,7 @@ import { OrderStatus } from '../types';
 import { PERMISSIONS, hasPermission } from '../lib/permissions';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { NotificationBell } from './NotificationBell';
+import { MobileNav, ItemMenu, SecaoMenu } from './MobileNav';
 import logoWhite from '../logo-cab-white.png';
 import logoColor from '../logo-cab.png';
 import { CommandPalette, Comando } from './CommandPalette';
@@ -12,7 +13,7 @@ import { ThemeToggle, ThemeSelector } from './ThemeToggle';
 import { useTheme } from '../context/ThemeContext';
 import { cn } from './ui/cn';
 import {
-  IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, IconMenu, IconX,
+  IconHome, IconClipboard, IconBox, IconChart, IconBuilding, IconSettings, IconLogout, 
   IconChevronDown, IconCart, IconCheck, IconTag, IconTruck, IconUsers, IconFile, IconMapPin, IconRefresh, IconSearch,
 } from './ui/Icons';
 
@@ -26,7 +27,8 @@ const isGroup = (e: NavEntry): e is NavGroup => (e as NavGroup).links !== undefi
 const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     const { user, logout } = useAuth();
     const { orders, refresh, lastSync } = useData();
-    const [mobileOpen, setMobileOpen] = useState(false);
+    const [avisosAbertos, setAvisosAbertos] = useState(false);
+    const [avisos, setAvisos] = useState(0);
     const [openGroup, setOpenGroup] = useState<string | null>(null);
     const [userMenu, setUserMenu] = useState(false);
     const [syncing, setSyncing] = useState(false);
@@ -120,7 +122,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
         return () => document.removeEventListener('mousedown', onDown);
     }, []);
 
-    const go = (view: string) => { setActiveView(view); setMobileOpen(false); setOpenGroup(null); setUserMenu(false); window.scrollTo({ top: 0 }); };
+    const go = (view: string) => { setActiveView(view); setAvisosAbertos(false); setOpenGroup(null); setUserMenu(false); window.scrollTo({ top: 0 }); };
     const groupActive = (g: NavGroup) => g.links.some((l) => l.view === activeView);
 
     // Ctrl K (⌘ K no Mac) abre a paleta de comandos em qualquer tela
@@ -147,6 +149,19 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
     }, [navVisivel, isDark, user]);
 
     const doSync = async () => { setSyncing(true); await refresh(); setSyncing(false); };
+
+    // Celular: até três atalhos na barra (o primeiro que o usuário pode abrir) e o resto em seções no Menu
+    const soltos = navVisivel.filter((e) => !isGroup(e)) as NavLink[];
+    const secoes: SecaoMenu[] = [{ name: 'Operação', links: soltos }, ...(navVisivel.filter(isGroup) as NavGroup[])];
+    const todas: ItemMenu[] = secoes.flatMap((s) => s.links);
+    const curto: Record<string, [string, React.ReactNode]> = {
+        home: ['Início', <IconHome className="h-5 w-5" />], orders: ['Pedidos', <IconClipboard className="h-5 w-5" />],
+        products: ['Produtos', <IconBox className="h-5 w-5" />], 'new-order': ['Pedir', <IconCart className="h-5 w-5" />],
+        'purchase-requests': ['Compras', <IconCart className="h-5 w-5" />], 'request-form': ['Formulário', <IconFile className="h-5 w-5" />],
+    };
+    const atalhos: ItemMenu[] = (isAdmin ? ['home', 'orders', 'products', 'purchase-requests', 'request-form'] : ['home', 'new-order', 'orders'])
+        .map((v) => todas.find((l) => l.view === v)).filter(Boolean).slice(0, 3)
+        .map((l) => ({ ...(l as ItemMenu), name: curto[l!.view][0], icon: curto[l!.view][1] }));
 
     const Badge = ({ n }: { n?: number }) => (n ? <span className="ml-1 min-w-5 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-5 text-amber-950 text-center">{n}</span> : null);
     const itemNav = (ativo: boolean) => cn('inline-flex items-center gap-1.5 rounded-md px-2.5 xl:px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
@@ -203,7 +218,7 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                             aria-label="Sincronizar" className={cn(botaoIcone, 'hidden sm:inline-flex')}>
                             <IconRefresh className={cn('h-[18px] w-[18px]', syncing && 'animate-spin')} />
                         </button>
-                        <NotificationBell onNavigate={go} />
+                        <NotificationBell onNavigate={go} aberto={avisosAbertos} onAberto={setAvisosAbertos} onNaoLidas={setAvisos} />
                         <ThemeToggle />
                         <div className="relative hidden lg:block">
                             <button onClick={() => setUserMenu(!userMenu)} aria-expanded={userMenu} className="ml-1 flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-gray-800 hover:bg-gray-100">
@@ -225,44 +240,13 @@ const Header: React.FC<HeaderProps> = ({ activeView, setActiveView }) => {
                                 </div>
                             )}
                         </div>
-                        <button onClick={() => setMobileOpen(!mobileOpen)} className={cn(botaoIcone, 'lg:hidden h-10 w-10')} aria-label="Menu" aria-expanded={mobileOpen}>
-                            {mobileOpen ? <IconX /> : <IconMenu />}
-                        </button>
                     </div>
                 </div>
             </div>
 
-            {/* Menu mobile */}
-            {mobileOpen && (
-                <div className="lg:hidden max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-gray-200 bg-white px-3 pb-4 pt-2 animate-slide-up">
-                    {navVisivel.map((entry) => isGroup(entry) ? (
-                        <div key={entry.name} className="mt-3">
-                            <p className="px-3 pb-1 text-xs font-medium text-gray-500">{entry.name}</p>
-                            <div className="grid grid-cols-2 gap-1">
-                                {entry.links.map((l) => (
-                                    <button key={l.view} onClick={() => go(l.view)} className={cn('flex items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm',
-                                        activeView === l.view ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-700 hover:bg-gray-100')}><span className="text-gray-400">{l.icon}</span>{l.name}</button>
-                                ))}
-                            </div>
-                        </div>
-                    ) : (
-                        <button key={entry.view} onClick={() => go(entry.view)} className={cn('flex w-full items-center gap-2 rounded-md px-3 py-3 text-left text-base font-medium',
-                            activeView === entry.view ? 'bg-gray-100 text-gray-900' : 'text-gray-800 hover:bg-gray-100')}>
-                            <span className="text-gray-400">{entry.icon}</span>{entry.name}<Badge n={entry.badge} />
-                        </button>
-                    ))}
-                    <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
-                        <div className="mb-3 flex items-center gap-3">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 font-semibold text-primary-800">{user?.name?.charAt(0).toUpperCase()}</span>
-                            <div><p className="font-semibold text-gray-900">{user?.name}</p><p className="text-xs text-gray-500">{user?.role}</p></div>
-                        </div>
-                        <ThemeSelector />
-                        <button onClick={logout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-md border border-red-200 px-3 py-2.5 text-sm font-medium text-red-600">
-                            <IconLogout className="h-4 w-4" /> Sair do sistema
-                        </button>
-                    </div>
-                </div>
-            )}
+            <MobileNav activeView={activeView} atalhos={atalhos} secoes={secoes} avisos={avisos} avisosAbertos={avisosAbertos}
+                onAvisos={() => setAvisosAbertos((v) => !v)} onIr={go} usuario={user} onSair={logout} onSenha={() => setTrocandoSenha(true)}
+                onSincronizar={() => { void doSync(); }} sincronizando={syncing} />
             <CommandPalette aberta={paleta} aoFechar={() => setPaleta(false)} comandos={comandos} />
             <ChangePasswordModal isOpen={trocandoSenha} onClose={() => setTrocandoSenha(false)} />
         </header>
