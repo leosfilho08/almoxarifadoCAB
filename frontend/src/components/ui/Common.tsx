@@ -31,17 +31,16 @@ export const StatCard: React.FC<{ title: string; value: React.ReactNode; descrip
     };
     const Comp: any = onClick ? 'button' : 'div';
     return (
-        <Comp onClick={onClick} className={cn('group w-full text-left bg-white rounded-xl border border-gray-200 p-4 flex flex-col sm:flex-row items-start gap-2 sm:gap-3', onClick && 'hover:border-primary-400 transition-colors')}>
-            {icon && <div className={cn('flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg', tones[tone])} aria-hidden="true">{icon}</div>}
-            <div className="min-w-0 w-full flex-1">
-                <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-medium text-gray-500">{title}</p>
-                    {action}
-                </div>
-                {/* valor nunca é cortado: diminui no celular e quebra a linha se precisar */}
-                <p className="mt-1 text-lg sm:text-2xl font-semibold text-gray-900 break-words leading-tight tabular-nums">{value}</p>
-                {description && <p className="mt-0.5 text-xs text-gray-500">{description}</p>}
+        // Três linhas na mesma altura em todos os cartões: ícone + título, número e descrição
+        <Comp onClick={onClick} className={cn('group flex h-full w-full flex-col items-stretch justify-start text-left bg-white rounded-xl border border-gray-200 p-4', onClick && 'hover:border-primary-400 transition-colors')}>
+            <div className="flex min-h-[2.5rem] items-center gap-2 sm:gap-3">
+                {icon && <div className={cn('flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg', tones[tone])} aria-hidden="true">{icon}</div>}
+                <p className="min-w-0 flex-1 text-xs font-semibold leading-tight text-gray-600">{title}</p>
+                {action && <div className="shrink-0">{action}</div>}
             </div>
+            {/* valor nunca é cortado: diminui no celular e quebra a linha se precisar */}
+            <p className="mt-3 text-lg sm:text-2xl font-semibold text-gray-900 break-words leading-tight tabular-nums">{value}</p>
+            {description && <p className="mt-1 text-xs leading-snug text-gray-600">{description}</p>}
         </Comp>
     );
 };

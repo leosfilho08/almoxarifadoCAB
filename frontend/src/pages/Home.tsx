@@ -172,7 +172,7 @@ const AdminHome: React.FC<HomeProps> = ({ setActiveView }) => {
                     description={compras.lista ? resumoCompras(compras.lista) : compras.falhou ? 'Não foi possível consultar' : 'Carregando...'}
                     icon={<IconCart />} tone="indigo" onClick={() => setActiveView('purchase-requests')} />
                 <StatCard title="Estoque baixo" value={low.length} icon={<IconAlert />} tone="rose" onClick={() => goProducts('low')}
-                    description={<>No ponto de reposição ou abaixo{out.length ? <> · <b className="text-rose-700">{out.length} sem estoque</b></> : null}</>}
+                    description={<>No ponto de reposição{out.length ? <> · <b className="whitespace-nowrap text-rose-700">{out.length} sem estoque</b></> : null}</>}
                     action={podeAjustarLimite ? (
                         <button type="button" title="Alterar o limite padrão" aria-label="Alterar o limite padrão de estoque baixo"
                             onClick={() => { setDraft(String(threshold)); setModal(true); }}
